@@ -10,6 +10,7 @@ const b = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 let pass = 0,
+  skip = 0,
   fail = 0
 mkdirSync('captures', { recursive: true })
 try {
@@ -26,9 +27,12 @@ try {
     'reduced',
     'keyboard',
     'background',
+    'freeze',
+    'pagehide',
   ]) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(test)) continue
-    const p = await b.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' })
+    const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' })
+    const p = await ctx.newPage()
     p.setDefaultTimeout(12500)
     const errors = []
     p.on('pageerror', (e) => errors.push(e.message))
@@ -128,9 +132,13 @@ try {
             .getExtension('WEBGL_lose_context')
           loss.loseContext()
         })
-        await p.waitForFunction(() => qa.state().paused && qa.state().save.quality === 'fast', {
-          timeout: 4200,
-        })
+        await p.waitForFunction(
+          () => qa.state().paused && qa.state().save.quality === 'fast',
+          undefined,
+          {
+            timeout: 4200,
+          },
+        )
         await p.evaluate(() => loss.restoreContext())
         await p.waitForFunction(
           () =>
@@ -142,12 +150,35 @@ try {
         await click('pause')
       }
       if (test === 'gl-init') assert.equal(await p.evaluate(() => qa.state().save.quality), 'fast')
-      if (test === 'background') {
-        const c = await p.context().newCDPSession(p)
+      if (['background', 'freeze', 'pagehide'].includes(test)) {
         await p.keyboard.down('d')
-        await c.send('Page.setWebLifecycleState', { state: 'frozen' })
-        await p.waitForTimeout(300)
-        await c.send('Page.setWebLifecycleState', { state: 'active' })
+        if (test === 'background') {
+          const c = await p.context().newCDPSession(p)
+          await p.evaluate(() => {
+            window.signals = []
+            for (const e of ['blur', 'freeze', 'pagehide', 'visibilitychange'])
+              window.addEventListener(e, () => window.signals.push(e), true)
+          })
+          const other = await p.context().newPage()
+          await other.bringToFront()
+          await c.send('Page.setWebLifecycleState', { state: 'frozen' })
+          await p.waitForTimeout(300)
+          await c.send('Page.setWebLifecycleState', { state: 'active' })
+          await p.bringToFront()
+          await other.close()
+          const signals = await p.evaluate(() => window.signals)
+          console.log('browser signals', signals)
+          if (!signals.length) {
+            assert.deepEqual(errors, [])
+            skip++
+            console.log('SKIP headless CDP did not deliver a lifecycle change')
+            continue
+          }
+        } else {
+          await p.evaluate((t) => {
+            ;(t === 'freeze' ? document : window).dispatchEvent(new Event(t))
+          }, test)
+        }
         await p.waitForFunction(() => qa.state().paused)
         await p.keyboard.up('d')
         await click('pause')
@@ -179,12 +210,12 @@ try {
       console.log('FAIL', test, e.message.slice(0, 220), errors.slice(0, 2))
       await p.screenshot({ path: 'captures/fault-' + test + '.png', timeout: 2500 }).catch(() => {})
     } finally {
-      await p.close()
+      await ctx.close()
     }
   }
 } finally {
   await b.close()
   server.httpServer.close()
 }
-console.log({ pass, fail })
+console.log({ pass, fail, skip })
 assert.equal(fail, 0)

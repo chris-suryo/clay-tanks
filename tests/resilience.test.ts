@@ -14,6 +14,7 @@ test('reload twice at all 20 Classic briefings without duplicating hearts, score
   let g = new Game()
   g.start('classic')
   const tilt = (Math.PI * 54) / 180
+  let checkpoint = {}
   for (const [i, t] of tapes.entries()) {
     const run = JSON.stringify(g.save)
     for (let j = 0; j < 2; j++) {
@@ -23,6 +24,21 @@ test('reload twice at all 20 Classic briefings without duplicating hearts, score
       assert.equal(g.phase, 'brief')
       assert.equal(JSON.stringify(g.save), run)
     }
+    if (i % 5 === 0) checkpoint = { ...g.tally }
+    // Fork each real briefing save and force a last-life loss off the replay path.
+    const lost = reload(g)
+    lost.resume()
+    lost.next()
+    lost.lives = 1
+    lost.kill(lost.player)
+    lost.step(idle())
+    assert.equal(lost.phase, 'over')
+    const restored = reload(lost)
+    restored.resume()
+    assert.equal(restored.stage, i - (i % 5))
+    assert.equal(restored.lives, 3)
+    assert.deepEqual(restored.tally, checkpoint)
+    assert.equal(restored.save.unlocked, g.save.unlocked)
     g.next()
     const input = idle()
     let at = 0
