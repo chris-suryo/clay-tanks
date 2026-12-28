@@ -72,6 +72,21 @@ try {
   await p.setViewportSize(landscape)
   await p.locator('#rotate').waitFor({ state: 'hidden' })
   await tap('pause')
+  // Move vertically through the outer margin while aiming. Losing focus
+  // must cancel both touches, including a pending fire-on-release.
+  await touch('touchStart', { ...l, x: 36 })
+  await touch('touchStart', { ...l, x: 36 }, r)
+  await touch('touchMove', { ...l, x: 36, y: 135 }, angle)
+  await touch('touchMove', { ...l, x: 36, y: 70 }, angle)
+  await p.waitForFunction(() => document.querySelectorAll('.thumb.drag').length === 2)
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await p.waitForFunction(() => qa.state().paused)
+  await touch('touchEnd')
+  assert.equal(await p.locator('.thumb.drag').count(), 0)
+  assert.deepEqual(await p.evaluate(() => [scrollX, scrollY, visualViewport.scale]), [0, 0, 1])
+  await tap('pause')
+  await p.waitForTimeout(120)
+  assert.equal((await state()).shots.filter((s) => s.owner === 0).length, 0)
   await tap('mine')
   await p.waitForFunction(() => qa.state().mines.length === 1)
   const m = await state()
@@ -79,7 +94,7 @@ try {
   assert.equal(await p.evaluate(() => window.scrollY), 0)
   assert.deepEqual(errors, [])
   console.log(
-    'Touch at 844×390 CSS pixels and 2x DPR. First clear, hint dismissal, pause, restart, cancel, portrait guard, landscape return and mine passed.',
+    'Touch at 844×390 CSS pixels and 2x DPR. First clear, hint dismissal, pause, restart, cancel, portrait guard, landscape return, simulated blur with two fingers down, no scrolling or stray shot, and mine passed.',
   )
 } catch (e) {
   console.log(errors, await state().catch(() => null))
