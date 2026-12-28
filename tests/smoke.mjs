@@ -236,9 +236,14 @@ try {
     else if (i === 7) await aim(3, 8.3)
     else if (i === 9) await aim(15.1, 2.05)
     else await aim(10, 6)
-    await page.waitForTimeout(i === 0 ? 800 : 335)
+    await page.waitForTimeout(i === 0 ? 580 : 335)
+    // Encoding a large PNG can take longer than the remaining shot flight.
+    // Check the scene at capture time while the game is still advancing.
+    const scene = await state()
+    assert.equal(scene.stage, i)
+    assert.equal(scene.phase, 'play')
+    if (i === 0) assert.ok(scene.shots.some((s) => s.owner === 0))
     await capture('Stage-' + String(i + 1).padStart(2, '0'))
-    assert.equal((await state()).phase, 'play')
   }
   await page.evaluate(() => qa.end(true))
   await waitResult('victory')
