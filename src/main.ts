@@ -51,6 +51,7 @@ let panel: Panel = 'main',
   delay = 0,
   last = performance.now(),
   acc = 0,
+  loadFailed = false,
   ready = false
 let frames = 0
 const playing = () => game.phase === 'play' && !game.paused
@@ -76,10 +77,20 @@ function resetInput() {
 }
 function resize() {
   view.resize(settings.quality === 'fast')
-  if (game.phase !== 'menu') view.render(game, 0)
+  if (ready && game.phase !== 'menu') view.render(game, 0)
+}
+// The briefing stays interactive while the table and tank sheets load.
+// Only Start is gated. A failed request can be retried without losing a run.
+function updateStart() {
+  if (game.phase !== 'brief') return
+  const button = ui.querySelector<HTMLButtonElement>('[data-action="next"]')
+  if (!button) return
+  button.disabled = !ready && !loadFailed
+  button.textContent = ready ? 'Start' : loadFailed ? 'Retry loading' : 'Loading…'
 }
 async function plate(id: number, serial: number) {
-  ready = false
+  ready = loadFailed = false
+  updateStart()
   field.classList.add('awaiting')
   const src = './plates/' + (id < 0 ? 'menu' : id) + '.webp'
   const image = new Image()
@@ -87,11 +98,16 @@ async function plate(id: number, serial: number) {
   try {
     await Promise.all([image.decode(), id < 0 ? null : view.prepare(game)])
   } catch {
-    say('Arena image missing. Serve the full dist folder.')
+    if (scene !== serial) return
+    loadFailed = true
+    if (id < 0) say('Title art unavailable. You can still play.')
+    updateStart()
+    return
   }
   if (scene !== serial) return
   bg.src = src
   ready = true
+  updateStart()
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
   if (id >= 0 && id + 1 < levels.length) new Image().src = './plates/' + (id + 1) + '.webp'
@@ -114,6 +130,7 @@ function refresh() {
   lastPhase = game.phase
   field.classList.toggle('playing', playing())
   ui.innerHTML = overlay(game, panel)
+  updateStart()
   status.innerHTML = playing() ? hud(game) : ''
   if (playing()) updateHUD()
 }
@@ -172,6 +189,10 @@ function action(a: string) {
       return
     case 'next':
       if (delay > 0) return
+      if (game.phase === 'brief' && !ready) {
+        if (loadFailed) void plate(game.stage, scene)
+        return
+      }
       sound.play('go')
       game.next()
       break

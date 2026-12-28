@@ -43,7 +43,13 @@ export class View {
           img.src = './plates/' + name + '.webp'
           this.sheets.set(name, img)
         }
-        await this.sheets.get(name)!.decode()
+        const sheet = this.sheets.get(name)!
+        try {
+          await sheet.decode()
+        } catch (error) {
+          if (this.sheets.get(name) === sheet) this.sheets.delete(name)
+          throw error
+        }
       }),
     )
   }
