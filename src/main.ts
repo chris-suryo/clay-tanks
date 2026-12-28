@@ -2,7 +2,7 @@ import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { earned, load, persist, initial, key } from './save'
+import { earned, load, persist, initial } from './save'
 import { overlay, hud, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
@@ -11,9 +11,6 @@ const field = el('field'),
   ui = el('ui'),
   status = el('hud'),
   bg = el('bg') as HTMLImageElement
-const settings = load(),
-  sound = new Foley()
-const game = new Game(settings, save)
 let notice = 0
 function say(s: string) {
   el('notice').textContent = s
@@ -33,14 +30,13 @@ function setup() {
   }
 }
 const view = setup()
-if (view.software() || coarse.matches) {
-  initial.quality = 'fast'
-  try {
-    if (!view.renderer || !localStorage.getItem(key)) settings.quality = 'fast'
-  } catch {
-    settings.quality = 'fast'
-  }
-}
+// Resolve device defaults before reading legacy, inaccessible or malformed saves.
+if (view.software() || coarse.matches) initial.quality = 'fast'
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) initial.shake = 0
+const settings = load(),
+  sound = new Foley()
+if (!view.renderer) settings.quality = 'fast'
+const game = new Game(settings, save)
 const input = idle(),
   keys = new Set<string>()
 let pointer: { x: number; y: number } | undefined,
@@ -267,7 +263,7 @@ function action(a: string) {
       save()
       break
     case 'quality':
-      if (!view.renderer) {
+      if (!view.renderer || view.renderer.getContext().isContextLost()) {
         say('Fine mode requires WebGL 2. Fast mode is active.')
         return
       }
@@ -328,6 +324,19 @@ function blur() {
   resetInput()
   if (playing()) pause()
 }
+// A page may be frozen without blur, including under browser resource pressure.
+document.addEventListener('freeze', blur)
+window.addEventListener('pagehide', blur)
+view.renderer?.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  if (settings.quality !== 'fine') return
+  // Keep the simulation stopped until the player explicitly resumes.
+  blur()
+  settings.quality = 'fast'
+  resize()
+  if (panel === 'settings') refresh()
+  say('Graphics interrupted. Switched to Fast.')
+})
 window.addEventListener('blur', blur)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) blur()

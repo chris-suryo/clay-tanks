@@ -88,7 +88,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       learned: Number.isInteger(v.learned) ? v.learned & ((1 << levels.length) - 1) : 0,
       unlocked,
       shake: Number.isFinite(v.shake) ? Math.max(0, Math.min(100, v.shake)) : initial.shake,
-      quality: v.quality === 'fast' ? 'fast' : 'fine',
+      quality: v.quality === 'fast' || v.quality === 'fine' ? v.quality : initial.quality,
       muted: v.muted === true,
       won: v.won === true,
     }

@@ -770,3 +770,14 @@ h1,
   width: 4cqw;
   height: 4cqw;
 }
+
+/* Keep each touch hitbox stable from pointerdown through the synthesized click. */
+@media (pointer: coarse) {
+  button:enabled:hover,
+  button:enabled:active {
+    transform: none;
+  }
+  button:enabled:active {
+    filter: brightness(0.92);
+  }
+}

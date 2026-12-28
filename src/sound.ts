@@ -5,7 +5,20 @@ export class Foley {
   ctx?: AudioContext
   master?: GainNode
   noise?: AudioBuffer
+  private unavailable = false
   wake(muted: boolean) {
+    if (this.unavailable) return
+    try {
+      this.activate(muted)
+    } catch {
+      // Some embedded browsers expose AudioContext but reject construction.
+      this.unavailable = true
+      void this.ctx?.close().catch(() => {})
+      this.ctx = undefined
+      this.master = undefined
+    }
+  }
+  private activate(muted: boolean) {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const a = (this.ctx = new AudioContext())
@@ -20,7 +33,8 @@ export class Foley {
       const f = this.noise.getChannelData(0)
       for (let i = 0; i < f.length; i++) f[i] = Math.random() * 2 - 1
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume()
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed')
+      void this.ctx.resume().catch(() => {})
     this.master!.gain.value = muted ? 0 : 0.34
   }
   play(event: FX['type'] | 'press' | 'win' | 'lost' | 'go', blue = false) {

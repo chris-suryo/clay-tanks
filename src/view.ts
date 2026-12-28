@@ -90,14 +90,20 @@ export class View {
   ) {
     worldLayer.insertBefore(this.tracks, fx)
     const canvas = document.createElement('canvas')
-    const context = canvas.getContext('webgl2', {
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    })
-    if (context) {
-      this.renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true })
-      worldLayer.insertBefore(canvas, fx)
+    try {
+      const context = canvas.getContext('webgl2', {
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      })
+      if (context && !context.isContextLost()) {
+        this.renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true })
+        worldLayer.insertBefore(canvas, fx)
+      }
+    } catch {
+      // A context can disappear between negotiation and Three initialization.
+      // Canvas rendering uses the independent fx layer.
+      this.renderer = undefined
     }
   }
   resize(fast: boolean) {

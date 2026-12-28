@@ -1,15 +1,19 @@
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
 import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const server = process.env.GAME_URL
   ? null
   : await preview({ preview: { host: '127.0.0.1', port: 5560 } })
-const b = await chromium.launch({
-  executablePath:
-    process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-  args: ['--enable-unsafe-swiftshader'],
-})
+const b =
+  process.env.ENGINE === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        executablePath:
+          process.env.CHROME_PATH ||
+          (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+        args: ['--enable-unsafe-swiftshader'],
+      })
 const p = await b.newPage({
   viewport: { width: 1280, height: 720 },
   ignoreHTTPSErrors: process.env.ALLOW_PROXY_CERT === '1',

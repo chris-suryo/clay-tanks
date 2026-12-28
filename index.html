@@ -15,13 +15,29 @@
       </div>
       <div id="hud"></div>
       <div id="ui">
-        <div class="shade"><h1>Rolling the clay…</h1></div>
+        <div class="shade">
+          <h1 id="loading">Rolling the clay…</h1>
+          <a hidden id="recover" style="color:inherit;font-size:2.6cqw">Reload game</a>
+        </div>
       </div>
       <div id="notice" role="status"></div>
     </main>
     <div id="stick" class="thumb" aria-hidden="true"><span></span></div>
     <div id="sight" class="thumb" aria-hidden="true"><span></span></div>
     <aside id="rotate">Turn sideways to play</aside>
+    <script>
+      // A cached index may point at a retired module. Offer one explicit
+      // fresh navigation, preserving local storage and avoiding reload loops.
+      setTimeout(() => {
+        const link = document.getElementById('recover')
+        if (!link) return
+        const url = new URL(location.href)
+        url.searchParams.set('reload', Date.now())
+        link.href = url.href
+        link.hidden = false
+        document.getElementById('loading').textContent = 'Still loading?'
+      }, 2400)
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
