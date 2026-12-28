@@ -1,0 +1,405 @@
+import { levels, W, H, type Enemy } from './levels'
+import {
+  Routes,
+  R,
+  S,
+  angle,
+  clamp,
+  d,
+  distWall,
+  move,
+  trace,
+  turn,
+  visible,
+  type Point,
+  type Wall,
+} from './physics'
+import { type Save, initial } from './save'
+export const STEP = 1 / 120
+export type Kind = 'blue' | Enemy
+export type Tank = Point & {
+  id: number
+  kind: Kind
+  alive: boolean
+  body: number
+  aim: number
+  cool: number
+  wind: number
+  heading: number
+  strafe: number
+  recoil: number
+  distance: number
+}
+export type Shot = Point & {
+  owner: number
+  vx: number
+  vy: number
+  bounces: number
+  gone: boolean
+  armed: boolean
+  age: number
+}
+export type Mine = Point & { ttl: number; gone: boolean }
+export type FX = Point & {
+  type: 'fire' | 'bounce' | 'pop' | 'boom' | 'place' | 'crack' | 'blast' | 'beep'
+  kind?: Kind
+  dir?: number
+}
+export type Input = { x: number; y: number; aim: Point; fire: boolean; mine: boolean }
+export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'victory'
+export const idle = (): Input => ({ x: 0, y: 0, aim: { x: 15, y: 4 }, fire: false, mine: false })
+const specs = {
+  amber: { speed: 0, shot: 4.65, delay: 3.2, wind: 0.82 },
+  red: { speed: 1.68, shot: 5.3, delay: 2.5, wind: 0.64 },
+  mint: { speed: 2.04, shot: 5.7, delay: 2.35, wind: 0.56 },
+  plum: { speed: 0, shot: 6.35, delay: 2.65, wind: 0.66 },
+}
+function tank(kind: Kind, id: number, x: number, y: number, aim: number): Tank {
+  return {
+    kind,
+    id,
+    x,
+    y,
+    alive: true,
+    aim,
+    body: aim,
+    wind: 0,
+    cool: id === 0 ? 0 : 1.05 + id * 0.36,
+    heading: aim,
+    strafe: id % 2 ? 1 : -1,
+    recoil: 0,
+    distance: 0,
+  }
+}
+export class Game {
+  phase: Phase = 'menu'
+  paused = false
+  mode: 'classic' | 'practice' = 'classic'
+  stage = 0
+  lives = 3
+  tick = 0
+  elapsed = 0
+  bonus = false
+  serial = 0
+  mineCool = 0
+  routes = new Routes()
+  tanks: Tank[] = []
+  walls: Wall[] = []
+  shots: Shot[] = []
+  mines: Mine[] = []
+  events: FX[] = []
+  get player() {
+    return this.tanks[0]
+  }
+  get level() {
+    return levels[this.stage]
+  }
+  get active() {
+    return this.tanks.filter((t) => t.alive)
+  }
+  constructor(
+    public save: Save = { ...initial },
+    public write: () => void = () => {},
+  ) {}
+  start(mode: 'practice' | 'classic', stage = 0) {
+    if (!levels[stage] || stage >= this.save.unlocked) return
+    this.mode = mode
+    this.lives = 3
+    this.stage = mode === 'classic' ? 0 : stage
+    this.load()
+  }
+  load(carry = false) {
+    const old = this.tanks,
+      level = this.level
+    this.phase = 'brief'
+    this.paused = false
+    this.serial++
+    this.tick = this.elapsed = this.mineCool = 0
+    this.events = []
+    this.shots = []
+    this.mines = []
+    this.bonus = false
+    if (!carry)
+      this.walls = [
+        ...level.blocks.map(([x, y, w, h, soft]) => ({ x, y, w, h, soft: !!soft, gone: false })),
+        ...(level.pits ?? []).map(([x, y, w, h]) => ({
+          x,
+          y,
+          w,
+          h,
+          soft: false,
+          pit: true,
+          gone: false,
+        })),
+      ]
+    const [x, y] = level.start
+    this.tanks = [
+      tank('blue', 0, x, y, 0),
+      ...level.foes.map(([kind, a, b], i) => {
+        const t = tank(kind, i + 1, a, b, Math.atan2(y - b, x - a))
+        if (carry) t.alive = old[i + 1].alive
+        return t
+      }),
+    ]
+    this.player.aim = this.player.body = angle(this.player, this.active[1])
+  }
+  next() {
+    if (this.paused) return
+    if (this.phase === 'brief') {
+      this.phase = 'play'
+      return
+    }
+    if (this.phase === 'hit') this.load(this.mode === 'classic' && this.active.length > 0)
+    else if (this.phase === 'clear') {
+      if (this.mode === 'classic') this.stage++
+      this.load()
+    } else if (this.phase === 'over' || this.phase === 'victory') this.start('classic')
+  }
+  pause() {
+    if (this.phase === 'play') this.paused = !this.paused
+  }
+  restart() {
+    if (this.mode === 'practice') this.load()
+    else this.start('classic')
+  }
+  menu() {
+    this.paused = false
+    this.phase = 'menu'
+    this.events = []
+  }
+  emit(type: FX['type'], p: Point, kind?: Kind, dir?: number) {
+    this.events.push({ type, x: p.x, y: p.y, kind, dir })
+  }
+  shoot(t: Tank) {
+    const k = t.kind,
+      speed = k === 'blue' ? 8.5 : specs[k].shot
+    const vx = Math.cos(t.aim),
+      vy = Math.sin(t.aim)
+    // Start inside the hull. Advance to the muzzle using the normal sweep to
+    // prevent shooting through cover, including when pressed against a wall.
+    const s: Shot = {
+      owner: t.id,
+      x: t.x,
+      y: t.y,
+      vx: vx * speed,
+      vy: vy * speed,
+      bounces: k === 'plum' ? 2 : 1,
+      gone: false,
+      armed: false,
+      age: 0,
+    }
+    this.shots.push(s)
+    t.recoil = 1
+    t.cool = k === 'blue' ? 0.205 : specs[k].delay
+    this.travel(s, 0.99 / speed)
+    this.emit('fire', s, k, t.aim)
+  }
+  travel(s: Shot, dt: number) {
+    for (let i = 0; dt > 0 && i < 4 && !s.gone; i++) {
+      const hit = trace(s, s.vx, s.vy, this.walls, S, dt)
+      // Subdivide the muzzle jump too. A shell can intercept another shell
+      // or a mine even within one barrel length.
+      let step = Math.min(hit.t, 0.12 / Math.hypot(s.vx, s.vy))
+      if (hit.t > step + 1e-9) {
+        s.x += step * s.vx
+        s.y += step * s.vy
+        dt -= step
+        i--
+        this.contacts(s)
+        continue
+      }
+      s.x += s.vx * hit.t
+      s.y += s.vy * hit.t
+      dt -= hit.t
+      this.contacts(s)
+      if (s.gone || !hit.hit) return
+      if (hit.wall?.soft) {
+        this.breakWall(hit.wall)
+        s.gone = true
+        return
+      }
+      if (!s.bounces) {
+        this.emit('pop', s)
+        s.gone = true
+        return
+      }
+      s.bounces--
+      s.armed = true
+      this.emit('bounce', s)
+      if (hit.flipX) s.vx *= -1
+      if (hit.flipY) s.vy *= -1
+      s.x += s.vx * 1e-6
+      s.y += s.vy * 1e-6
+      this.contacts(s)
+    }
+  }
+  contacts(s: Shot) {
+    if (!s.armed && d(s, this.tanks[s.owner]) > R + S) s.armed = true
+    for (const o of this.shots)
+      if (o !== s && !o.gone && d(o, s) < S * 2) {
+        o.gone = s.gone = true
+        this.emit('pop', s)
+        return
+      }
+    for (const m of this.mines)
+      if (!m.gone && d(m, s) < 0.46 && (s.armed || s.owner !== 0)) {
+        s.gone = true
+        this.blast(m)
+        return
+      }
+    for (const t of this.tanks)
+      if (t.alive && (t.id !== s.owner || s.armed) && d(t, s) < R + S - 0.065) {
+        s.gone = true
+        this.kill(t)
+        return
+      }
+  }
+  kill(t: Tank) {
+    t.alive = false
+    this.emit('boom', t, t.kind)
+  }
+  breakWall(w: Wall) {
+    w.gone = true
+    this.emit('crack', { x: w.x + w.w / 2, y: w.y + w.h / 2 })
+  }
+  blast(m: Mine) {
+    m.gone = true
+    this.emit('blast', m)
+    for (const t of this.active) if (d(t, m) < 2.48) this.kill(t)
+    for (const w of this.walls) if (w.soft && !w.gone && distWall(m, w) < 2.25) this.breakWall(w)
+    for (const s of this.shots) if (d(s, m) < 2.25) s.gone = true
+    for (const n of this.mines) if (!n.gone && d(n, m) < 2.48) this.blast(n)
+  }
+  // Purple can line up a reflected shot using one image across a frame edge.
+  lock(t: Tank): number | undefined {
+    const p = this.player
+    if (visible(t, p, this.walls)) return angle(t, p)
+    if (t.kind !== 'plum') return
+    for (const [x, y] of [
+      [p.x, 2 * S - p.y],
+      [p.x, 2 * (H - S) - p.y],
+      [2 * S - p.x, p.y],
+      [2 * (W - S) - p.x, p.y],
+    ]) {
+      const dx = x - t.x,
+        dy = y - t.y
+      const h = trace(t, dx, dy, this.walls)
+      if (h.wall || h.t >= 1) continue
+      const mid = { x: t.x + dx * h.t, y: t.y + dy * h.t }
+      if (visible(mid, p, this.walls)) return Math.atan2(dy, dx)
+    }
+  }
+  ai(t: Tank) {
+    if (t.kind === 'blue') return
+    const cfg = specs[t.kind],
+      p = this.player,
+      dist = d(p, t)
+    if (t.wind > 0) {
+      t.wind -= STEP
+      if (t.wind <= 0) {
+        t.wind = 0
+        this.shoot(t)
+      }
+      return
+    }
+    const a = this.lock(t)
+    t.aim = turn(t.aim, a ?? angle(t, p), STEP * 3.8)
+    if (
+      a !== undefined &&
+      t.cool <= 0 &&
+      Math.cos(a - t.aim) > 0.995 &&
+      !this.shots.some((s) => s.owner === t.id && !s.gone)
+    ) {
+      t.wind = cfg.wind
+      t.aim = a
+      return
+    }
+    if (!cfg.speed) return
+    if (this.tick % 24 === t.id % 24) {
+      const direct = angle(t, p)
+      t.heading = this.routes.toward(t, p, this.walls)
+      if (t.kind === 'mint' && a !== undefined) {
+        t.heading = direct + t.strafe * (dist > 8 ? 1 : dist < 4 ? 2.4 : 1.56)
+        if (trace(t, Math.cos(t.heading), Math.sin(t.heading), this.walls, R, 1.25, true).hit) {
+          t.strafe *= -1
+          t.heading = direct + t.strafe * 1.3
+        }
+      }
+      if (dist < 2.6 && t.kind === 'red') t.heading = direct + t.strafe * 1.55
+      for (const m of this.mines) if (d(t, m) < 2.8) t.heading = angle(m, t)
+      if (t.kind === 'mint')
+        for (const s of this.shots) {
+          const dx = t.x - s.x,
+            dy = t.y - s.y
+          if (dx * s.vx + dy * s.vy > 0 && d(t, s) < 4.8 && Math.abs(dx * s.vy - dy * s.vx) < 8.3)
+            t.heading = Math.atan2(s.vy, s.vx) + Math.sign(s.vx * dy - s.vy * dx || 1) * 1.57
+        }
+    }
+    this.drive(t, t.heading, cfg.speed)
+  }
+  drive(t: Tank, a: number, speed: number) {
+    t.body = turn(t.body, a, STEP * 8.4, true)
+    const x = t.x,
+      y = t.y
+    if (Math.abs(Math.cos(t.body - a)) > 0.68)
+      move(t, Math.cos(a) * speed * STEP, Math.sin(a) * speed * STEP, this.walls, this.active)
+    t.distance += Math.hypot(t.x - x, t.y - y)
+  }
+  step(input: Input) {
+    if (this.phase !== 'play' || this.paused) return
+    const p = this.player
+    this.elapsed += STEP
+    this.mineCool -= STEP
+    if (this.tick % 24 === 0 && this.tanks.some((t) => t.kind === 'red' || t.kind === 'mint'))
+      this.routes.build(p, this.walls)
+    for (const t of this.tanks) {
+      t.cool -= STEP
+      t.recoil = Math.max(0, t.recoil - STEP * 6)
+    }
+    if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86)
+    if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
+    if (input.mine && this.mineCool <= 0 && this.mines.length < 2) {
+      this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false })
+      this.mineCool = 0.68
+      this.emit('place', p)
+    }
+    if (input.fire && p.cool <= 0 && this.shots.filter((s) => s.owner === 0 && !s.gone).length < 4)
+      this.shoot(p)
+    for (const t of this.tanks) if (t.alive && p.alive && t !== p) this.ai(t)
+    for (const s of this.shots)
+      if (!s.gone) {
+        s.age += STEP
+        this.travel(s, STEP)
+      }
+    for (const m of this.mines)
+      if (!m.gone) {
+        const prev = m.ttl
+        m.ttl -= STEP
+        if (m.ttl < 2.84 && this.active.some((t) => d(m, t) < 1.45)) m.ttl = Math.min(m.ttl, 0.42)
+        if (m.ttl <= 0) this.blast(m)
+        else if (m.ttl < 1.2 && Math.floor(prev * 5) !== Math.floor(m.ttl * 5)) this.emit('beep', m)
+      }
+    this.shots = this.shots.filter((s) => !s.gone)
+    this.mines = this.mines.filter((m) => !m.gone)
+    this.tick++
+    if (!p.alive) {
+      if (this.mode === 'classic') this.lives--
+      this.phase = this.lives ? 'hit' : 'over'
+    } else if (this.active.length === 1) {
+      this.phase = 'clear'
+      if (this.mode === 'classic') {
+        if (this.stage === levels.length - 1) {
+          this.phase = 'victory'
+          this.save.won = true
+        } else {
+          this.save.unlocked = Math.max(this.save.unlocked, this.stage + 2)
+          if ((this.stage + 1) % 3 === 0 && this.lives < 4) {
+            this.lives++
+            this.bonus = true
+          }
+        }
+        this.write()
+      }
+    }
+  }
+}

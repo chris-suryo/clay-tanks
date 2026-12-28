@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#322018" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="preload" href="/plates/menu.webp" as="image" />
+    <title>Clay Tanks</title>
+  </head>
+  <body>
+    <main id="field" aria-label="Clay Tanks">
+      <div id="world">
+        <img id="bg" alt="" draggable="false" src="/plates/menu.webp" /><canvas id="fx"></canvas>
+      </div>
+      <div id="hud"></div>
+      <div id="ui">
+        <div class="shade"><h1>Rolling the clay…</h1></div>
+      </div>
+      <div id="notice" role="status"></div>
+    </main>
+    <div id="stick" class="thumb" aria-hidden="true"><span></span></div>
+    <div id="sight" class="thumb" aria-hidden="true"><span></span></div>
+    <aside id="rotate">Turn sideways to play</aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,510 @@
+import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
+import * as T from 'three'
+import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
+import { brick, model, paints, pellet } from './models'
+import { type FX, type Game, type Mine, type Shot } from './game'
+import { clamp, type Point, type Wall, trace } from './physics'
+import { width, height, sin, cos, aimPlane, camera } from './lens'
+const randomFX = random(11209)
+type Effect = FX & { time: number; life: number }
+type Particle = {
+  frame: number
+  obj: T.Group
+  vx: number
+  vy: number
+  vz: number
+  life: number
+  total: number
+  size: number
+  smoke: boolean
+}
+export class View {
+  get fxWidth() {
+    return this.fx.width
+  }
+  renderer?: T.WebGLRenderer
+  dynamic = new T.Scene()
+  fast = false
+  sheets = new Map<string, HTMLImageElement>()
+  splats: FX[] = []
+  software() {
+    if (!this.renderer) return true
+    const gl = this.renderer.getContext(),
+      info = gl.getExtension('WEBGL_debug_renderer_info')
+    return (
+      !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    )
+  }
+  async prepare(game: Game) {
+    await Promise.all(
+      [...new Set(['extras', ...game.tanks.map((t) => t.kind)])].map(async (name) => {
+        if (!this.sheets.has(name)) {
+          const img = new Image()
+          img.src = './plates/' + name + '.webp'
+          this.sheets.set(name, img)
+        }
+        await this.sheets.get(name)!.decode()
+      }),
+    )
+  }
+  panels: { g: T.Group; w: Wall; fall: number }[] = []
+  tanks: ReturnType<typeof model>[] = []
+  shots = new Map<Shot, T.Group>()
+  mines = new Map<Mine, T.Group>()
+  particles: Particle[] = []
+  effects: Effect[] = []
+  tracks = document.createElement('canvas')
+  trackDistance: number[] = []
+  trackTick = 0
+  shake = 0
+  clock = 0
+  px = 1
+  constructor(
+    private field: HTMLElement,
+    private worldLayer: HTMLElement,
+    private fx: HTMLCanvasElement,
+  ) {
+    worldLayer.insertBefore(this.tracks, fx)
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('webgl2', {
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    })
+    if (context) {
+      this.renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true })
+      worldLayer.insertBefore(canvas, fx)
+    }
+  }
+  resize(fast: boolean) {
+    this.fast = fast || !this.renderer
+    const w = Math.max(
+      320,
+      Math.round(Math.min(fast ? 1440 : 1920, this.field.clientWidth * window.devicePixelRatio)),
+    )
+    const h = Math.round((w * 9) / 16)
+    this.px = w / width
+    this.tracks.width = w
+    this.tracks.height = h
+    this.fx.width = w
+    this.fx.height = h
+    this.renderer?.setSize(fast ? 1 : w, fast ? 1 : h, false)
+  }
+  world(clientX: number, clientY: number) {
+    const b = this.field.getBoundingClientRect()
+    return {
+      x: ((clientX - b.left) / b.width) * width - width / 2 + 10,
+      y: (((clientY - b.top) / b.height) * height - height / 2 + cos * aimPlane) / sin + 6,
+    }
+  }
+  screen(p: Point, h = aimPlane) {
+    return {
+      x: (p.x - 10 + width / 2) * this.px,
+      y: ((p.y - 6) * sin + height / 2 - h * cos) * this.px,
+    }
+  }
+  scene(game: Game) {
+    if (this.renderer) this.renderer.domElement.hidden = game.phase === 'menu' || this.fast
+    disposeTree(this.dynamic)
+    this.trackDistance = []
+    this.trackTick = 0
+    this.tracks.width = this.tracks.width
+    this.tanks = []
+    this.splats = []
+    this.effects = []
+    this.particles = []
+    this.panels = []
+    this.shots.clear()
+    this.mines.clear()
+    this.shake = 0
+    this.clock = 0
+    this.worldLayer.style.transform = ''
+    this.fx.getContext('2d')!.clearRect(0, 0, this.fx.width, this.fx.height)
+    if (game.phase === 'menu') {
+      this.renderer?.clear()
+      return
+    }
+    const base = group(this.dynamic, -10, 0, -6)
+    this.panels = game.walls
+      .filter((w) => w.soft && !w.gone)
+      .map((w) => ({ w, g: brick(base, w, game.level.biome), fall: 0 }))
+    lights(this.dynamic, false)
+    this.tanks = game.tanks.map((t) => model(this.dynamic, t.kind))
+  }
+  remove(obj: T.Group) {
+    obj.removeFromParent()
+    disposeTree(obj)
+  }
+  burst(f: FX, fast: boolean) {
+    const big = f.type === 'boom' || f.type === 'blast' || f.type === 'crack'
+    if (f.type === 'place' || f.type === 'beep') return
+    const fire = f.type === 'fire'
+    this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
+    this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
+    const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
+    if (big) {
+      this.splats.push(f)
+      const splat = group(this.dynamic, f.x - 10, 0.015, f.y - 6)
+      for (let i = 0; i < 6; i++)
+        ball(
+          splat,
+          paint,
+          (randomFX() - 0.5) * 1.11,
+          0,
+          (randomFX() - 0.5) * 0.86,
+          0.21 + randomFX() * 0.23,
+          0.044 + randomFX() * 0.05,
+          0.25,
+          8,
+        )
+      shadow(splat, 0, 0, 1.99, 1.66, 0.35)
+      batch(splat)
+    }
+    const count = big ? (fast ? 10 : 19) : fire ? 3 : 2
+    for (let i = 0; i < count; i++) {
+      const smoke = i % 3 === 0 || fire
+      const obj = group(this.dynamic, f.x - 10, fire ? 1 : 0.58, f.y - 6)
+      const a = randomFX() * 6.28,
+        v = smoke ? randomFX() * 1.85 + 0.5 : 1.56 + randomFX() * 3
+      const size = (smoke ? 0.174 : 0.093) * (randomFX() + 0.57) * (big ? 1.9 : 1)
+      if (smoke) ball(obj, i % 2 ? '#ffeed3' : '#e8c9a7', 0, 0, 0, 0.98, 0.98, 1.02, 12, 0.052)
+      else bar(obj, big ? paint : '#ffb72f', 0, 0, 0, 1.71, 1.48, 1.56, 0.52, 0.076, 2)
+      const life = (big ? 0.54 : 0.16) * (randomFX() * 0.55 + 0.79)
+      this.particles.push({
+        frame: smoke ? 6 : big ? (f.type === 'crack' ? 5 : f.kind ? colors.indexOf(f.kind) : 7) : 7,
+        obj,
+        vx: Math.cos(a) * v,
+        vz: Math.sin(a) * v,
+        vy: (smoke ? 0.93 : 2.5 + randomFX() * 4) * (big ? 1 : 0.57),
+        life,
+        total: life,
+        size,
+        smoke,
+      })
+    }
+  }
+  updateParts(dt: number) {
+    for (const q of this.particles) {
+      q.life -= dt
+      if (q.life <= 0) {
+        this.remove(q.obj)
+        continue
+      }
+      const p = q.obj.position
+      p.x += q.vx * dt
+      p.z += q.vz * dt
+      p.y += q.vy * dt
+      if (!q.smoke) {
+        q.vy -= 19 * dt
+        if (p.y < 0.12) {
+          p.y = 0.12
+          q.vy = Math.abs(q.vy) * 0.41
+        }
+        q.obj.rotation.x += dt * 8
+        q.obj.rotation.z += dt * 6
+      }
+      // Smoke changes shape in discrete frames, separate from smooth vehicle motion.
+      const time = q.smoke ? Math.ceil(q.life * 18) / 18 : q.life
+      q.obj.scale.setScalar(
+        q.size * clamp(time / (q.total * 0.59), 0.01, 1) * (q.smoke ? 1 + (q.total - time) * 1.63 : 1),
+      )
+    }
+    this.particles = this.particles.filter((q) => q.life > 0)
+  }
+  ordnance(game: Game) {
+    for (const [s, g] of this.shots)
+      if (s.gone) {
+        this.remove(g)
+        this.shots.delete(s)
+      }
+    for (const [m, g] of this.mines)
+      if (m.gone) {
+        this.remove(g)
+        this.mines.delete(m)
+      }
+    for (const s of game.shots) {
+      let g = this.shots.get(s)
+      if (!g) {
+        g = group(this.dynamic)
+        pellet(g, !!s.owner, 0.78)
+        shadow(g, 0.028, 0, 0.79, 0.396, 0.64)
+        this.shots.set(s, g)
+      }
+      g.position.set(s.x - 10, 0, s.y - 6)
+      g.rotation.y = -Math.atan2(s.vy, s.vx)
+    }
+    for (const m of game.mines) {
+      let g = this.mines.get(m)
+      if (!g) {
+        g = group(this.dynamic, m.x - 10, 0, m.y - 6)
+        ball(g, '#443334', 0, 0.137, 0, 0.388, 0.202, 0.385)
+        torus(g, '#ffb331', 0, 0.24, 0, 0.287, 0.052).rotation.x = -Math.PI / 2
+        ball(g, '#fe331f', 0, 0.332, 0, 0.177, 0.132, 0.177)
+        shadow(g, 0, 0, 1.26, 1, 0.77)
+        this.mines.set(m, g)
+      }
+      g.children[2].scale.setScalar(1 + Math.sin(m.ttl * (m.ttl < 1.2 ? 31 : 12)) * 0.26)
+    }
+  }
+  pressTracks(game: Game) {
+    const c = this.tracks.getContext('2d')!,
+      p = this.px
+    // Fade old impressions in small batches without storing a trail of objects.
+    if (game.tick > this.trackTick + 48) {
+      this.trackTick = game.tick
+      c.globalCompositeOperation = 'destination-out'
+      c.fillStyle = 'rgba(0,0,0,.17)'
+      c.fillRect(0, 0, this.tracks.width, this.tracks.height)
+      c.globalCompositeOperation = 'source-over'
+    }
+    for (const t of game.tanks) {
+      if (!t.alive || t.distance - (this.trackDistance[t.id] ?? 0) < 0.205) continue
+      this.trackDistance[t.id] = t.distance
+      const a = this.screen(t, 0)
+      c.save()
+      c.translate(a.x, a.y)
+      c.scale(p, p * sin)
+      c.rotate(t.body)
+      for (const side of [-0.49, 0.49]) {
+        c.fillStyle = 'rgba(91,46,25,.17)'
+        c.fillRect(-0.05, side - 0.14, 0.072, 0.28)
+        c.fillStyle = 'rgba(255,233,191,.16)'
+        c.fillRect(0.021, side - 0.14, 0.036, 0.28)
+      }
+      c.restore()
+    }
+  }
+  render(game: Game, dt: number) {
+    this.pressTracks(game)
+    this.clock += dt
+    for (const f of game.events) this.burst(f, game.save.quality === 'fast')
+    for (const panel of this.panels)
+      if (panel.w.gone && panel.g.visible) {
+        panel.fall = Math.min(1, panel.fall + dt * 4.7)
+        const k = 1 - panel.fall
+        panel.g.scale.set(k ** 0.28, k ** 1.6, k ** 0.28)
+        panel.g.visible = !!k
+      }
+    for (const t of game.tanks) {
+      const m = this.tanks[t.id]
+      m.whole.visible = t.alive
+      if (!t.alive) continue
+      m.whole.position.set(t.x - 10, Math.sin(t.distance * 16) * 0.012, t.y - 6)
+      m.body.rotation.y = -t.body
+      m.head.rotation.y = -t.aim
+      const reach = trace(t, Math.cos(t.aim), Math.sin(t.aim), game.walls, 0, 1.38).t
+      m.head.scale.set(
+        (1 - t.recoil * 0.28) * clamp(reach / 1.38, 0.78, 1),
+        1 + t.recoil * 0.127,
+        1 + t.recoil * 0.13,
+      )
+      m.body.scale.y = 1 - t.recoil * 0.075
+      m.head.position.y = 0.72 - t.recoil * 0.069
+    }
+    this.ordnance(game)
+    this.updateParts(dt)
+    const amount = game.save.shake * 0.01 * this.shake
+    const x = Math.cos(this.clock * 165) * amount,
+      y = Math.sin(this.clock * 117) * amount * 0.87
+    this.worldLayer.style.transform =
+      amount > 0.002 ? 'translate(' + (x / width) * 100 + '%,' + (y / height) * 100 + '%)' : ''
+    this.shake *= Math.exp(-dt * 17)
+    if (this.renderer) {
+      this.renderer.domElement.hidden = this.fast
+      if (!this.fast) this.renderer.render(this.dynamic, camera)
+    }
+    this.draw(game, dt)
+  }
+  // Orthographic turntable frames for software graphics. Only this display
+  // path quantizes angles. Simulation and mouse coordinates stay continuous.
+  drawSheets(c: CanvasRenderingContext2D, game: Game) {
+    const p = this.px
+    function stamp(name: string, frame: number, x: number, y: number, w = 1, h = w) {
+      const img = sheets.get(name)
+      if (!img?.naturalWidth || w <= 0 || h <= 0) return
+      const sx = (frame % columns) * sheetSize,
+        sy = Math.floor(frame / columns) * sheetSize
+      const a = units * p * w,
+        b = units * p * h
+      c.drawImage(img, sx, sy, sheetSize, sheetSize, x - a * 0.5, y - b * pivot, a, b)
+    }
+    const sheets = this.sheets
+    c.imageSmoothingEnabled = true
+    for (const f of this.splats) {
+      const a = this.screen(f, 0)
+      c.fillStyle = f.kind ? paints[f.kind] : f.type === 'crack' ? '#b95b32' : '#cf8540'
+      for (let i = 0; i < 5; i++) {
+        c.beginPath()
+        c.ellipse(
+          a.x + Math.sin(i * 3.4) * p * 0.41,
+          a.y + Math.cos(i * 4.7) * p * 0.22,
+          0.34 * p,
+          0.185 * p,
+          i * 0.62,
+          0,
+          Math.PI * 2,
+        )
+        c.fill()
+      }
+    }
+    for (const { w, fall } of this.panels) {
+      const a = this.screen({ x: w.x + w.w * 0.5, y: w.y + w.h * 0.5 }, 0)
+      stamp('extras', blockSlot(w.w, w.h), a.x, a.y, (1 - fall) ** 0.28, (1 - fall) ** 1.6)
+    }
+    for (const m of game.mines) {
+      const a = this.screen(m, 0)
+      stamp('extras', 8, a.x, a.y, 1 + 0.057 * Math.sin(m.ttl * 20))
+    }
+    const turn = (a: number, n: number) => ((Math.round((a * n) / (Math.PI * 2)) % n) + n) % n
+    for (const t of game.active.sort((a, b) => a.y - b.y)) {
+      const a = this.screen(t, Math.sin(t.distance * 16) * 0.013)
+      const retract = 1 - this.tanks[t.id].head.scale.x
+      stamp(t.kind, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
+      stamp(
+        t.kind,
+        32 + turn(t.aim, 96),
+        a.x - retract * p * 0.49 * Math.cos(t.aim),
+        a.y - retract * sin * p * 0.49 * Math.sin(t.aim),
+        1 - 0.38 * retract,
+        1 - 0.24 * retract,
+      )
+    }
+    for (const s of game.shots) {
+      const base = this.screen(s, 0),
+        a = this.screen(s)
+      const rotation = Math.atan2(s.vy * sin, s.vx)
+      c.save()
+      c.fillStyle = 'rgba(49,24,8,.31)'
+      c.beginPath()
+      c.ellipse(base.x, base.y, 0.258 * p, 0.109 * p, rotation, 0, Math.PI * 2)
+      c.fill()
+      c.translate(a.x, a.y)
+      c.rotate(rotation)
+      stamp('extras', s.owner ? 10 : 9, 0, 0, Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy), 1)
+      c.restore()
+    }
+    for (const q of this.particles) {
+      const pos = q.obj.position,
+        a = this.screen({ x: pos.x + 10, y: pos.z + 6 }, pos.y)
+      c.save()
+      c.translate(a.x, a.y)
+      c.rotate(q.obj.rotation.z)
+      stamp('extras', q.frame, 0, 0, q.obj.scale.x)
+      c.restore()
+    }
+  }
+  draw(game: Game, dt: number) {
+    const c = this.fx.getContext('2d')!,
+      p = this.px,
+      w = this.fx.width,
+      h = this.fx.height
+    c.clearRect(0, 0, w, h)
+    if (this.fast) this.drawSheets(c, game)
+    c.lineCap = 'round'
+    const ring = (x: number, y: number, r: number, color: string, line: number, aspect = 1) => {
+      c.beginPath()
+      c.strokeStyle = color
+      c.lineWidth = line
+      c.ellipse(x, y, r, r * aspect, 0, 0, Math.PI * 2)
+      c.stroke()
+    }
+    for (const e of this.effects) {
+      const a = e.time / e.life,
+        big = e.life > 0.25,
+        center = this.screen(e, 0.98)
+      const r = (big ? 0.58 + a * 1.08 : 0.26 + a * 0.38) * p
+      c.save()
+      c.translate(center.x, center.y)
+      c.globalAlpha = 1 - a
+      if (e.type === 'blast') ring(0, 0.5 * p, 2.48 * p * Math.min(1, a * 4), '#ffe18a', 0.11 * p, 0.81)
+      if (big) ring(0, 0, r, '#ffe084', 0.08 * p, 0.84)
+      if (!big || a < 0.51) {
+        c.rotate(e.dir || 0)
+        for (let j = 0; j < 2; j++) {
+          c.fillStyle = j ? '#ffffdc' : '#ffb018'
+          c.beginPath()
+          for (let i = 0; i < 14; i++) {
+            const l = (i % 2 ? 0.33 : 1) * r * (1 - j * 0.32)
+            c.lineTo(Math.cos(i * 0.448799) * l, Math.sin(i * 0.448799) * l)
+          }
+          c.fill()
+        }
+      }
+      c.restore()
+      e.time += dt
+    }
+    this.effects = this.effects.filter((e) => e.time < e.life)
+    for (const t of game.tanks)
+      if (t.alive && t.wind > 0) {
+        const v = this.screen(
+          { x: t.x + Math.cos(t.aim) * 1.25, y: t.y + Math.sin(t.aim) * 1.25 },
+          1.072,
+        )
+        const r = p * (0.11 + Math.min(t.wind, 0.55) * 0.36)
+        ring(v.x, v.y, r + 0.04 * p, '#a7331a', p * 0.064)
+        ring(v.x, v.y, r, '#fff6a9', p * 0.071)
+      }
+    for (const m of game.mines)
+      if (m.ttl < 1.23) {
+        const v = this.screen(m, 0.05)
+        c.globalAlpha = 0.48 + 0.36 * Math.cos(m.ttl * 30)
+        c.setLineDash([p * 0.115, p * 0.122])
+        ring(v.x, v.y, 2.48 * p, '#fff8c6', 0.045 * p, sin)
+        c.setLineDash([])
+        c.globalAlpha = 1
+      }
+    for (const s of game.shots) {
+      const v = this.screen(s, 0.78),
+        len = Math.hypot(s.vx, s.vy)
+      for (let j = 0; j < 3; j++) {
+        c.globalAlpha = 0.85 - j * 0.245
+        c.strokeStyle = s.owner ? '#ffdd8b' : '#fff5d7'
+        c.lineWidth = (0.092 - 0.018 * j) * p
+        c.beginPath()
+        for (const off of [0.34, 0.485]) {
+          const k = ((j * 0.237 + off) * p) / len
+          c.lineTo(v.x - s.vx * k, v.y - s.vy * k * sin)
+        }
+        c.stroke()
+      }
+    }
+    c.globalAlpha = 1
+    if (game.player.alive) {
+      const a = this.screen(game.player, 0)
+      c.save()
+      c.translate(a.x, Math.max(0.65 * p, a.y - p * (1.57 + Math.sin(this.clock * 4) * 0.038)))
+      c.scale(p, p)
+      c.lineJoin = 'round'
+      c.lineWidth = 0.095
+      c.strokeStyle = '#493120'
+      c.beginPath()
+      c.moveTo(-0.202, 0)
+      c.lineTo(0.202, 0)
+      c.lineTo(0, 0.269)
+      c.closePath()
+      c.stroke()
+      c.strokeStyle = '#ffde48'
+      c.lineWidth = 0.035
+      c.stroke()
+      c.fillStyle = '#ffe968'
+      c.fill()
+      c.restore()
+    }
+    const snow = game.level.biome === 'snow'
+    if (snow || game.level.biome === 'rain') {
+      const time = Math.floor(this.clock * 24) / 24
+      c.strokeStyle = snow ? '#fff' : '#daeeff'
+      for (let i = 0; i < (snow ? 68 : 126); i++) {
+        const x = ((i * 0.61471 + 2 + Math.sin(time + i) * 0.015) % 1) * w
+        const y = ((i * 0.4734 + time * (snow ? 0.115 : 1.11) * (1 + (i % 6) * 0.09)) % 1) * h
+        c.globalAlpha = snow ? 0.56 : 0.28
+        c.lineWidth = p * (snow ? 0.046 : 0.021)
+        c.beginPath()
+        c.moveTo(x, y)
+        c.lineTo(x - (snow ? 0 : 0.052) * p, y + (snow ? 0.01 : 0.26) * p)
+        c.stroke()
+      }
+      c.globalAlpha = 1
+    }
+  }
+}

@@ -1,0 +1,398 @@
+import './style.css'
+import { TouchControls, coarse } from './touch'
+import { Game, STEP, idle } from './game'
+import { levels } from './levels'
+import { load, persist, initial, key } from './save'
+import { overlay, hud, type Panel } from './ui'
+import { View } from './view'
+import { Foley } from './sound'
+const el = (id: string) => document.getElementById(id)!
+const field = el('field'),
+  ui = el('ui'),
+  status = el('hud'),
+  bg = el('bg') as HTMLImageElement
+const settings = load(),
+  sound = new Foley()
+const game = new Game(settings, save)
+let notice = 0
+function say(s: string) {
+  el('notice').textContent = s
+  clearTimeout(notice)
+  notice = window.setTimeout(() => (el('notice').textContent = ''), 3400)
+}
+function save() {
+  if (!persist(settings)) say('Storage unavailable. Changes last for this tab.')
+}
+function setup() {
+  try {
+    return new View(field, el('world'), el('fx') as HTMLCanvasElement)
+  } catch (e) {
+    ui.innerHTML =
+      '<div class="shade"><div class="card"><h1>Graphics unavailable</h1><p>Enable graphics acceleration and reload in a desktop browser.</p></div></div>'
+    throw e
+  }
+}
+const view = setup()
+if (view.software() || coarse.matches) {
+  initial.quality = 'fast'
+  try {
+    if (!view.renderer || !localStorage.getItem(key)) settings.quality = 'fast'
+  } catch {
+    settings.quality = 'fast'
+  }
+}
+const input = idle(),
+  keys = new Set<string>()
+let pointer: { x: number; y: number } | undefined,
+  held = false
+let panel: Panel = 'main',
+  scene = -2,
+  lastPhase = '',
+  delay = 0,
+  last = performance.now(),
+  acc = 0,
+  ready = false
+let frames = 0
+const playing = () => game.phase === 'play' && !game.paused
+const touch = new TouchControls(
+  field,
+  playing,
+  () => {
+    const aim = touch.aim(game.player, (x, y) => view.world(x, y))
+    if (aim) input.aim = aim
+    pointer = undefined
+    input.fire = true
+    sound.wake(settings.muted)
+  },
+  () => blur(),
+)
+function resetInput() {
+  touch.reset()
+  pointer = undefined
+  keys.clear()
+  input.x = input.y = 0
+  held = input.fire = input.mine = false
+  acc = 0
+}
+function resize() {
+  view.resize(settings.quality === 'fast')
+  if (game.phase !== 'menu') view.render(game, 0)
+}
+async function plate(id: number, serial: number) {
+  ready = false
+  field.classList.add('awaiting')
+  const src = './plates/' + (id < 0 ? 'menu' : id) + '.webp'
+  const image = new Image()
+  image.src = src
+  try {
+    await Promise.all([image.decode(), id < 0 ? null : view.prepare(game)])
+  } catch {
+    say('Arena image missing. Serve the full dist folder.')
+  }
+  if (scene !== serial) return
+  bg.src = src
+  ready = true
+  field.classList.remove('awaiting')
+  if (id >= 0) view.render(game, 0)
+  if (id >= 0 && id + 1 < levels.length) new Image().src = './plates/' + (id + 1) + '.webp'
+}
+function refresh() {
+  resetInput()
+  const menu = game.phase === 'menu',
+    id = menu ? -1 : game.serial
+  if (id !== scene) {
+    scene = id
+    void plate(menu ? -1 : game.stage, scene)
+    view.scene(game)
+    pointer = undefined
+    if (!menu)
+      input.aim = {
+        x: game.player.x + Math.cos(game.player.aim) * 7,
+        y: game.player.y + Math.sin(game.player.aim) * 7,
+      }
+  }
+  lastPhase = game.phase
+  field.classList.toggle('playing', playing())
+  ui.innerHTML = overlay(game, panel)
+  status.innerHTML = playing() ? hud(game) : ''
+  if (playing()) updateHUD()
+}
+function updateHUD() {
+  const n = 4 - game.shots.filter((s) => !s.owner).length
+  status
+    .querySelectorAll('i')
+    .forEach((e, i) => e.classList.toggle('empty', i < 4 ? i >= n : i >= 6 - game.mines.length))
+  // A tip lives in the briefing only. Remember the matching action or a clear.
+  const learned = ['fire', 'bounce', 'crack', 'place'][game.stage]
+  if (
+    game.level.hint &&
+    !(settings.learned & (1 << game.stage)) &&
+    (game.phase === 'clear' ||
+      game.events.some((e) => e.type === learned && (learned !== 'fire' || e.kind === 'blue')))
+  ) {
+    settings.learned |= 1 << game.stage
+    save()
+  }
+}
+function pause() {
+  if (delay > 0 || game.phase !== 'play') return
+  panel = 'main'
+  game.pause()
+  refresh()
+}
+function action(a: string) {
+  sound.wake(settings.muted)
+  if (a !== 'next') sound.play('press')
+  switch (a) {
+    case 'mine':
+      if (playing()) input.mine = true
+      return
+    case 'classic':
+      game.start('classic')
+      break
+    case 'choose':
+      game.menu()
+      panel = 'choose'
+      break
+    case 'settings':
+    case 'reset':
+    case 'leave':
+    case 'restart':
+      panel = a
+      break
+    case 'back':
+      panel = 'main'
+      break
+    case 'menu':
+      game.menu()
+      panel = 'main'
+      break
+    case 'pause':
+      pause()
+      return
+    case 'next':
+      if (delay > 0) return
+      sound.play('go')
+      game.next()
+      break
+    case 'again':
+      panel = 'main'
+      game.restart()
+      break
+    case 'mute':
+      settings.muted = !settings.muted
+      sound.wake(settings.muted)
+      save()
+      break
+    case 'quality':
+      if (!view.renderer) {
+        say('Fine mode requires WebGL 2. Fast mode is active.')
+        return
+      }
+      settings.quality = settings.quality === 'fine' ? 'fast' : 'fine'
+      resize()
+      save()
+      break
+    case 'screen':
+      void (
+        document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen()
+      ).catch(() => say('Fullscreen unavailable in this window.'))
+      return
+    case 'confirmReset':
+      Object.assign(settings, initial)
+      save()
+      resize()
+      sound.wake(settings.muted)
+      panel = 'settings'
+      say('Local progress and settings cleared.')
+      break
+    default:
+      if (a.startsWith('stage-')) {
+        panel = 'main'
+        game.start('practice', Number(a.slice(6)))
+      }
+  }
+  refresh()
+}
+field.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('button')
+  if (b && b.dataset.action && !b.disabled) action(b.dataset.action)
+})
+ui.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement
+  if (t.id === 'shake') {
+    settings.shake = t.valueAsNumber
+    el('amount').textContent = t.value === '0' ? 'Off' : t.value + '%'
+    save()
+  }
+})
+window.addEventListener('resize', resize)
+matchMedia('(orientation:portrait)').addEventListener('change', () => {
+  if (coarse.matches) blur()
+  resize()
+})
+document.addEventListener('fullscreenchange', () => {
+  resize()
+  if (panel === 'settings') refresh()
+})
+function blur() {
+  resetInput()
+  if (playing()) pause()
+}
+window.addEventListener('blur', blur)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) blur()
+})
+window.addEventListener('keydown', (e) => {
+  if (e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.code === 'Escape' && !e.repeat) {
+    e.preventDefault()
+    if (panel !== 'main') action(panel === 'reset' ? 'settings' : 'back')
+    else if (game.phase === 'brief') action(game.mode === 'practice' ? 'choose' : 'menu')
+    else pause()
+    return
+  }
+  if (!playing()) {
+    if (
+      e.code === 'Enter' &&
+      !e.repeat &&
+      panel === 'main' &&
+      !delay &&
+      game.phase !== 'menu' &&
+      !(e.target instanceof HTMLButtonElement)
+    ) {
+      e.preventDefault()
+      action(game.paused ? 'pause' : 'next')
+    }
+    return
+  }
+  if (
+    [
+      'KeyW',
+      'KeyA',
+      'KeyS',
+      'KeyD',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Space',
+    ].includes(e.code)
+  ) {
+    e.preventDefault()
+    keys.add(e.code)
+    if (e.code === 'Space' && !e.repeat) input.mine = true
+  }
+})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+function aim(e: PointerEvent) {
+  pointer = { x: e.clientX, y: e.clientY }
+}
+field.addEventListener('pointermove', (e) => {
+  if (playing() && e.pointerType !== 'touch') aim(e)
+})
+field.addEventListener('pointerdown', (e) => {
+  if (
+    e.pointerType !== 'touch' &&
+    playing() &&
+    e.button === 0 &&
+    !(e.target as Element).closest('button')
+  ) {
+    e.preventDefault()
+    aim(e)
+    held = input.fire = true
+    sound.wake(settings.muted)
+  }
+})
+window.addEventListener('pointerup', () => (held = false))
+window.addEventListener('pointercancel', () => (held = false))
+field.addEventListener('pointerleave', () => (held = false))
+field.addEventListener('contextmenu', (e) => e.preventDefault())
+const pressed = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
+function frame(now: number) {
+  const dt = Math.min(0.12, Math.max(0, (now - last) / 1000))
+  last = now
+  if (!document.hidden && playing() && ready) {
+    input.x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
+    input.y = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
+    if (touch.left?.active) {
+      input.x = touch.left.dx
+      input.y = touch.left.dy
+    }
+    const touchAim = touch.aim(game.player, (x, y) => view.world(x, y))
+    if (touchAim) input.aim = touchAim
+    else if (pointer) input.aim = view.world(pointer.x, pointer.y)
+    acc += dt
+    while (acc >= STEP && playing()) {
+      game.step(input)
+      acc -= STEP
+      input.fire = held
+      input.mine = false
+    }
+    updateHUD()
+    for (const e of game.events) sound.play(e.type, e.kind === 'blue')
+    if (game.phase !== lastPhase) {
+      delay = 0.78
+      resetInput()
+      field.classList.remove('playing')
+      status.innerHTML = ''
+    }
+    view.render(game, dt)
+    game.events.length = 0
+    frames++
+  } else if (delay > 0) {
+    view.render(game, dt)
+    delay = Math.max(0, delay - dt)
+    if (!delay) {
+      sound.play(game.phase === 'clear' || game.phase === 'victory' ? 'win' : 'lost')
+      refresh()
+    }
+  }
+  requestAnimationFrame(frame)
+}
+resize()
+refresh()
+requestAnimationFrame(frame)
+// Explicit localhost QA session. Gameplay and saves never depend on this.
+if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search === '?qa=1') {
+  Object.assign(window, {
+    qa: {
+      state: () => ({
+        phase: game.phase,
+        paused: game.paused,
+        stage: game.stage,
+        mode: game.mode,
+        lives: game.lives,
+        save: settings,
+        elapsed: game.elapsed,
+        frames,
+        tanks: game.tanks,
+        shots: game.shots,
+        mines: game.mines,
+        ready,
+        delay,
+      }),
+      project: (x: number, y: number) => {
+        const b = field.getBoundingClientRect(),
+          v = view.screen({ x, y })
+        return { x: b.left + (v.x * b.width) / view.fxWidth, y: b.top + (v.y * b.width) / view.fxWidth }
+      },
+      stage: (stage: number) => {
+        if (!levels[stage]) return
+        delay = 0
+        panel = 'main'
+        game.start('classic')
+        game.stage = stage
+        game.load()
+        refresh()
+      },
+      end: (won: boolean) => {
+        if (!playing()) return
+        for (const t of game.tanks) if (t.alive && (won ? t.id !== 0 : t.id === 0)) game.kill(t)
+        // Test outcomes enter the same update and transition code as real impacts.
+      },
+    },
+  })
+}

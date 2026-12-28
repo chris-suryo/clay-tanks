@@ -1,0 +1,29 @@
+{
+  "name": "clay-tanks",
+  "private": true,
+  "type": "module",
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build --base=./",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "tsx --test tests/*.test.ts",
+    "smoke": "node tests/smoke.mjs",
+    "balance": "tsx tests/balance.ts",
+    "art": "node tests/bake.mjs",
+    "touch": "node tests/touch.mjs"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "three": "^0.179.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.179.0",
+    "playwright": "1.56",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

@@ -1,0 +1,23 @@
+# Local installs and generated output
+node_modules/
+dist/
+.vite/
+.vercel/
+coverage/
+captures/
+playwright-report/
+test-results/
+*.zip
+*.log
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+.DS_Store

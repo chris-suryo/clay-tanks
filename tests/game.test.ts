@@ -1,0 +1,325 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game, idle, STEP, type Input, type Shot } from '../src/game'
+import { R, S, trace, move, d, distWall, visible, angle, type Wall } from '../src/physics'
+import { H, W, levels } from '../src/levels'
+import { initial, load, persist } from '../src/save'
+const box = (x = 4, y = 4, w = 2, h = 2, soft = false): Wall => ({ x, y, w, h, soft, gone: false })
+const shot = (x: number, y: number, vx: number, vy: number, owner = 0, bounces = 1): Shot => ({
+  x,
+  y,
+  vx,
+  vy,
+  owner,
+  bounces,
+  gone: false,
+  age: 0,
+  armed: true,
+})
+function play(i = 0, mode: 'classic' | 'practice' = 'classic') {
+  const game = new Game({ ...initial, unlocked: i + 1 })
+  game.start(mode, i)
+  game.stage = i
+  game.load()
+  game.next()
+  return game
+}
+function advance(g: Game, seconds: number, inp: Input = idle()) {
+  for (let i = 0; i < Math.round(seconds / STEP); i++) g.step(inp)
+}
+test('sweep selects the closest face regardless of array order', () => {
+  const l = box(),
+    b = box(10)
+  const hit = trace({ x: 1, y: 5 }, 1, 0.1, [b, l])
+  assert.equal(hit.wall, l)
+  assert.equal(hit.t, 3 - S)
+  assert.ok(hit.flipX && !hit.flipY)
+  assert.ok(!visible({ x: 1, y: 5 }, { x: 8, y: 5 }, [l]))
+})
+test('outer corner reflects both axes with a single allowance', () => {
+  const g = play(),
+    s = shot(1, 1, -2, -2, 0, 2)
+  g.walls = []
+  g.travel(s, 0.5)
+  assert.equal(s.vx, 2)
+  assert.equal(s.vy, 2)
+  assert.equal(s.bounces, 1)
+  assert.ok(Math.abs(s.x - 2 * S) < 0.0001 && s.x === s.y)
+})
+test('inside wall corner, adjacent seam and grazing motion', () => {
+  const w = box()
+  const hit = trace({ x: 1, y: 1 }, 1, 1, [w])
+  assert.ok(hit.flipX && hit.flipY)
+  assert.ok(!trace({ x: 4 - S, y: 4 }, -1, 0, [w], S, 0.2).hit)
+  assert.ok(!trace({ x: 4 - S, y: 4 }, 0, 1, [w], S, 1).hit)
+  const seam = trace({ x: 6, y: 2 }, 0, 1, [w, box(6)])
+  assert.ok(seam.flipY && !seam.flipX)
+})
+test('repeated contacts use full remaining distance without sticking', () => {
+  const g = play()
+  g.walls = [box(3, 4), box(7, 4)]
+  const s = shot(6, 5, 10, 0, 0, 3)
+  g.travel(s, 0.49)
+  assert.equal(s.bounces, 0)
+  assert.ok(s.vx < 0 && Math.abs(s.x - 6.14) < 0.0001)
+  g.travel(s, 0.2)
+  assert.equal(s.gone, true)
+  assert.equal(g.events.filter((e) => e.type === 'bounce').length, 3)
+})
+test('sliding tanks cannot tunnel through walls, peers or frame', () => {
+  const p = { x: 2, y: 4 },
+    other = { x: 2, y: 8 }
+  for (let i = 0; i < 120; i++) move(p, 0.03, 0.01, [box()], [other])
+  assert.ok(Math.abs(p.x + R - 4) < 1e-7 && p.y > 5)
+  p.x = 2
+  for (let i = 0; i < 180; i++) move(p, 0, 0.035, [], [other])
+  assert.ok(d(p, other) >= 2 * R - 1e-6)
+  for (let i = 0; i < 300; i++) move(p, -0.04, -0.04, [], [])
+  assert.deepEqual(p, { x: R, y: R })
+})
+test('all spawns have clearance and arenas stay in bounds', () => {
+  for (let i = 0; i < levels.length; i++) {
+    const g = play(i)
+    for (const t of g.tanks) {
+      assert.ok(Math.min(t.x, t.y, W - t.x, H - t.y) >= R)
+      for (const w of g.walls) assert.ok(distWall(t, w) >= R, g.level.name + ' ' + t.kind)
+      for (const o of g.tanks) if (o !== t) assert.ok(d(o, t) > 2 * R)
+    }
+    for (const w of g.walls) assert.ok(w.x + w.w <= W && w.h + w.y <= H && w.x >= 0 && w.y >= 0)
+  }
+})
+test('muzzle sweep respects a nearby wall and a returning pellet can hit blue', () => {
+  const g = play()
+  g.player.x = R
+  g.player.aim = Math.PI
+  g.shoot(g.player)
+  assert.equal(g.player.alive, false)
+  const h = play()
+  h.player.aim = Math.PI
+  h.shoot(h.player)
+  assert.equal(h.player.alive, true)
+  advance(h, 0.5)
+  assert.equal(h.phase, 'hit')
+  assert.equal(h.lives, 2)
+})
+test('friendly shots and midair interception', () => {
+  const g = play(1),
+    t = g.tanks[1]
+  const s = shot(t.x, t.y + 1, 0, -4, 2)
+  g.travel(s, 0.25)
+  assert.ok(s.gone && !t.alive)
+  const a = shot(8, 2, 5, 0),
+    b = shot(9, 2, -5, 0, 2)
+  g.shots = [a, b]
+  g.travel(a, 0.2)
+  assert.ok(a.gone && b.gone)
+  assert.equal(g.events.at(-1)?.type, 'pop')
+})
+test('holding fire obeys cooldown and four active shots', () => {
+  const g = play()
+  g.walls = []
+  advance(g, 0.97, { ...idle(), fire: true, aim: { x: 19, y: 9.4 } })
+  assert.equal(g.shots.length, 4)
+  assert.equal(g.events.filter((e) => e.type === 'fire').length, 4)
+})
+test('mine fuse, proximity, chain reaction and breakable material', () => {
+  const g = play()
+  advance(g, 0.01, { ...idle(), mine: true })
+  advance(g, 0.68)
+  assert.ok(g.player.alive)
+  advance(g, 0.64)
+  assert.equal(g.phase, 'hit')
+  const h = play()
+  h.walls = [box(5, 5, 1, 1, true), box(7, 4)]
+  h.mines = [
+    { x: 5, y: 4, ttl: 3, gone: false },
+    { x: 7, y: 4, ttl: 3, gone: false },
+  ]
+  h.travel(shot(4, 4, 4, 0), 0.29)
+  assert.ok(h.mines.every((m) => m.gone))
+  assert.ok(h.walls[0].gone && !h.walls[1].gone)
+  const i = play()
+  i.walls = [box(8, 4, 1, 1, true)]
+  const pellet = shot(7, 4.5, 8, 0)
+  i.travel(pellet, 0.18)
+  assert.ok(pellet.gone && i.walls[0].gone)
+})
+test('first two stages clear via ordinary direct and bank shots', () => {
+  const g = play()
+  g.step({ ...idle(), fire: true, aim: { ...g.tanks[1] } })
+  advance(g, 2)
+  assert.equal(g.phase, 'clear')
+  assert.equal(g.save.unlocked, 2)
+  g.next()
+  g.next()
+  for (const y of [2 * S - 2.2, 2 * (H - S) - 9.8]) {
+    g.step({ ...idle(), aim: { x: 17.9, y }, fire: true })
+    advance(g, 0.32)
+  }
+  advance(g, 2.25)
+  assert.equal(g.phase, 'clear')
+  assert.equal(g.save.unlocked, 3)
+})
+test('pause freezes input, time and AI. Classic restart restores full state', () => {
+  const g = play(4)
+  g.lives = 1
+  g.pause()
+  const state = JSON.stringify(g)
+  advance(g, 1.3, { ...idle(), x: 1, fire: true, mine: true })
+  assert.equal(JSON.stringify(g), state)
+  g.restart()
+  assert.equal(g.stage, 0)
+  assert.equal(g.lives, 3)
+  assert.equal(g.paused, false)
+  assert.equal(g.save.unlocked, 5)
+  assert.equal(g.phase, 'brief')
+})
+test('classic retries retain eliminated rivals and game over resets run', () => {
+  const g = play(1)
+  g.kill(g.tanks[2])
+  for (let i = 2; i >= 0; i--) {
+    g.kill(g.player)
+    g.step(idle())
+    assert.equal(g.lives, i)
+    if (i) {
+      g.next()
+      assert.equal(g.active.length, 2)
+      g.next()
+    }
+  }
+  assert.equal(g.phase, 'over')
+  g.next()
+  assert.equal(g.lives, 3)
+  assert.equal(g.stage, 0)
+})
+test('practice enforces unlocks, replays fresh and never charges lives', () => {
+  const g = new Game()
+  g.start('practice', 2)
+  assert.equal(g.phase, 'menu')
+  g.start('practice')
+  g.next()
+  g.kill(g.player)
+  g.step(idle())
+  g.next()
+  g.next()
+  g.kill(g.tanks[1])
+  g.step(idle())
+  assert.equal(g.phase, 'clear')
+  g.next()
+  assert.equal(g.lives, 3)
+  assert.equal(g.save.unlocked, 1)
+  assert.equal(g.active.length, 2)
+})
+test('classic progression, spare life cap, finale and win flag', () => {
+  const g = play()
+  for (let i = 0; i < levels.length; i++) {
+    assert.equal(g.stage, i)
+    for (const t of g.tanks.slice(1)) g.kill(t)
+    g.step(idle())
+    assert.equal(g.lives, i < 2 ? 3 : 4)
+    if (i < levels.length - 1) {
+      g.next()
+      g.next()
+    }
+  }
+  assert.equal(g.phase, 'victory')
+  assert.equal(g.save.unlocked, levels.length)
+  assert.ok(g.save.won)
+})
+test('amber stays still and locks its aim before firing', () => {
+  const g = play(),
+    t = g.tanks[1],
+    origin = { ...t }
+  advance(g, 1.7)
+  assert.ok(t.wind > 0.1)
+  const a = t.aim
+  advance(g, 0.6, { ...idle(), y: -1 })
+  assert.equal(d(t, origin), 0)
+  assert.ok(g.shots.length > 0)
+  assert.ok(Math.abs(Math.atan2(g.shots[0].vy, g.shots[0].vx) - a) < 0.001)
+})
+test('red closes distance and mint dodges a threat across its path', () => {
+  const g = play(3),
+    t = g.tanks[1]
+  const before = d(t, g.player)
+  advance(g, 1)
+  assert.ok(d(t, g.player) < before - 0.45)
+  const h = play(4),
+    mint = h.tanks[1]
+  h.walls = []
+  mint.x = 10
+  mint.y = 6
+  h.tick = mint.id
+  h.shots = [shot(7, 6.2, 8, 0)]
+  h.ai(mint)
+  assert.ok(Math.sin(mint.heading) < -0.9)
+})
+test('plum finds a bank route around cover and gets two rebounds', () => {
+  const g = play(6)
+  g.walls = [box(9, 5)]
+  const t = g.tanks[1]
+  t.x = 17
+  t.y = 6
+  g.player.x = 3
+  g.player.y = 6
+  const a = g.lock(t)
+  assert.ok(a !== undefined && Math.abs(a - angle(t, g.player)) > 0.2)
+  t.aim = a
+  g.shoot(t)
+  assert.equal(g.shots[0].bounces, 2)
+  g.travel(g.shots[0], 3)
+  assert.ok(!g.player.alive)
+})
+test('settings and unlocks survive storage and tolerate corruption or denial', () => {
+  let state = ''
+  const store = {
+    getItem: () => state,
+    setItem: (_: string, s: string) => {
+      state = s
+    },
+  }
+  const s = { ...initial, unlocked: 8, muted: true, shake: 0, quality: 'fast' as const }
+  assert.ok(persist(s, store))
+  assert.deepEqual(load(store), s)
+  state = 'bad'
+  assert.deepEqual(load(store), initial)
+  state = '{"unlocked":123,"shake":-1}'
+  assert.equal(load(store).unlocked, levels.length)
+  assert.equal(load(store).shake, 0)
+  assert.equal(
+    persist(s, {
+      setItem() {
+        throw Error()
+      },
+    }),
+    false,
+  )
+  assert.deepEqual(
+    load({
+      getItem() {
+        throw Error()
+      },
+    }),
+    initial,
+  )
+})
+test('quarry pits stop hulls and ground navigation but leave pellets and sightlines clear', () => {
+  const g = play(9)
+  const pits = g.walls.filter((w) => w.pit)
+  assert.equal(pits.length, 5)
+  const start = { x: 7, y: 6 },
+    end = { x: 13.4, y: 6 }
+  assert.ok(visible(start, end, pits))
+  assert.ok(!visible(start, end, pits, R, true))
+  const s = shot(start.x, start.y, 8, 0)
+  g.travel(s, 0.8)
+  assert.ok(s.x > 13 && s.vx > 0 && s.bounces === 1)
+  for (let i = 0; i < 220; i++) move(start, 0.04, 0, pits, [])
+  assert.ok(start.x <= 8.2 - R + 0.00001)
+})
+test('hint history round-trips and old saves load safely', () => {
+  const old = load({ getItem: () => '{"unlocked":5}' })
+  assert.equal(old.learned, 0)
+  assert.equal(old.unlocked, 5)
+  assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
+})

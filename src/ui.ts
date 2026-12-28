@@ -1,0 +1,169 @@
+import { type Game } from './game'
+import { levels } from './levels'
+export const num = (n: number) => String(n).padStart(2, '0')
+export type Panel = 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
+const heart =
+  '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
+const lock =
+  '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
+const controls = matchMedia('(pointer: coarse)').matches
+  ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Swipe right side, then release</span><span>Quick shot</span><span>Tap a target on the right</span><span>Drop mine</span><span>Tap Mine and move away</span></div>'
+  : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + left click</span><span>Drop mine</span><span><kbd>Space</kbd></span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
+const btn = (action: string, text: string, cls = '') =>
+  '<button class="' + cls + '" data-action="' + action + '">' + text + '</button>'
+const hot = (action: string, text: string) => btn(action, text, 'hot')
+const card = (content: string) =>
+  '<div class="shade"><section class="card">' + content + '</section></div>'
+const row = (...content: string[]) => '<div class="row actions">' + content.join('') + '</div>'
+const title = (s: string) => '<h1>' + s + '</h1>'
+const note = (s: string) => '<p>' + s + '</p>'
+const back = btn('back', 'Back')
+export function overlay(g: Game, panel: Panel) {
+  const classic = g.mode === 'classic',
+    save = g.save
+  const stage =
+    '<h2>' + (classic ? 'Classic' : 'Practice') + ' &nbsp;·&nbsp; Stage ' + num(g.stage + 1) + '</h2>'
+  if (panel === 'settings')
+    return card(
+      title('Settings') +
+        controls +
+        '<hr>' +
+        '<label class="option"><span>Shake &nbsp;<output id="amount">' +
+        (save.shake ? save.shake + '%' : 'Off') +
+        '</output></span><input aria-label="Screen shake" type="range" id="shake" min="0" max="100" value="' +
+        save.shake +
+        '"></label>' +
+        '<div class="option">Sound effects ' +
+        btn('mute', save.muted ? 'Off' : 'On') +
+        '</div>' +
+        '<div class="option">Graphics ' +
+        btn('quality', save.quality === 'fine' ? 'Fine' : 'Fast') +
+        '</div>' +
+        (document.fullscreenEnabled
+          ? '<div class="option">Fullscreen ' +
+            btn('screen', document.fullscreenElement ? 'Leave' : 'Enter') +
+            '</div>'
+          : '') +
+        row(g.phase === 'menu' ? btn('reset', 'Reset data', 'link') : '', hot('back', 'Done')),
+    )
+  if (panel === 'reset')
+    return card(
+      title('Start fresh?') +
+        note('Clear unlocked stages and reset settings<br>on this browser?') +
+        row(btn('settings', 'Cancel'), hot('confirmReset', 'Clear data')),
+    )
+  if (panel === 'leave' || panel === 'restart')
+    return card(
+      title(panel === 'leave' ? 'Leave Classic?' : 'Start over?') +
+        note('This run will end. Practice unlocks stay.') +
+        row(back, hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart')),
+    )
+  if (panel === 'choose') {
+    const tiles = levels
+      .map(
+        (l, i) =>
+          '<button class="tile" data-action="stage-' +
+          i +
+          '" ' +
+          (i >= save.unlocked ? 'disabled' : '') +
+          '><img alt="" src="./plates/' +
+          i +
+          '.webp">' +
+          (i >= save.unlocked ? lock : '') +
+          '<span>' +
+          num(i + 1) +
+          ' · ' +
+          l.name +
+          '</span></button>',
+      )
+      .join('')
+    return card(
+      title('Practice') +
+        '<div class="grid">' +
+        tiles +
+        '</div><div class="row">' +
+        note(
+          save.unlocked < levels.length
+            ? 'Clear stages in Classic to unlock more.'
+            : 'All stages unlocked!',
+        ) +
+        back +
+        '</div>',
+    )
+  }
+  if (g.phase === 'menu')
+    return (
+      '<nav id="home" class="stack" aria-label="Clay Tanks">' +
+      btn('classic', 'Classic') +
+      btn('choose', 'Practice') +
+      btn('settings', 'Settings') +
+      '</nav>'
+    )
+  if (g.paused)
+    return card(
+      stage +
+        title('Paused') +
+        controls +
+        '<hr>' +
+        '<div class="stack">' +
+        hot('pause', 'Resume') +
+        btn('settings', 'Settings') +
+        btn(classic ? 'restart' : 'again', classic ? 'Restart Classic' : 'Retry stage') +
+        btn(classic ? 'leave' : 'choose', classic ? 'Main menu' : 'Stages') +
+        '</div>',
+    )
+  if (g.phase === 'brief')
+    return card(
+      stage +
+        title(g.level.name) +
+        (g.level.hint && !(g.save.learned & (1 << g.stage)) ? note(g.level.hint) : '') +
+        (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls : '') +
+        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
+    )
+  const hearts = note(g.lives === 1 ? 'One life left' : g.lives + ' lives left')
+  if (g.phase === 'hit')
+    return card(
+      stage +
+        title('Squashed!') +
+        (classic ? hearts : '') +
+        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Retry')),
+    )
+  if (g.phase === 'clear')
+    return card(
+      stage +
+        title('Stage clear!') +
+        (g.bonus ? note('Extra life!') : '') +
+        row(
+          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
+          hot('next', classic ? 'Next stage' : 'Replay'),
+        ),
+    )
+  if (g.phase === 'over')
+    return card(stage + title('Game over') + row(btn('menu', 'Main menu'), hot('next', 'Try again')))
+  if (g.phase === 'victory')
+    return card(
+      title('All clear!') +
+        note('You cleared all ' + levels.length + ' stages of Classic.') +
+        row(btn('menu', 'Main menu'), hot('next', 'Play again')),
+    )
+  return ''
+}
+export function hud(g: Game) {
+  const classic = g.mode === 'classic'
+  const lives = classic
+    ? '<span class="clay" aria-label="' +
+      g.lives +
+      ' lives">' +
+      Array.from({ length: g.lives }, (_, i) => heart.replaceAll('red', 'heart' + i)).join('') +
+      '</span>'
+    : ''
+  return (
+    '<div class="left"><span class="clay">' +
+    (classic ? 'Stage ' : 'Practice ') +
+    num(g.stage + 1) +
+    '</span>' +
+    lives +
+    '</div><div class="right"><span class="clay ammo" title="Shots and mines available"><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
+    '<button id="drop" data-action="mine">Mine</button>'
+  )
+}

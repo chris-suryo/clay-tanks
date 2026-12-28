@@ -1,0 +1,152 @@
+// Development-only plate camera. The stage and workshop source of truth is
+// the same set of sculptures and dimensions used by the live game.
+import * as T from 'three'
+import { Game } from './game'
+import { canvas, lights, disposeTree } from './clay'
+import { stage } from './models'
+import { workshop } from './workshop'
+import { camera, menuCam } from './lens'
+const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+r.shadowMap.type = T.PCFShadowMap
+const game = new Game()
+const depth = new T.ShaderMaterial({
+  vertexShader: `varying float distanceZ;
+ void main(){vec4 p=modelViewMatrix*vec4(position,1.);distanceZ=-p.z;
+ gl_Position=projectionMatrix*p;}`,
+  fragmentShader: `varying float distanceZ;
+ void main(){float z=distanceZ*5.;gl_FragColor=vec4(floor(z)/255.,fract(z),0.,1.);}`,
+})
+function occlusion(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const depthData = new Uint8Array(w * h * 4),
+    d = new Float32Array(w * h)
+  const gl = r.getContext()
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, depthData)
+  for (let i = 0; i < w * h; i++) {
+    const j = ((h - 1 - ((i / w) | 0)) * w + (i % w)) * 4
+    d[i] = (depthData[j] + depthData[j + 1] / 255) * 0.2
+  }
+  const img = ctx.getImageData(0, 0, w, h)
+  const taps = []
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.399,
+      b = 0.022 + (i / 26) ** 1.62 * 0.41
+    taps.push({
+      offset: Math.round(((Math.sin(a) * w) / 21) * b) * w + Math.round(((Math.cos(a) * w) / 21) * b),
+      r: b,
+    })
+  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      let occ = 0
+      for (const t of taps) {
+        const a = d[i] - d[i + t.offset],
+          b = d[i] - d[i - t.offset]
+        // Compare opposing samples to reject the camera slope on flat clay.
+        if (a + b > 0.036 + t.r * 0.12 && Math.max(a, b) < 1.75) {
+          occ += Math.min(1, (a + b) / (t.r * 1.75)) * (1 - Math.max(a, b) * 0.44)
+        }
+      }
+      const corner = (x / w - 0.5) ** 2 + (y / h - 0.5) ** 2
+      const shade = 1 - (0.75 * occ) / taps.length - 0.53 * corner * corner
+      img.data[i * 4] *= shade
+      img.data[i * 4 + 1] *= shade ** 1.13
+      img.data[i * 4 + 2] *= shade ** 1.2
+    }
+  ctx.putImageData(img, 0, 0)
+}
+async function bake(index: number, w = 1920) {
+  const scene = new T.Scene(),
+    h = (w * 9) / 16,
+    cam = index < 0 ? menuCam : camera
+  game.stage = Math.max(0, index)
+  game.load()
+  const key = lights(scene, true, index >= 0 && ['rain', 'snow'].includes(game.level.biome))
+  if (index < 0) workshop(scene)
+  else stage(scene, game.level, game.walls, index).forEach(({ g }) => (g.visible = false))
+  const plate = canvas(w, h),
+    ctx = plate.getContext('2d')!
+  r.setSize(w, h, false)
+  r.shadowMap.enabled = true
+  r.render(scene, cam)
+  ctx.drawImage(r.domElement, 0, 0)
+  r.shadowMap.enabled = false
+  scene.traverse((m) => {
+    if (m instanceof T.Mesh && m.material.transparent) m.visible = false
+  })
+  scene.overrideMaterial = depth
+  r.render(scene, cam)
+  occlusion(ctx, w, h)
+  key.shadow.dispose()
+  disposeTree(scene)
+  document.body.replaceChildren(plate)
+  return plate.toDataURL('image/webp', 0.955).split(',')[1]
+}
+Object.assign(window, { bake })
+
+import { model, paints, brick, pellet } from './models'
+import { ball, bar, group, shadow, torus } from './clay'
+import { columns, units, sheetSize, pivot, colors, softSizes } from './atlas'
+import { sin, cos } from './lens'
+function bakeSheet(kind: keyof typeof paints | 'extras') {
+  const scene = new T.Scene()
+  const rows = kind === 'extras' ? 2 : 8,
+    w = columns * units,
+    h = rows * units
+  const cam = camera.clone()
+  cam.left = -w / 2
+  cam.right = w / 2
+  cam.top = h / 2
+  cam.bottom = -h / 2
+  cam.updateProjectionMatrix()
+  function slot(i: number) {
+    const dy = (Math.floor(i / columns) + pivot) * units - h / 2
+    return group(scene, ((i % columns) + 0.5) * units - w / 2, -dy * cos, dy * sin)
+  }
+  lights(scene, false)
+  if (kind !== 'extras') {
+    const m = model(new T.Group(), kind)
+    for (let i = 0; i < 128; i++) {
+      const g = slot(i)
+      if (i < 32) {
+        const body = m.body.clone()
+        g.add(body)
+        body.rotation.y = (-i * Math.PI) / 16
+        shadow(g, 0.308, 0.233, 2.89, 2.35, 0.46, 0.018)
+      } else {
+        const head = m.head.clone()
+        g.add(head)
+        head.rotation.y = (-(i - 32) * Math.PI) / 48
+      }
+    }
+  } else {
+    colors.forEach((k, i) => {
+      const c =
+        k === 'shard' ? '#c9673c' : k === 'smoke' ? '#ffe6c6' : k === 'gold' ? '#ffb72f' : paints[k]
+      if (k === 'smoke') ball(slot(i), c, 0, 0, 0, 1, 1, 1, 16, 0.067)
+      else bar(slot(i), c, 0, 0, 0, 1.52, 1.46, 1.6, 0.54, 0.067, 3).rotation.y = 0.58
+    })
+    const m = slot(8)
+    ball(m, '#443334', 0, 0.137, 0, 0.388, 0.202, 0.385)
+    torus(m, '#ffb331', 0, 0.24, 0, 0.287, 0.052).rotation.x = -Math.PI / 2
+    ball(m, '#fe331f', 0, 0.332, 0, 0.177, 0.132, 0.177)
+    shadow(m, 0, 0, 1.26, 1, 0.77)
+    for (let i = 0; i < 2; i++) {
+      const g = slot(9 + i)
+      pellet(g, !!i, 0)
+    }
+    if (softSizes.length > 16) throw Error('Expand the extras sheet')
+    softSizes.forEach((size, i) => {
+      const [w, h] = size.split('x').map(Number)
+      brick(slot(i + 16), { x: -w / 2, y: -h / 2, w, h, soft: true, gone: false }, 'garden')
+    })
+  }
+  r.setSize(sheetSize * columns, sheetSize * rows, false)
+  r.shadowMap.enabled = false
+  r.setClearColor(0x000000, 0)
+  r.render(scene, cam)
+  const data = r.domElement.toDataURL('image/webp', 0.94).split(',')[1]
+  disposeTree(scene)
+  return data
+}
+Object.assign(window, { bakeSheet })

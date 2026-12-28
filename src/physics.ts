@@ -1,0 +1,163 @@
+import { W, H } from './levels'
+export type Point = { x: number; y: number }
+export interface Wall extends Point {
+  w: number
+  h: number
+  soft: boolean
+  gone: boolean
+  pit?: boolean
+}
+export const R = 0.77,
+  S = 0.16,
+  EPS = 1e-7
+export const clamp = (a: number, b: number, c: number) => Math.max(b, Math.min(a, c))
+export const d = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
+export const angle = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
+export function turn(a: number, b: number, max: number, reverse = false) {
+  let delta = Math.atan2(Math.sin(b - a), Math.cos(b - a))
+  if (reverse && Math.abs(delta) > Math.PI / 2) delta -= Math.sign(delta) * Math.PI
+  return a + clamp(delta, -max, max)
+}
+export function distWall(p: Point, w: Wall) {
+  return Math.hypot(p.x - clamp(p.x, w.x, w.x + w.w), p.y - clamp(p.y, w.y, w.y + w.h))
+}
+// Slab sweep of a square pellet against the frame and expanded rectangles.
+// Always start outside a solid. Zero-time contacts count only on entry.
+// Combine coincident face hits so a corner uses a single bounce.
+export function trace(
+  p: Point,
+  dx: number,
+  dy: number,
+  walls: Wall[],
+  r = S,
+  limit = Infinity,
+  ground = false,
+) {
+  let t = limit,
+    flipX = false,
+    flipY = false,
+    wall: Wall | undefined
+  function contact(at: number, fx: boolean, fy: boolean, w?: Wall) {
+    if (at < -EPS || at > t + EPS) return
+    if (at < t - EPS) {
+      flipX = flipY = false
+      wall = undefined
+    }
+    t = Math.max(0, Math.min(t, at))
+    flipX ||= fx
+    flipY ||= fy
+    if (!wall || w?.soft) wall = w
+  }
+  if (Math.abs(dx) > EPS) contact(((dx > 0 ? W - r : r) - p.x) / dx, true, false)
+  if (Math.abs(dy) > EPS) contact(((dy > 0 ? H - r : r) - p.y) / dy, false, true)
+  for (const w of walls) {
+    if (w.gone || (w.pit && !ground)) continue
+    const l = w.x - r - p.x,
+      u = w.x + w.w + r - p.x,
+      b = w.y - r - p.y,
+      v = w.y + w.h + r - p.y
+    let tx = -Infinity,
+      xx = Infinity,
+      ty = -Infinity,
+      yy = Infinity
+    if (Math.abs(dx) < EPS) {
+      if (l >= -EPS || u <= EPS) continue
+    } else if (dx > 0) {
+      tx = l / dx
+      xx = u / dx
+    } else {
+      tx = u / dx
+      xx = l / dx
+    }
+    if (Math.abs(dy) < EPS) {
+      if (b >= -EPS || v <= EPS) continue
+    } else if (dy > 0) {
+      ty = b / dy
+      yy = v / dy
+    } else {
+      ty = v / dy
+      yy = b / dy
+    }
+    const entry = Math.max(tx, ty)
+    if (Math.min(xx, yy) > entry + EPS) contact(entry, tx >= ty - EPS, ty >= tx - EPS, w)
+  }
+  return { t, flipX, flipY, wall, hit: flipX || flipY }
+}
+export function visible(a: Point, b: Point, walls: Wall[], r = S, ground = false) {
+  return !trace(a, b.x - a.x, b.y - a.y, walls, r, 1, ground).hit
+}
+export function move(p: Point, x: number, y: number, walls: Wall[], others: Point[]) {
+  p.x += x
+  p.y += y
+  // Small, fixed steps keep tank centers outside every wall.
+  function separate(a: number, b: number, r: number) {
+    let dx = p.x - a,
+      dy = p.y - b,
+      len = Math.hypot(dx, dy)
+    if (len >= r || len === 0) return
+    p.x += dx * (r / len - 1)
+    p.y += dy * (r / len - 1)
+  }
+  for (let i = 0; i < 3; i++) {
+    for (const other of others) if (other !== p) separate(other.x, other.y, 2 * R)
+    for (const w of walls)
+      if (!w.gone) separate(clamp(p.x, w.x, w.x + w.w), clamp(p.y, w.y, w.y + w.h), R)
+    p.x = clamp(p.x, R, W - R)
+    p.y = clamp(p.y, R, H - R)
+  }
+}
+// Shared shortest-path field, rebuilt at low frequency for all chasers.
+export class Routes {
+  costs = new Int16Array(W * H * 4)
+  readonly dirs = [1, -1, W * 2, -W * 2]
+  cell(i: number) {
+    return { x: (i % (W * 2)) * 0.5, y: Math.floor(i / (2 * W)) * 0.5 }
+  }
+  build(player: Point, walls: Wall[]) {
+    const costs = this.costs
+    let best = Infinity,
+      seed = 0
+    for (let i = 0; i < costs.length; i++) {
+      const p = this.cell(i)
+      costs[i] =
+        p.x < R ||
+        p.x > W - R ||
+        p.y < R ||
+        p.y > H - R ||
+        walls.some((w) => !w.gone && distWall(p, w) < R)
+          ? -1
+          : 32767
+      if (costs[i] >= 0 && d(p, player) < best) {
+        best = d(p, player)
+        seed = i
+      }
+    }
+    const q = [seed]
+    costs[seed] = 0
+    for (let j = 0; j < q.length; j++)
+      for (const dir of this.dirs) {
+        const i = q[j] + dir
+        if (costs[i] === 32767) {
+          costs[i] = costs[q[j]] + 1
+          q.push(i)
+        }
+      }
+  }
+  toward(p: Point, goal: Point, walls: Wall[]) {
+    if (visible(p, goal, walls, R - 0.03, true)) return angle(p, goal)
+    let best = Infinity,
+      way = goal
+    for (let i = 0; i < this.costs.length; i++) {
+      if (this.costs[i] < 0) continue
+      const pt = this.cell(i)
+      if (Math.abs(pt.x - p.x) > 2 || Math.abs(pt.y - p.y) > 2) continue
+      const len = d(p, pt),
+        score = this.costs[i] * 0.5 + len * 0.92
+      if (len > 0.24 && score < best && visible(p, pt, walls, R - 0.04, true)) {
+        best = score
+        way = pt
+      }
+    }
+    return angle(p, way)
+  }
+}

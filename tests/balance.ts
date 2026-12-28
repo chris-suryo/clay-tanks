@@ -1,0 +1,113 @@
+// A deliberately simple directional controller for deterministic pacing probes.
+// It has perfect information, fixed reaction intervals and no special powers.
+import { Game, idle, STEP } from '../src/game'
+import { W, H, levels } from '../src/levels'
+import { S, angle, d, trace, visible, type Point, Routes } from '../src/physics'
+import { initial } from '../src/save'
+import assert from 'node:assert/strict'
+
+function trial(stage: number, pattern: number) {
+  const g = new Game({ ...initial, unlocked: levels.length })
+  g.start('practice', stage)
+  g.next()
+  const i = idle(),
+    route = new Routes()
+  let shots = 0,
+    turn = 0,
+    tries = 0
+  for (let frame = 0; frame < 36 / STEP && g.phase === 'play'; frame++) {
+    const p = g.player
+    if (frame % (19 + 2 * pattern) === 0) {
+      turn++
+      let target: Point | undefined,
+        bank = false
+      const foes = g.active.slice(1).sort((a, b) => d(a, p) - d(b, p))
+      // Prefer a direct hit, then cracked cover, then a reflected ray.
+      for (const t of foes)
+        if (visible(p, t, g.walls)) {
+          target = t
+          break
+        }
+      if (!target)
+        for (const t of foes) {
+          const first = trace(p, t.x - p.x, t.y - p.y, g.walls, S, 1)
+          if (first.wall?.soft) {
+            target = t
+            break
+          }
+        }
+      if (!target)
+        for (const t of foes) {
+          for (const [x, y] of [
+            [t.x, 2 * S - t.y],
+            [t.x, 2 * (H - S) - t.y],
+            [2 * S - t.x, t.y],
+            [2 * (W - S) - t.x, t.y],
+          ]) {
+            const h = trace(p, x - p.x, y - p.y, g.walls)
+            if (h.wall || h.t >= 1) continue
+            const bounce = { x: p.x + (x - p.x) * h.t, y: p.y + (y - p.y) * h.t }
+            if (visible(bounce, t, g.walls)) {
+              target = { x, y }
+              bank = true
+              break
+            }
+          }
+          if (target) break
+        }
+      const nearest = foes[0]
+      i.aim = target ? { ...target } : { ...nearest }
+      i.fire = !!target
+      i.x = i.y = 0
+      const direct = angle(p, nearest)
+      const sign = (Math.floor(turn / 9) + pattern) % 2 ? 1 : -1
+      let heading: number | undefined
+      if (!target || (turn > 19 && turn % 9 < 5)) {
+        route.build(nearest, g.walls)
+        heading = route.toward(p, nearest, g.walls)
+      }
+      if (
+        target &&
+        !bank &&
+        (nearest.wind > 0 || d(p, nearest) < 3.3 || (pattern > 1 && turn % 4 === 2))
+      )
+        heading = direct + (sign * Math.PI) / 2
+      for (const s of g.shots) {
+        const dx = p.x - s.x,
+          dy = p.y - s.y
+        if (s.vx * dx + s.vy * dy > 0 && d(p, s) < 4 && Math.abs(dx * s.vy - dy * s.vx) < 7) {
+          heading = Math.atan2(s.vy, s.vx) + (Math.PI / 2) * Math.sign(dy * s.vx - dx * s.vy || sign)
+        }
+      }
+      if (heading !== undefined) {
+        if (trace(p, Math.cos(heading), Math.sin(heading), g.walls, 0.76, 0.62).hit)
+          heading += sign * 1.57
+        i.x = Math.round(Math.cos(heading))
+        i.y = Math.round(Math.sin(heading))
+      }
+      if (!target && tries++ % 6 === 5) i.mine = true
+    }
+    g.step(i)
+    i.mine = i.fire = false
+    for (const f of g.events) if (f.type === 'fire' && f.kind === 'blue') shots++
+    g.events.length = 0
+    assert.ok(g.shots.every((s) => s.x >= 0 && s.x <= W && s.y >= 0 && s.y <= H))
+  }
+  return {
+    result: g.phase === 'clear' ? 'clear' : g.phase === 'hit' ? 'hit' : 'timeout',
+    seconds: g.elapsed,
+    shots,
+  }
+}
+for (const [i, l] of levels.entries()) {
+  const runs = Array.from({ length: 6 }, (_, p) => trial(i, p))
+  const wins = runs.filter((r) => r.result === 'clear')
+  console.log(
+    String(i + 1).padStart(2, '0'),
+    l.name.padEnd(16),
+    wins.length + '/6 clears',
+    wins.map((r) => r.seconds.toFixed(1) + 's/' + r.shots).join(' '),
+    'timeouts',
+    runs.filter((r) => r.result === 'timeout').length,
+  )
+}
