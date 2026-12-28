@@ -1,3 +1,11 @@
+# Clay Tanks 0.4
+
+This release adds the workshop menu, sculpted unlocks, a vertical tally, mission-clear brass cue and browser-local Continue and checkpoint options. Wall overlays use silhouettes from the rendered stage models. Background music remains under review. See [QA](QA.md) for verification and [README](README.md) for play instructions.
+
+---
+
+## Archive · 0.3
+
 # Clay Tanks 0.3
 
 The 20-mission campaign and Garage run in the browser. See [README](README.md) for controls, builds and local saves. [QA](QA.md) separates automated checks from hardware testing.

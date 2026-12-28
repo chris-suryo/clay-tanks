@@ -2,7 +2,7 @@ import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { load, persist, initial, key } from './save'
+import { earned, load, persist, initial, key } from './save'
 import { overlay, hud, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
@@ -134,7 +134,7 @@ function refresh() {
   ui.innerHTML = overlay(game, panel)
   updateStart()
   status.innerHTML = playing() ? hud(game) : ''
-  if (game.phase === 'clear' && game.mode === 'classic') auto = 3.4
+  if (game.phase === 'clear' && game.mode === 'classic') auto = 4.5
   if (playing()) updateHUD()
 }
 function updateHUD() {
@@ -180,7 +180,7 @@ function action(a: string) {
       save()
       break
     case 'hat':
-      settings.hat = (settings.hat + 1) % 4
+      settings.hat = (settings.hat + 1) % earned(settings)
       save()
       break
     case 'pilot':
@@ -190,7 +190,16 @@ function action(a: string) {
     case 'mine':
       if (playing()) input.mine = true
       return
+    case 'continue':
+      game.resume()
+      break
     case 'classic':
+      if (settings.run) {
+        panel = 'fresh'
+        break
+      }
+    case 'fresh':
+      panel = 'main'
       game.start('classic')
       break
     case 'choose':

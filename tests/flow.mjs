@@ -54,6 +54,19 @@ try {
   await click('pause')
   await click('leave')
   await click('menu')
+  await p.reload()
+  await p.locator('[data-action=continue]').waitFor()
+  await p.waitForTimeout(600)
+  await snap('Continue')
+  await click('garage')
+  await click('hat')
+  await p.getByText('Topper · Top hat').waitFor()
+  await click('back')
+  await click('classic')
+  await click('back')
+  await click('continue')
+  await p.getByText('Split Pea', { exact: true }).waitFor()
+  await click('menu')
   await click('choose')
   assert.equal(await p.locator('.tile').count(), 20)
   assert.equal(await p.locator('.tile:enabled').count(), 2)
@@ -61,7 +74,7 @@ try {
   await snap('Practice')
   assert.deepEqual(issues, [])
   console.log(
-    'PASS Garage reload, countdown, aimed opening clear, automatic mission 2, pause, 2/20 unlocked',
+    'PASS Garage reload, countdown, aimed opening clear, automatic mission 2, pause, earned top hat, save reload and Continue, 2/20 unlocked',
   )
 } finally {
   console.log(issues)

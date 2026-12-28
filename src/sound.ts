@@ -1,6 +1,7 @@
 import type { FX } from './game'
-// Short synthesized foley only. No loops, samples or musical sequences.
+// Original synthesized foley and a short recorded brass cue.
 export class Foley {
+  cue?: AudioBuffer
   ctx?: AudioContext
   master?: GainNode
   noise?: AudioBuffer
@@ -10,6 +11,11 @@ export class Foley {
       const a = (this.ctx = new AudioContext())
       this.master = a.createGain()
       this.master.connect(a.destination)
+      fetch('./clear.mp3')
+        .then((r) => r.arrayBuffer())
+        .then((data) => a.decodeAudioData(data))
+        .then((buf) => (this.cue = buf))
+        .catch(() => {})
       this.noise = a.createBuffer(1, a.sampleRate * 0.51, a.sampleRate)
       const f = this.noise.getChannelData(0)
       for (let i = 0; i < f.length; i++) f[i] = Math.random() * 2 - 1
@@ -103,8 +109,12 @@ export class Foley {
         puff(171, 541, 0.24, 0.37)
         break
       case 'win':
-        puff(420, 1562, 0.35, 0.33)
-        puff(290, 839, 0.29, 0.23, false, 0.059)
+        if (this.cue) {
+          const source = a.createBufferSource()
+          source.buffer = this.cue
+          source.connect(out)
+          source.start()
+        }
         break
       case 'lost':
         puff(282, 59, 0.42, 0.412)

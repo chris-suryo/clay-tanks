@@ -1,4 +1,5 @@
-import { filters, hats } from './ui'
+const itemIndex = { heart: 10, shield: 11, fire: 12, bank: 13 }
+import { filters } from './ui'
 import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
 import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
@@ -43,7 +44,15 @@ export class View {
   }
   async prepare(game: Game) {
     await Promise.all(
-      [...new Set(['extras', ...game.tanks.map((t) => t.kind)])].map(async (name) => {
+      [
+        ...new Set([
+          'extras',
+          'cover' + game.stage,
+          ...(game.save.hat ? ['piece' + game.save.hat] : []),
+          ...(game.level.pickup ? ['piece' + itemIndex[game.level.pickup[0]]] : []),
+          ...game.tanks.map((t) => t.kind),
+        ]),
+      ].map(async (name) => {
         if (!this.sheets.has(name)) {
           const img = new Image()
           img.src = './plates/' + name + '.webp'
@@ -463,87 +472,60 @@ export class View {
       e.time += dt
     }
     this.effects = this.effects.filter((e) => e.time < e.life)
-    // Restore the foreground lip from the same orthographic plate. Mask
-    // enough of the top to hide the rear vehicle’s tracks and ground shadow.
-    const bg = document.getElementById('bg') as HTMLImageElement
-    for (const wall of game.walls) {
-      if (wall.pit || wall.gone) continue
-      const front = this.screen(wall, wall.soft ? 0.882 : 0.94)
-      const x = front.x,
-        y = front.y,
-        l = wall.w * p,
-        h = Math.min(1.34, wall.h) * sin * p
-      if (wall.soft) {
+    // Only restore the projected silhouettes facing the player. Never
+    // re-sample the floor around the pressed edges or cover a tank in front.
+    const cover = this.sheets.get('cover' + game.stage)
+    if (cover?.naturalWidth) {
+      const edge = this.screen({ x: 0, y: 12 }, 1)
+      c.save()
+      c.beginPath()
+      c.rect(0, edge.y, w, this.fx.height - edge.y)
+      c.rect(0, 0, edge.x + 0.07 * p, edge.y)
+      c.rect(w - edge.x - 0.07 * p, 0, edge.x + 0.07 * p, edge.y)
+      for (const wall of game.walls) {
+        if (wall.pit || wall.soft || wall.gone) continue
+        const a = this.screen(wall, 1.1)
+        c.rect(a.x - 0.1 * p, a.y, (wall.w + 0.2) * p, Math.min(wall.h * sin + 0.29, 1.32) * p)
+      }
+      c.clip()
+      c.drawImage(cover, 0, 0, w, this.fx.height)
+      c.restore()
+    }
+    if (this.fast)
+      for (const wall of game.walls) {
         if (
-          this.fast &&
-          game.active.some(
+          !wall.soft ||
+          wall.gone ||
+          !game.active.some(
             (t) => t.y < wall.y && Math.abs(t.x - wall.x - wall.w / 2) < wall.w / 2 + 1.5,
           )
-        ) {
-          const img = this.sheets.get('extras'),
-            slot = blockSlot(wall.w, wall.h)
-          const center = this.screen({ x: wall.x + wall.w / 2, y: wall.y + wall.h / 2 }, 0)
-          c.save()
-          c.beginPath()
-          c.rect(x, y, l, h)
-          c.clip()
-          if (img?.naturalWidth)
-            c.drawImage(
-              img,
-              (slot % columns) * sheetSize,
-              sheetSize,
-              sheetSize,
-              sheetSize,
-              center.x - (units * p) / 2,
-              center.y - units * p * pivot,
-              units * p,
-              units * p,
-            )
-          c.restore()
-        }
-      } else if (bg.naturalWidth) {
-        c.save()
-        c.beginPath()
-        c.roundRect(x, y, l, h, p * 0.12)
-        c.clip()
-        c.drawImage(
-          bg,
-          (x * bg.naturalWidth) / w,
-          (y * bg.naturalHeight) / this.fx.height,
-          (l * bg.naturalWidth) / w,
-          (h * bg.naturalHeight) / this.fx.height,
-          x,
-          y,
-          l,
-          h,
         )
-        c.restore()
+          continue
+        const img = this.sheets.get('extras'),
+          slot = blockSlot(wall.w, wall.h)
+        const a = this.screen({ x: wall.x + wall.w / 2, y: wall.y + wall.h / 2 }, 0)
+        if (img?.naturalWidth)
+          c.drawImage(
+            img,
+            (slot % columns) * sheetSize,
+            sheetSize,
+            sheetSize,
+            sheetSize,
+            a.x - (units * p) / 2,
+            a.y - units * p * pivot,
+            units * p,
+            units * p,
+          )
       }
-    }
     const item = game.level.pickup
     if (item && !game.taken) {
-      const a = this.screen({ x: item[1], y: item[2] }, 0.38 + Math.sin(this.clock * 4) * 0.09)
+      const a = this.screen({ x: item[1], y: item[2] }, 0.38 + Math.sin(this.clock * 4) * 0.07)
+      const img = this.sheets.get('piece' + itemIndex[item[0]])
       c.save()
-      c.translate(a.x, a.y)
-      const grad = c.createRadialGradient(-0.15 * p, -0.23 * p, 0, 0, 0, 0.5 * p)
-      grad.addColorStop(0, '#fff7da')
-      grad.addColorStop(
-        0.42,
-        { heart: '#fc4541', shield: '#319cdd', fire: '#fa8114', bank: '#8f57d0' }[item[0]],
-      )
-      grad.addColorStop(1, '#562e1e')
-      c.fillStyle = grad
-      c.shadowColor = '#3b180f99'
-      c.shadowBlur = p * 0.13
-      c.shadowOffsetY = 0.15 * p
-      c.beginPath()
-      c.arc(0, 0, 0.48 * p, 0, 7)
-      c.fill()
-      c.shadowOffsetY = 0
-      c.fillStyle = '#fff'
-      c.font = 'bold ' + p * 0.58 + 'px sans-serif'
-      c.textAlign = 'center'
-      c.fillText({ heart: '♥', shield: '◆', fire: 'ϟ', bank: '↪' }[item[0]], 0, 0.2 * p)
+      c.shadowColor = '#43190588'
+      c.shadowBlur = p * 0.09
+      c.shadowOffsetY = 0.17 * p
+      if (img?.naturalWidth) c.drawImage(img, a.x - 0.71 * p, a.y - 0.71 * p, p * 1.42, p * 1.42)
       c.restore()
     }
     if (game.shield) {
@@ -552,11 +534,15 @@ export class View {
     }
     if (game.player.alive && game.save.hat) {
       const a = this.screen(game.player, 1.75)
-      c.save()
-      c.textAlign = 'center'
-      c.font = p * 0.71 + 'px sans-serif'
-      c.fillText(hats[game.save.hat], a.x, a.y + 0.15 * p)
-      c.restore()
+      const hat = this.sheets.get('piece' + game.save.hat)
+      if (hat?.naturalWidth) {
+        c.save()
+        c.shadowColor = '#23150970'
+        c.shadowBlur = 0.05 * p
+        c.shadowOffsetY = 0.07 * p
+        c.drawImage(hat, a.x - 0.62 * p, a.y - 0.57 * p, p * 1.24, p * 1.24)
+        c.restore()
+      }
     }
     for (const m of game.mines)
       if (m.ttl < 1.23) {

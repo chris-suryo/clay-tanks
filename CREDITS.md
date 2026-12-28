@@ -11,7 +11,7 @@ For arcade pacing, independent turret control, rebounds and one-hit stakes, I co
 ## Included work
 
 - All sculpture geometry, glyph paths, diorama layouts, texture fields, lighting, material variations, animation logic and the icon were built in code for this project. The lettering uses fused stroke volumes. The clay shader combines procedural grain, marbling and partial whorls. The stage plates use an orthographic camera, depth-based contact shading and cast shadows.
-- Hat icons use the device’s emoji font. The WebP assets are renders of those models produced by the included art tool. The menu and fixed scenery are rendered once. Game objects use live 3D or rendered angle frames.
-- Short, original Web Audio effects use envelopes, pitch sweeps and filtered noise. There is no music, recorded audio, external audio generator or streamed media.
-- Three.js is distributed under the MIT license. The Fontsource Latin subsets use Apache 2.0 for Chewy and the SIL Open Font License 1.1 for Russo One. The notices in [public/licenses](public/licenses) are copied into the site at build time. They apply to their respective dependencies.
+- The new workshop backdrop (menu.webp) is an original OpenAI image generation based on the selected concept. Stage images, wall silhouettes, accessories, pickups and turntable sheets are renders from the included art tool. The menu and fixed scenery are rendered once. Game objects use live 3D or rendered angle frames.
+- Short, original Web Audio effects use envelopes, pitch sweeps and filtered noise. The short original mission-clear brass cue (clear.mp3) was generated with OpenAI Sound. There is no streaming or background loop.
+- Three.js is distributed under the MIT license. The Fontsource Latin subsets use Apache 2.0 for Chewy and the SIL Open Font License 1.1 for Russo One and Fredoka. The notices in [public/licenses](public/licenses) are copied into the site at build time. They apply to their respective dependencies.
 - TypeScript, Vite, Playwright, tsx and Prettier are development tools. See the lockfile for dependency versions.

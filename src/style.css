@@ -1,3 +1,4 @@
+@import '@fontsource/fredoka/latin-700.css';
 @import '@fontsource/chewy/latin-400.css';
 @import '@fontsource/russo-one/latin-400.css';
 * {
@@ -686,4 +687,86 @@ h1,
   .card:has(.grid) .row button {
     min-height: 5cqw;
   }
+}
+#home {
+  top: 43%;
+  height: 54%;
+  justify-content: center;
+  gap: 0.79cqw;
+  width: 27%;
+  left: 36.5%;
+}
+#home button {
+  height: 5.18cqw;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 2.46cqw;
+  font-weight: 700;
+  border-radius: 2.6cqw 2.4cqw 2.72cqw 2.28cqw;
+}
+#home button:nth-child(4) {
+  rotate: -0.45deg;
+}
+#home button:before,
+.card:before {
+  opacity: 0.11;
+}
+#home button.hot {
+  background: linear-gradient(#ff903f, #e4521b);
+  color: #fff5cd;
+  text-shadow: 0 0.13cqw #b73c17;
+}
+.sample b {
+  left: 25%;
+  width: 50%;
+  top: 4%;
+}
+.sample b img {
+  width: 100%;
+  filter: drop-shadow(0 0.16cqw 0.2cqw #321a1880);
+}
+.tally {
+  flex-flow: column nowrap;
+  gap: 0.1cqw;
+  padding: 0.6cqw 1.42cqw;
+  min-width: 20cqw;
+}
+.tally span {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 0.6cqw;
+  height: 2.6cqw;
+}
+.tally strong {
+  margin-left: auto;
+}
+.tally b {
+  border-top: 0.1cqw solid #dab489;
+  width: 100%;
+  padding-top: 0.36cqw;
+}
+.tally i,
+.tally i:after {
+  display: block;
+  width: 4.1cqw;
+  height: 4.1cqw;
+  background-size: 1600% auto;
+  background-position: 0 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+.tally i:after {
+  inset: 0;
+  background-image: inherit;
+  background-position: 0 28.57143%;
+}
+.card:has(.tally) {
+  gap: 0.68cqw;
+  padding: 1.3cqw 2.2cqw 1.6cqw;
+}
+.card:has(.tally) .pilot {
+  position: absolute;
+  right: 1.4cqw;
+  top: 1.3cqw;
+  width: 4cqw;
+  height: 4cqw;
 }

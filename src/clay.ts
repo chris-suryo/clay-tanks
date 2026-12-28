@@ -100,7 +100,7 @@ function plasticine() {
   return tex
 }
 const grain = plasticine()
-export const clay = new T.MeshStandardMaterial({ roughness: 0.88, vertexColors: true })
+export const clay = new T.MeshStandardMaterial({ roughness: 0.76, vertexColors: true })
 clay.onBeforeCompile = (shader) => {
   shader.uniforms.clayMap = { value: grain }
   shader.vertexShader =
@@ -120,14 +120,14 @@ clay.onBeforeCompile = (shader) => {
  #include <normal_fragment_maps>
  vec3 weight = pow(abs(normalize(axisN)), vec3(5.));
  weight /= dot(weight,vec3(1.));
- vec3 p=knead*.217;
+ vec3 p=knead*.158;
  vec3 xG=texture2D(clayMap,p.yz).rgb-.5;
  vec3 yG=texture2D(clayMap,p.xz).rgb-.5;
  vec3 zG=texture2D(clayMap,p.xy).rgb-.5;
  vec3 dent=weight.x*vec3(0.,xG.rg)+weight.y*vec3(yG.r,0.,yG.g)+weight.z*vec3(zG.rg,0.);
  float stain = dot(weight,vec3(xG.b,yG.b,zG.b));
  diffuseColor.rgb*=1.+stain*.34;
- dent+=.56*(texture2D(clayMap,p.xz*2.5+p.yy).rgr-.5);
+ dent+=.21*(texture2D(clayMap,p.xz*2.5+p.yy).rgr-.5);
  normal=normalize(normal-normalMatrix*dent*.63);`,
     )
   // Three declares normalMatrix in the vertex shader only. Reconstruct the
@@ -165,7 +165,7 @@ function mold(g: T.BufferGeometry, color: string, rough: number) {
     const wave =
       Math.sin(5 * x + z * 1.4 + phase) * Math.cos(y * 6 + z * 5 + phase * 1.3) +
       0.45 * Math.sin(12 * x - 7 * z + 5 * y + phase)
-    const h = rough * wave
+    const h = rough * (1.14 * wave + 0.6 * Math.cos(3 * x - 3 * y + z + phase))
     pos.setXYZ(i, x + h * normal.getX(i), y + h * normal.getY(i), z + h * normal.getZ(i))
     const a = normal.getX(i) + Math.sin(8 * z + phase + 3 * y) * rough * 2.2,
       b = normal.getY(i) + Math.sin(9 * x + y * 1.1 + phase) * rough * 2.6,

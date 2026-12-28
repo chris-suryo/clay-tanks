@@ -1,8 +1,8 @@
 import { type Game } from './game'
-import { paints } from './models'
+import { earned, milestones } from './save'
 import { levels } from './levels'
 export const num = (n: number) => String(n).padStart(2, '0')
-export type Panel = 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
+export type Panel = 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
@@ -10,7 +10,18 @@ const lock =
 const controls = matchMedia('(pointer: coarse)').matches
   ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Quick shot</span><span>Drag to fine-tune aim</span><span>Drop mine</span><span>Tap Mine and move away</span></div>'
   : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + left click</span><span>Drop mine</span><span><kbd>Space</kbd></span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
-export const hats = ['', '🎩', '👑', '🌼']
+export const hats = [
+  'None',
+  'Top hat',
+  'Cap',
+  'Daisy',
+  'Cowboy',
+  'Viking',
+  'Propeller',
+  'Party',
+  'Duck',
+  'Crown',
+]
 export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac']
 export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)']
 const btn = (action: string, text: string, cls = '') =>
@@ -31,7 +42,24 @@ export function overlay(g: Game, panel: Panel) {
   const tally = Object.entries(g.tally)
     .map(
       ([k, n]) =>
-        '<span><i style="--paint:' + paints[k as keyof typeof paints] + '"></i>' + n + '</span>',
+        '<span><i style="background-image:url(./plates/' +
+        k +
+        '.webp)"></i>' +
+        (
+          {
+            brown: 'Brown',
+            amber: 'Orange',
+            red: 'Red',
+            mint: 'Purple',
+            plum: 'Green',
+            gold: 'Yellow',
+            ivory: 'Ivory',
+            coal: 'Charcoal',
+          } as Record<string, string>
+        )[k] +
+        '<strong>' +
+        n +
+        '</strong></span>',
     )
     .join('')
   const totals =
@@ -46,10 +74,13 @@ export function overlay(g: Game, panel: Panel) {
         '<div class="sample" style="--filter:' +
         filters[save.paint] +
         '"><i></i><b>' +
-        hats[save.hat] +
+        (save.hat ? '<img src="./plates/piece' + save.hat + '.webp" alt="">' : '') +
         '</b></div>' +
         btn('paint', 'Paint · ' + finishes[save.paint]) +
-        btn('hat', 'Topper · ' + ['None', 'Top hat', 'Crown', 'Daisy'][save.hat]) +
+        btn('hat', 'Topper · ' + hats[save.hat]) +
+        (earned(save) < hats.length
+          ? note('Clear ' + num(milestones[earned(save)]) + ' for ' + hats[earned(save)])
+          : '') +
         btn('pilot', 'Portrait · ' + (save.pilot ? 'On' : 'Off')) +
         pilot +
         hot('back', 'Done'),
@@ -83,10 +114,20 @@ export function overlay(g: Game, panel: Panel) {
         note('Clear unlocked stages and reset settings<br>on this browser?') +
         row(btn('settings', 'Cancel'), hot('confirmReset', 'Clear data')),
     )
+  if (panel === 'fresh')
+    return card(
+      title('New campaign?') +
+        note('Replace your saved run? Your hats and Practice stages stay.') +
+        row(back, hot('fresh', 'Start over')),
+    )
   if (panel === 'leave' || panel === 'restart')
     return card(
       title(panel === 'leave' ? 'Leave Classic?' : 'Start over?') +
-        note('This run will end. Practice unlocks stay.') +
+        note(
+          panel === 'leave'
+            ? 'Continue from the start of this attempt.'
+            : 'This run will end. Practice unlocks stay.',
+        ) +
         row(back, hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart')),
     )
   if (panel === 'choose') {
@@ -125,7 +166,14 @@ export function overlay(g: Game, panel: Panel) {
   if (g.phase === 'menu')
     return (
       '<nav id="home" class="stack" aria-label="Clay Tanks">' +
-      btn('classic', 'Classic') +
+      (save.run
+        ? hot(
+            'continue',
+            save.run.lives
+              ? 'Continue · ' + num(save.run.stage + 1)
+              : 'Checkpoint · ' + num(Math.floor(save.run.stage / 5) * 5 + 1),
+          ) + btn('classic', 'Classic')
+        : hot('classic', 'Classic')) +
       btn('choose', 'Practice') +
       btn('garage', 'Garage') +
       btn('settings', 'Settings') +
@@ -191,7 +239,14 @@ export function overlay(g: Game, panel: Panel) {
     )
   if (g.phase === 'over')
     return card(
-      stage + title('Game over') + totals + row(btn('menu', 'Main menu'), hot('next', 'Try again')),
+      stage +
+        title('Game over') +
+        totals +
+        row(
+          btn('menu', 'Main menu'),
+          btn('next', 'Try again'),
+          hot('continue', 'Checkpoint · ' + num(Math.floor(g.stage / 5) * 5 + 1)),
+        ),
     )
   if (g.phase === 'victory')
     return card(

@@ -221,6 +221,7 @@ export function brick(parent: T.Object3D, w: Wall, biome: Biome) {
     5,
   )
   b.rotation.y = Math.sin(x + z) * 0.011
+  b.userData.cover = !w.soft
   if (w.soft) {
     const path = [
       [0.02, -0.404],
@@ -323,6 +324,7 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
       4,
     )
     b.rotation.y = (r() - 0.5) * 0.038
+    b.userData.cover = true
     shadow(base, x, z, w * 1.52 + 0.57, d * 1.56 + 0.48, 0.76)
   }
   for (const s of [-1, 1]) {

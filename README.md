@@ -43,13 +43,13 @@ On a touch browser, rotate to landscape. Drag the steering stick to drive. Tap e
 
 **Classic** starts with three lives. Clear all 20 stages to win. Stages 5, 10 and 15 award a life up to a maximum of five. After the tally, the next stage starts automatically following a briefing and countdown. A hit costs one life. Retry a stage with the remaining opponents and broken cover preserved. If everyone went down together, retry the full stage. Restart Classic to begin a fresh run.
 
-**Practice** lets you play any stage you've reached in Classic. Retries restore the full stage and cost nothing. The highest unlocked stage, completion flag, learned briefing tips, sound, graphics quality and shake strength stay in this browser's local storage. Active runs end on refresh. Main menu → Settings → Reset data clears this game's settings and progress after confirmation.
+**Practice** lets you play any stage you've reached in Classic. Retries restore the full stage and cost nothing. The highest unlocked stage, completion flag, learned briefing tips, sound, graphics quality and shake strength stay in this browser's local storage. **Continue** restores the last Classic briefing in the same browser. The game saves after each clear and death, including the remaining lives, retry opponents, broken walls and tally. Leaving during play restarts that attempt. At game over choose a new run or restore the tally at the last checkpoint with three lives (missions 1, 6, 11 and 16). Practice never replaces this save. Main menu → Settings → Reset data clears this game's settings and progress after confirmation.
 
 ## Read the table
 
 - Brown fires slow direct shots. Orange fires bursts. Red chases. Purple dodges. Green banks twice. Yellow lays mines. Ivory fires fast shots that stop at walls. Charcoal combines hot bank shots with mines.
 - Drive over a pickup for a one-hit shield (4 and 13), five double-bounce shots (6 and 19), a heart (8 and 15) or five fast shots (10 and 17).
-- In **Garage**, cycle paint finishes and hats. Turn on Portrait for a face on menu and transition screens only.
+- In **Garage**, cycle paint finishes and hats. Clear 1, 3, 5, 7, 9, 12, 15, 18 and 20 in Classic to unlock the top hat, cap, daisy, cowboy hat, Viking helmet, propeller, party hat, duck and crown. Paint colors are available from the start. Turn on Portrait for a face on menu and transition screens only.
 - Your shots bounce once and can hit you. Enemy pellets can hit other enemies. Opposing pellets pop on contact. Firing straight into a nearby block is dangerous.
 - Dark pits stop tanks while pellets pass overhead. Cream walls stay put. Cracked red clay breaks on impact or in a mine blast. Mines trigger on a timer, proximity, a direct hit or another explosion. A flashing circle warns of the blast radius.
 - Settings has a sound toggle, a shake slider that goes to zero, a graphics toggle and fullscreen on browsers that permit it. Fullscreen may reserve the first Escape press for exiting fullscreen. The pause button also works.
@@ -71,7 +71,8 @@ See [QA.md](QA.md) for the follow-up checks, fixes, measured results and remaini
 | `npm run window` | Exercise sound gain, zoom, resized HUD and letterboxed mouse input |
 | `npm run profile` | Sample synchronous stage setup and frame times while moving and firing |
 | `npm run art` | Optional offline regeneration of the original 3D scenery and turntable sheets into `public/plates/` |
-| `npm run art -- -1 0` | Regenerate just the title scene and the first stage. Stage indices are zero-based. |
+| `npm run art -- -1 0` | Regenerate the alternate procedural workshop and the first stage. The production title illustration is independent. Stage indices are zero-based. |
+| `npm run art -- trinkets` | Render the accessories and pickups from src/trinkets.ts |
 | `npm run art -- sheets` | Regenerate tank, breakable block and effect frames only. |
 
 Browser commands use `CHROME_PATH` if set, then system Chromium at `/usr/bin/chromium`, then Playwright's Chromium. Install a local browser with `npx playwright install chromium` if needed. Art generation requires WebGL 2 and can take several minutes with software graphics. It is independent of the normal build. Re-bake affected art after changing geometry, camera or level blocks, then run the build again.

@@ -1,5 +1,51 @@
-import { levels } from './levels'
+import { levels, type Enemy } from './levels'
+type Counts = Partial<Record<Enemy, number>>
+export type Run = {
+  stage: number
+  lives: number
+  tally: Counts
+  checkpoint: Counts
+  dead: number[]
+  broken: number[]
+  taken: boolean
+}
+export const milestones = [0, 1, 3, 5, 7, 9, 12, 15, 18, 20]
+export function earned(save: Save) {
+  return milestones.filter((n) => n < save.unlocked || save.won).length
+}
+function readRun(r: Run): Run | null {
+  if (
+    !r ||
+    !Number.isInteger(r.stage) ||
+    !levels[r.stage] ||
+    !Number.isInteger(r.lives) ||
+    r.lives < 0 ||
+    r.lives > 5
+  )
+    return null
+  const counts = (v: Counts) =>
+    Object.fromEntries(
+      Object.entries(v || {}).filter(
+        ([k, n]) =>
+          ['brown', 'gold', 'ivory', 'coal', 'amber', 'red', 'mint', 'plum'].includes(k) &&
+          Number.isInteger(n) &&
+          n > 0 &&
+          n < 10000,
+      ),
+    )
+  const ids = (a: number[]) => (Array.isArray(a) ? a.filter(Number.isInteger) : [])
+  return {
+    stage: r.stage,
+    lives: r.lives,
+    tally: counts(r.tally),
+    checkpoint: counts(r.checkpoint),
+    dead: ids(r.dead),
+    broken: ids(r.broken),
+    taken: !!r.taken,
+  }
+}
 export type Save = {
+  run: Run | null
   paint: number
   hat: number
   pilot: boolean
@@ -11,6 +57,7 @@ export type Save = {
   won: boolean
 }
 export const initial: Save = {
+  run: null,
   paint: 0,
   hat: 0,
   pilot: false,
@@ -26,8 +73,15 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
   try {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
     return {
+      run: readRun(v.run),
       paint: [1, 2, 3].includes(v.paint) ? v.paint : 0,
-      hat: [1, 2, 3].includes(v.hat) ? v.hat : 0,
+      hat:
+        Number.isInteger(v.hat) &&
+        v.hat > 0 &&
+        v.hat < milestones.length &&
+        (v.won === true || milestones[v.hat] < v.unlocked)
+          ? v.hat
+          : 0,
       pilot: v.pilot === true,
       learned: Number.isInteger(v.learned) ? v.learned & ((1 << levels.length) - 1) : 0,
       unlocked: Number.isInteger(v.unlocked) ? Math.max(1, Math.min(levels.length, v.unlocked)) : 1,

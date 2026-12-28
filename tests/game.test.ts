@@ -386,3 +386,56 @@ test('orange burst, enemy mines and persistent tally on retry', () => {
   g.restart()
   assert.deepEqual(g.tally, {})
 })
+test('Continue restores a retry and ignores Practice changes', () => {
+  const g = play(4)
+  g.kill(g.tanks[1])
+  g.taken = true
+  g.walls.find((w) => w.soft)!.gone = true
+  g.kill(g.player)
+  g.step(idle())
+  const copy = new Game(load({ getItem: () => JSON.stringify(g.save) }))
+  copy.start('practice', 0)
+  copy.menu()
+  copy.resume()
+  assert.equal(copy.stage, 4)
+  assert.equal(copy.lives, 2)
+  assert.equal(copy.active.length, 2)
+  assert.ok(copy.walls.some((w) => w.gone) && copy.taken)
+  assert.deepEqual(copy.tally, g.tally)
+})
+test('checkpoint restores the preceding five-stage score and three lives or allows a full restart', () => {
+  const g = play(4)
+  for (const t of g.active.slice(1)) g.kill(t)
+  g.step(idle())
+  const score = { ...g.tally }
+  g.next()
+  g.next()
+  g.kill(g.tanks[1])
+  for (let i = 0; i < 4; i++) {
+    g.kill(g.player)
+    g.step(idle())
+    if (g.phase === 'hit') {
+      g.next()
+      g.next()
+    }
+  }
+  assert.equal(g.phase, 'over')
+  g.resume()
+  assert.equal(g.stage, 5)
+  assert.equal(g.lives, 3)
+  assert.deepEqual(g.tally, score)
+  g.restart()
+  assert.equal(g.save.run?.stage, 0)
+  assert.deepEqual(g.tally, {})
+})
+test('all paint stays open, hats follow milestones, victory retires the save', () => {
+  const g = play(19)
+  for (const t of g.active.slice(1)) g.kill(t)
+  g.step(idle())
+  assert.equal(g.save.run, null)
+  const read = (won: boolean) =>
+    load({ getItem: () => JSON.stringify({ paint: 3, hat: 9, won, unlocked: 20 }) })
+  assert.equal(read(false).hat, 0)
+  assert.equal(read(false).paint, 3)
+  assert.equal(read(true).hat, 9)
+})

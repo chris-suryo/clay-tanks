@@ -20,6 +20,12 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'art.html')
   await page.waitForFunction(() => !!window.bake)
   await mkdir('public/plates', { recursive: true })
+  if (!process.argv.slice(2).length || process.argv.includes('trinkets'))
+    for (let j = 1; j <= 13; j++)
+      await writeFile(
+        'public/plates/piece' + j + '.webp',
+        Buffer.from(await page.evaluate((i) => window.trinket(i), j), 'base64'),
+      )
   const list = process.argv.slice(2).map(Number)
   if (!list.length || process.argv.includes('sheets') || process.argv.includes('extras'))
     for (const kind of process.argv.includes('extras')
@@ -29,11 +35,19 @@ try {
       await writeFile('public/plates/' + kind + '.webp', Buffer.from(img, 'base64'))
       console.log(kind)
     }
-  for (const i of list.length ? list : Array.from({ length: 13 }, (_, i) => i - 1)) {
+  for (const i of list.length ? list : Array.from({ length: 20 }, (_, i) => i)) {
     if (isNaN(i)) continue
     const t = Date.now()
     const img = await page.evaluate((i) => window.bake(i), i)
-    await writeFile('public/plates/' + (i < 0 ? 'menu' : i) + '.webp', Buffer.from(img, 'base64'))
+    await writeFile(
+      'public/plates/' + (i < 0 ? 'legacy-menu' : i) + '.webp',
+      Buffer.from(img, 'base64'),
+    )
+    if (i >= 0)
+      await writeFile(
+        'public/plates/cover' + i + '.webp',
+        Buffer.from(await page.evaluate(() => window.cover), 'base64'),
+      )
     console.log('Baked', i, Date.now() - t, 'ms')
   }
 } finally {

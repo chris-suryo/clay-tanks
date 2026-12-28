@@ -77,6 +77,21 @@ async function bake(index: number, w = 1920) {
   scene.overrideMaterial = depth
   r.render(scene, cam)
   occlusion(ctx, w, h)
+  if (index >= 0) {
+    // Project just the opaque wall meshes, retaining their rounded silhouettes.
+    scene.traverse((m) => {
+      if (m instanceof T.Mesh) m.visible = !!m.userData.cover
+    })
+    scene.overrideMaterial = new T.MeshBasicMaterial()
+    r.render(scene, cam)
+    const cover = canvas(w, h),
+      layer = cover.getContext('2d')!
+    layer.drawImage(r.domElement, 0, 0)
+    layer.globalCompositeOperation = 'source-in'
+    layer.drawImage(plate, 0, 0)
+    Object.assign(window, { cover: cover.toDataURL('image/webp', 0.97).split(',')[1] })
+    scene.overrideMaterial.dispose()
+  }
   key.shadow.dispose()
   disposeTree(scene)
   document.body.replaceChildren(plate)
@@ -150,3 +165,5 @@ function bakeSheet(kind: keyof typeof paints | 'extras') {
   return data
 }
 Object.assign(window, { bakeSheet })
+import { trinket } from './trinkets'
+Object.assign(window, { trinket: (id: number) => trinket(r, id) })

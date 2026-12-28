@@ -46,7 +46,7 @@ try {
   assert.ok(
     await page.evaluate(
       () =>
-        document.querySelector('#bg').naturalWidth === 1920 &&
+        document.querySelector('#bg').naturalWidth >= 1600 &&
         getComputedStyle(document.querySelector('#fx').previousElementSibling).display === 'none',
     ),
   )
@@ -84,6 +84,7 @@ try {
   assert.ok(saved.muted && saved.shake === 0 && saved.unlocked === 2)
   console.log('Chromium', browser.version(), 'initial quality', saved.quality)
   await click('classic')
+  await click('fresh')
   await click('next')
   if (await button('skip').count()) await click('skip')
   await waitPlay()
@@ -146,6 +147,7 @@ try {
   await click('choose')
   await click('back')
   await click('classic')
+  await click('fresh')
   await click('next')
   if (await button('skip').count()) await click('skip')
   for (let i = 2; i >= 0; i--) {

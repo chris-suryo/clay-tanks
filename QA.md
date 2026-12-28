@@ -1,3 +1,15 @@
+# Workshop release checks · 0.4
+
+The production build passed 27 unit tests. The controlled keyboard and mouse replay cleared all 20 missions and checked the unlocked grid after reload. The real-time flow check earned the top hat, canceled a new run, and resumed Mission 2 after reloading. Unit tests cover restoring a retry, starting over and rewinding to a five-stage checkpoint.
+
+Chromium 156 passed smoke, touch and loading checks. The touch test used 844 × 390 CSS pixels at 2× DPR, including rotation, cancellation and blur. The loading test withheld a stage, failed a tank sheet and retried successfully. The smoke test used shortcuts for later captures and a victory screen. Separate visual checks covered the front rim, Stage 5 and the Stage 15 approach in both graphics modes.
+
+An idle Fast sample on Stage 2 at 1280 × 720 measured 53.7 fps. Fine managed 16 frames in 2.68 seconds on SwiftShader. Neither represents hardware GPU performance. Physical phones, hardware graphics and human difficulty remain untested.
+
+---
+
+## Archive · 0.3
+
 # Campaign checks · 0.3
 
 - Build and 24 unit tests passed. Six simulated controller trials per mission found a clear for each room. The controller cleared Snow Fence, Cold Snap, Crossfire, Thin Ice and Switchback twice each out of six. These are useful rooms for a human difficulty check.

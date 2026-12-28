@@ -119,7 +119,47 @@ export class Game {
     this.mode = mode
     this.lives = 3
     this.stage = mode === 'classic' ? 0 : stage
+    if (mode === 'classic') {
+      this.save.run = null
+      this.record(0)
+      this.write()
+    }
     this.load()
+  }
+  record(stage: number, retry = false) {
+    const keep = retry && this.active.some((t) => t.id)
+    const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
+    this.save.run = {
+      stage,
+      lives: this.lives,
+      tally: { ...this.tally },
+      checkpoint,
+      dead: keep ? this.tanks.filter((t) => t.id && !t.alive).map((t) => t.id) : [],
+      broken: keep ? this.walls.flatMap((w, i) => (w.gone ? [i] : [])) : [],
+      taken: keep && this.taken,
+    }
+  }
+  resume() {
+    const r = this.save.run
+    if (!r) return
+    this.mode = 'classic'
+    this.stage = r.lives ? r.stage : Math.floor(r.stage / 5) * 5
+    this.lives = r.lives || 3
+    this.tally = { ...(r.lives ? r.tally : r.checkpoint) }
+    this.load()
+    if (r.lives) {
+      if (this.tanks.some((t) => t.id && !r.dead.includes(t.id))) {
+        for (const t of this.tanks) if (t.id && r.dead.includes(t.id)) t.alive = false
+        this.player.aim = this.player.body = angle(this.player, this.active[1])
+      }
+      this.walls.forEach((w, i) => {
+        if (w.soft && r.broken.includes(i)) w.gone = true
+      })
+      this.taken = r.taken
+    } else {
+      this.record(this.stage)
+      this.write()
+    }
   }
   load(carry = false) {
     const old = this.tanks,
@@ -436,7 +476,11 @@ export class Game {
     this.mines = this.mines.filter((m) => !m.gone)
     this.tick++
     if (!p.alive) {
-      if (this.mode === 'classic') this.lives--
+      if (this.mode === 'classic') {
+        this.lives--
+        this.record(this.stage, true)
+        this.write()
+      }
       this.phase = this.lives ? 'hit' : 'over'
     } else if (this.active.length === 1) {
       this.phase = 'clear'
@@ -444,6 +488,7 @@ export class Game {
         if (this.stage === levels.length - 1) {
           this.phase = 'victory'
           this.save.won = true
+          this.save.run = null
         } else {
           this.save.unlocked = Math.max(this.save.unlocked, this.stage + 2)
           if ((this.stage + 1) % 5 === 0 && this.lives < 5) {
@@ -451,6 +496,7 @@ export class Game {
             this.bonus = true
           }
         }
+        if (this.phase === 'clear') this.record(this.stage + 1)
         this.write()
       }
     }

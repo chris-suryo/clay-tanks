@@ -61,7 +61,7 @@ try {
   await tap('menu')
   fail = true
   await p.reload()
-  await tap('classic')
+  await tap('continue')
   await p.getByRole('button', { name: 'Retry loading' }).waitFor()
   assert.ok(failed > 0)
   assert.equal(await p.locator('#field.playing').count(), 0)
