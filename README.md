@@ -1,6 +1,6 @@
 # Clay Tanks
 
-A single-player arcade game set in four handmade clay dioramas. Play through 12 stages in **Classic** or revisit unlocked rooms in **Practice**. Clay Tanks is a working title for this independent prototype.
+A single-player arcade game set in four handmade clay dioramas. Play through 20 stages in **Classic** or revisit unlocked rooms in **Practice**. Clay Tanks is a working title for this independent prototype.
 
 Drive the tank with the little yellow triangle. A shot can intercept another pellet or bounce off a wall and come straight back. Try a bank shot off the long wall in **Split Pea**.
 
@@ -39,15 +39,17 @@ For Vercel, use the repository root. `vercel.json` selects Vite, installs the lo
 
 ### Landscape touch controls
 
-On a touch browser, rotate to landscape. Drag on the left to drive. On the right, tap a target to fire directly or drag in any direction to aim, then lift to fire. To shoot left, start on the right and swipe left. Tap **Mine** and keep moving. Use the pause button for controls and settings. Turning to portrait pauses the round. This control scheme was tested through browser emulation. Actual iPhone Safari behavior remains unverified.
+On a touch browser, rotate to landscape. Drag the steering stick to drive. Tap elsewhere to shoot at that point or slide to adjust aim and lift to shoot. Tap **Mine** and keep moving. Use the pause button for controls and settings. Turning to portrait pauses the round. This control scheme was tested through browser emulation. Actual iPhone Safari behavior remains unverified.
 
-**Classic** starts with three lives. Clear all 12 stages to win. Stages 3, 6 and 9 award a life up to a maximum of four. A hit costs one life. Retry a stage with the remaining opponents and broken cover preserved. If everyone went down together, retry the full stage. Restart Classic to begin a fresh run.
+**Classic** starts with three lives. Clear all 20 stages to win. Stages 5, 10 and 15 award a life up to a maximum of five. After the tally, the next stage starts automatically following a briefing and countdown. A hit costs one life. Retry a stage with the remaining opponents and broken cover preserved. If everyone went down together, retry the full stage. Restart Classic to begin a fresh run.
 
 **Practice** lets you play any stage you've reached in Classic. Retries restore the full stage and cost nothing. The highest unlocked stage, completion flag, learned briefing tips, sound, graphics quality and shake strength stay in this browser's local storage. Active runs end on refresh. Main menu → Settings → Reset data clears this game's settings and progress after confirmation.
 
 ## Read the table
 
-- Orange sentries wait for an open lane. Red striped tanks pursue you. Mint tanks strafe and dodge. Purple tanks with a gold ring can aim off the perimeter and get two bounces. A shrinking light on the barrel warns of an imminent shot.
+- Brown fires slow direct shots. Orange fires bursts. Red chases. Purple dodges. Green banks twice. Yellow lays mines. Ivory fires fast shots that stop at walls. Charcoal combines hot bank shots with mines.
+- Drive over a pickup for a one-hit shield (4 and 13), five double-bounce shots (6 and 19), a heart (8 and 15) or five fast shots (10 and 17).
+- In **Garage**, cycle paint finishes and hats. Turn on Portrait for a face on menu and transition screens only.
 - Your shots bounce once and can hit you. Enemy pellets can hit other enemies. Opposing pellets pop on contact. Firing straight into a nearby block is dangerous.
 - Dark pits stop tanks while pellets pass overhead. Cream walls stay put. Cracked red clay breaks on impact or in a mine blast. Mines trigger on a timer, proximity, a direct hit or another explosion. A flashing circle warns of the blast radius.
 - Settings has a sound toggle, a shake slider that goes to zero, a graphics toggle and fullscreen on browsers that permit it. Fullscreen may reserve the first Escape press for exiting fullscreen. The pause button also works.
@@ -55,13 +57,14 @@ On a touch browser, rotate to landscape. Drag on the left to drive. On the right
 
 ## Tests and artwork
 
-See [QA.md](QA.md) for the follow-up checks, fixes, measured results and remaining device tests. Run browser checks after `npm run build`. The test harnesses serve the build on loopback and use temporary browser profiles. They do not contact the live site.
+See [QA.md](QA.md) for the follow-up checks, fixes, measured results and remaining device tests. Run browser checks after `npm run build`. The test harnesses serve the build on loopback and use temporary browser profiles. The flow test targets localhost unless GAME_URL is supplied.
 
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Headless simulation, storage and progression assertions |
 | `npm run balance` | Six deterministic controller trials per stage, with times and player shot counts |
 | `npm run build && npm run smoke` | Browser checks against the built game, including screenshots in `captures/` |
+| `npm run flow` | Garage persistence, countdown, first clear, automatic advance and Practice unlocks |
 | `npm run touch` | Multi-touch, cancel and rotation smoke against the built game in Chromium |
 | `npm run replay` | Replay a complete Classic run with recorded keyboard and mouse inputs, then check unlocks after reload |
 | `npm run loading` | Hold back an arena, fail one image, retry and finish the stage on touch |

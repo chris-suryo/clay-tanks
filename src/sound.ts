@@ -15,7 +15,7 @@ export class Foley {
       for (let i = 0; i < f.length; i++) f[i] = Math.random() * 2 - 1
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume()
-    this.master!.gain.value = muted ? 0 : 0.46
+    this.master!.gain.value = muted ? 0 : 0.34
   }
   play(event: FX['type'] | 'press' | 'win' | 'lost' | 'go', blue = false) {
     const a = this.ctx,
@@ -59,18 +59,27 @@ export class Foley {
       }
     }
     switch (event) {
+      case 'pickup':
+        puff(380, 1740, 0.29, 0.48)
+        puff(5400, 1200, 0.22, 0.13, true, 0, this.noise)
+        break
       case 'fire':
+        puff(120, 37, 0.24, 0.55)
+        puff(1800, 320, 0.075, 0.38, true, 0.064, this.noise)
         puff(blue ? 364 : 232, 54, 0.184, 0.74)
         puff(3400, 260, 0.14, 0.58, true, 0, this.noise)
         break
       case 'bounce':
+        puff(3250, 1200, 0.09, 0.17, true, 0, this.noise)
         puff(680, 1270, 0.122, 0.301)
         puff(230, 79, 0.081, 0.26)
         break
       case 'boom':
       case 'crack':
       case 'blast':
-        puff(176, 33, 0.46, 0.96)
+        puff(108, 25, 0.59, 0.75)
+        puff(4600, 240, 0.094, 0.52, true, 0, this.noise)
+        puff(176, 33, 0.34, 0.96)
         puff(event === 'crack' ? 5400 : 2340, 97, 0.453, 0.94, true, 0, this.noise)
         for (let i = 0; i < 4; i++)
           puff(218 + Math.random() * 253, 51, 0.117, 0.301, false, 0.065 + Math.random() * 0.186)
@@ -79,6 +88,7 @@ export class Foley {
         puff(522, 182, 0.096, 0.344)
         break
       case 'place':
+        puff(2600, 340, 0.12, 0.32, true, 0.04, this.noise)
         puff(207, 75, 0.19, 0.649)
         puff(860, 444, 0.09, 0.225)
         break
@@ -86,6 +96,7 @@ export class Foley {
         puff(942, 796, 0.098, 0.236)
         break
       case 'press':
+        puff(1200, 90, 0.088, 0.19, true, 0, this.noise)
         puff(396, 167, 0.126, 0.562)
         break
       case 'go':

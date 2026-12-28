@@ -1,3 +1,11 @@
+# Clay Tanks 0.3
+
+The 20-mission campaign and Garage run in the browser. See [README](README.md) for controls, builds and local saves. [QA](QA.md) separates automated checks from hardware testing.
+
+---
+
+## Archive · 0.2 only
+
 # CLAY TANKS · prototype v0.2
 
 Tested on December 28, 2026. The game runs entirely in the browser. The repository contains the editable source, pre-rendered art and tests. Run `npm run build` after installation to create the static site.

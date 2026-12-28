@@ -1,14 +1,18 @@
 import { type Game } from './game'
+import { paints } from './models'
 import { levels } from './levels'
 export const num = (n: number) => String(n).padStart(2, '0')
-export type Panel = 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
+export type Panel = 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
   '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
 const controls = matchMedia('(pointer: coarse)').matches
-  ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Swipe right side, then release</span><span>Quick shot</span><span>Tap a target on the right</span><span>Drop mine</span><span>Tap Mine and move away</span></div>'
+  ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Quick shot</span><span>Drag to fine-tune aim</span><span>Drop mine</span><span>Tap Mine and move away</span></div>'
   : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + left click</span><span>Drop mine</span><span><kbd>Space</kbd></span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
+export const hats = ['', '🎩', '👑', '🌼']
+export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac']
+export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)']
 const btn = (action: string, text: string, cls = '') =>
   '<button class="' + cls + '" data-action="' + action + '">' + text + '</button>'
 const hot = (action: string, text: string) => btn(action, text, 'hot')
@@ -23,6 +27,33 @@ export function overlay(g: Game, panel: Panel) {
     save = g.save
   const stage =
     '<h2>' + (classic ? 'Classic' : 'Practice') + ' &nbsp;·&nbsp; Stage ' + num(g.stage + 1) + '</h2>'
+  const pilot = save.pilot ? '<span class="pilot"><i></i></span>' : ''
+  const tally = Object.entries(g.tally)
+    .map(
+      ([k, n]) =>
+        '<span><i style="--paint:' + paints[k as keyof typeof paints] + '"></i>' + n + '</span>',
+    )
+    .join('')
+  const totals =
+    '<div class="tally">' +
+    tally +
+    '<b>Run total &nbsp;' +
+    Object.values(g.tally).reduce((x, y) => x + y, 0) +
+    '</b></div>'
+  if (panel === 'garage')
+    return card(
+      title('Garage') +
+        '<div class="sample" style="--filter:' +
+        filters[save.paint] +
+        '"><i></i><b>' +
+        hats[save.hat] +
+        '</b></div>' +
+        btn('paint', 'Paint · ' + finishes[save.paint]) +
+        btn('hat', 'Topper · ' + ['None', 'Top hat', 'Crown', 'Daisy'][save.hat]) +
+        btn('pilot', 'Portrait · ' + (save.pilot ? 'On' : 'Off')) +
+        pilot +
+        hot('back', 'Done'),
+    )
   if (panel === 'settings')
     return card(
       title('Settings') +
@@ -96,6 +127,7 @@ export function overlay(g: Game, panel: Panel) {
       '<nav id="home" class="stack" aria-label="Clay Tanks">' +
       btn('classic', 'Classic') +
       btn('choose', 'Practice') +
+      btn('garage', 'Garage') +
       btn('settings', 'Settings') +
       '</nav>'
     )
@@ -115,7 +147,15 @@ export function overlay(g: Game, panel: Panel) {
   if (g.phase === 'brief')
     return card(
       stage +
+        pilot +
         title(g.level.name) +
+        note(
+          g.active.length -
+            1 +
+            ' ' +
+            (g.active.length === 2 ? 'enemy' : 'enemies') +
+            (classic ? ' · ' + g.lives + ' lives' : ''),
+        ) +
         (g.level.hint && !(g.save.learned & (1 << g.stage)) ? note(g.level.hint) : '') +
         (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls : '') +
         row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
@@ -131,7 +171,18 @@ export function overlay(g: Game, panel: Panel) {
   if (g.phase === 'clear')
     return card(
       stage +
-        title('Stage clear!') +
+        pilot +
+        title('Mission clear!') +
+        (classic
+          ? totals +
+            note(
+              'Next · ' +
+                levels[g.stage + 1].name +
+                ' · ' +
+                levels[g.stage + 1].foes.length +
+                ' enemies',
+            )
+          : '') +
         (g.bonus ? note('Extra life!') : '') +
         row(
           btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
@@ -139,11 +190,15 @@ export function overlay(g: Game, panel: Panel) {
         ),
     )
   if (g.phase === 'over')
-    return card(stage + title('Game over') + row(btn('menu', 'Main menu'), hot('next', 'Try again')))
+    return card(
+      stage + title('Game over') + totals + row(btn('menu', 'Main menu'), hot('next', 'Try again')),
+    )
   if (g.phase === 'victory')
     return card(
       title('All clear!') +
-        note('You cleared all ' + levels.length + ' stages of Classic.') +
+        pilot +
+        totals +
+        note('You cleared all 20 missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''
@@ -164,6 +219,7 @@ export function hud(g: Game) {
     '</span>' +
     lives +
     '</div><div class="right"><span class="clay ammo" title="Shots and mines available"><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
+    '<span id="power"></span>' +
     '<button id="drop" data-action="mine">Mine</button>'
   )
 }

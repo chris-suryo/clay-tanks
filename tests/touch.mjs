@@ -28,6 +28,7 @@ try {
   await p.waitForFunction(() => qa.state().ready)
   await screen('Touch-brief')
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await p.waitForFunction(() => qa.state().ready && qa.state().elapsed > 0.1)
   assert.equal((await state()).shots.length, 0)
   assert.equal(await p.locator('#hud .hint').count(), 0)
@@ -38,16 +39,18 @@ try {
   await p.waitForFunction(() => qa.state().phase === 'clear' && !qa.state().delay)
   assert.ok((await state()).save.learned & 1)
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await p.waitForFunction(() => qa.state().ready && qa.state().elapsed > 0.05)
   const l = { id: 1, x: 105, y: 281 },
     r = { id: 2, x: 638, y: 190 }
   await touch('touchStart', l)
   await touch('touchStart', l, r)
   const moved = { ...l, x: l.x + 51 },
-    angle = { ...r, x: r.x + 42, y: r.y - 37 }
+    angle = { ...r, x: r.x + 42, y: r.y - 130 }
   await touch('touchMove', moved, angle)
-  await p.waitForFunction(() => qa.state().tanks[0].x > 2.53 && qa.state().tanks[0].aim < -0.6)
+  await p.waitForFunction(() => qa.state().tanks[0].x > 2.53 && qa.state().tanks[0].aim < -0.24)
   assert.equal((await state()).shots.length, 0)
   await touch('touchEnd')
   await p.waitForFunction(() => qa.state().shots.length === 1)
@@ -59,6 +62,7 @@ try {
   await tap('again')
   assert.equal(await p.locator('.controls').count(), 0)
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await p.waitForFunction(() => qa.state().ready && qa.state().elapsed > 0.05)
   await touch('touchStart', r)
   await touch('touchMove', angle)

@@ -1,10 +1,7 @@
-import { sin } from './lens'
 import type { Point } from './physics'
 type Stick = Point & { id: number; dx: number; dy: number; active: boolean; node: HTMLElement }
 export const coarse = matchMedia('(pointer:coarse)')
-// Capture each thumb once. Travel across the center never switches its role.
-// A right tap targets the touched point. A drag aims from its own origin,
-// which lets a right thumb also hit targets on the far left.
+// Lock each pointer to steering or targeting until release.
 export class TouchControls {
   left?: Stick
   right?: Stick
@@ -24,7 +21,12 @@ export class TouchControls {
         )
           return
         e.preventDefault()
-        const axis = e.clientX < innerWidth * 0.42 ? 'left' : 'right'
+        const rect = document.getElementById('stick')!.getBoundingClientRect()
+        const axis =
+          Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) <
+            Math.max(70, innerHeight * 0.21) && !this.left
+            ? 'left'
+            : 'right'
         if (this[axis]) return
         const node = document.getElementById(axis === 'left' ? 'stick' : 'sight')!
         const stick = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, dy: 0, active: false, node }
@@ -75,10 +77,10 @@ export class TouchControls {
       'transform:translate(' + x * k + 'px,' + y * k + 'px)',
     )
   }
-  aim(origin: Point, world: (x: number, y: number) => Point) {
+  aim(world: (x: number, y: number) => Point) {
     const s = this.right
     if (!s) return
-    return s.active ? { x: origin.x + s.dx, y: origin.y + s.dy / sin } : world(s.x, s.y)
+    return world(s.x + s.dx, s.y + s.dy)
   }
   drop(stick: Stick) {
     stick.node.classList.remove('drag')

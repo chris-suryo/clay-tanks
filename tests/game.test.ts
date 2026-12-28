@@ -216,7 +216,7 @@ test('classic progression, spare life cap, finale and win flag', () => {
     assert.equal(g.stage, i)
     for (const t of g.tanks.slice(1)) g.kill(t)
     g.step(idle())
-    assert.equal(g.lives, i < 2 ? 3 : 4)
+    assert.equal(g.lives, i < 4 ? 3 : i < 9 ? 4 : 5)
     if (i < levels.length - 1) {
       g.next()
       g.next()
@@ -226,7 +226,7 @@ test('classic progression, spare life cap, finale and win flag', () => {
   assert.equal(g.save.unlocked, levels.length)
   assert.ok(g.save.won)
 })
-test('amber stays still and locks its aim before firing', () => {
+test('brown stays still and locks its aim before firing', () => {
   const g = play(),
     t = g.tanks[1],
     origin = { ...t }
@@ -322,4 +322,67 @@ test('hint history round-trips and old saves load safely', () => {
   assert.equal(old.learned, 0)
   assert.equal(old.unlocked, 5)
   assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
+})
+test('all pickups sit clear of walls and grant the displayed benefit once', () => {
+  for (const [i, l] of levels.entries()) {
+    if (!l.pickup) continue
+    const g = play(i),
+      [type, x, y] = l.pickup
+    assert.ok(
+      g.walls.every((w) => distWall({ x, y }, w) >= R),
+      l.name,
+    )
+    Object.assign(g.player, { x, y })
+    g.step(idle())
+    assert.ok(g.taken)
+    g.step(idle())
+    if (type === 'heart') assert.equal(g.lives, 4)
+    else if (type === 'shield') {
+      g.kill(g.player)
+      assert.ok(g.player.alive)
+      g.kill(g.player)
+      assert.ok(!g.player.alive)
+    } else {
+      assert.equal(g.ammo, 5)
+      g.shoot(g.player)
+      assert.equal(g.ammo, 4)
+      assert.equal(g.shots[0].hot, type === 'fire')
+      if (type === 'bank') assert.equal(g.shots[0].bounces, 2)
+    }
+  }
+})
+test('every enemy appears and has the specified shot', () => {
+  const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
+  assert.equal(kinds.size, 8)
+  for (const kind of kinds) {
+    const g = play()
+    g.walls = []
+    const t = g.tanks[1]
+    Object.assign(t, { kind, x: 10, y: 6, aim: 0 })
+    g.shoot(t)
+    assert.equal(g.shots[0].bounces, ['ivory', 'brown'].includes(kind) ? 0 : kind === 'plum' ? 2 : 1)
+    assert.equal(g.shots[0].hot, ['coal', 'ivory'].includes(kind))
+  }
+})
+test('orange burst, enemy mines and persistent tally on retry', () => {
+  const g = play(1)
+  g.walls = []
+  const t = g.tanks[1]
+  t.wind = STEP
+  g.ai(t)
+  assert.ok(t.burst)
+  t.wind = STEP
+  g.ai(t)
+  assert.equal(g.shots.length, 2)
+  t.kind = 'gold'
+  t.trap = 0
+  g.ai(t)
+  assert.ok(g.mines[0].enemy)
+  g.kill(t)
+  g.kill(g.player)
+  g.step(idle())
+  g.next()
+  assert.equal(g.tally.gold, 1)
+  g.restart()
+  assert.deepEqual(g.tally, {})
 })

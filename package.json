@@ -2,7 +2,7 @@
   "name": "clay-tanks",
   "private": true,
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",
@@ -15,10 +15,13 @@
     "replay": "node tests/replay.mjs",
     "loading": "node tests/loading.mjs",
     "profile": "node tests/profile.mjs",
-    "window": "node tests/window.mjs"
+    "window": "node tests/window.mjs",
+    "flow": "node tests/flow.mjs"
   },
   "dependencies": {
+    "@fontsource/chewy": "^6.0.0",
     "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/russo-one": "^6.0.0",
     "three": "^0.179.1"
   },
   "devDependencies": {

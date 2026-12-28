@@ -34,6 +34,7 @@ try {
     timings.sort((a, b) => a - b)[7].toFixed(1),
   )
   await p.locator('[data-action="next"]').click()
+  await p.locator('[data-action=skip]').click()
   await p.mouse.move(900, 330)
   await p.mouse.down()
   await p.keyboard.down('d')

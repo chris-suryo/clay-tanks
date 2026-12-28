@@ -1,3 +1,4 @@
+import { filters, hats } from './ui'
 import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
 import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
@@ -181,7 +182,15 @@ export class View {
       else bar(obj, big ? paint : '#ffb72f', 0, 0, 0, 1.71, 1.48, 1.56, 0.52, 0.076, 2)
       const life = (big ? 0.54 : 0.16) * (randomFX() * 0.55 + 0.79)
       this.particles.push({
-        frame: smoke ? 6 : big ? (f.type === 'crack' ? 5 : f.kind ? colors.indexOf(f.kind) : 7) : 7,
+        frame: smoke
+          ? 6
+          : big
+            ? f.type === 'crack'
+              ? 5
+              : f.kind
+                ? Math.max(0, (colors as readonly string[]).indexOf(f.kind))
+                : 7
+            : 7,
         obj,
         vx: Math.cos(a) * v,
         vz: Math.sin(a) * v,
@@ -312,7 +321,14 @@ export class View {
     this.draw(game, dt)
   }
   renderModels(game: Game) {
-    if (!this.tanks.length) this.tanks = game.tanks.map((t) => model(this.dynamic, t.kind))
+    if (!this.tanks.length)
+      this.tanks = game.tanks.map((t) =>
+        model(
+          this.dynamic,
+          t.kind,
+          t.id ? undefined : ['#126ee8', '#e84990', '#13b7be', '#a276eb'][game.save.paint],
+        ),
+      )
     for (const t of game.tanks) {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
@@ -370,6 +386,7 @@ export class View {
     for (const t of game.active.sort((a, b) => a.y - b.y)) {
       const a = this.screen(t, Math.sin(t.distance * 16) * 0.013)
       const retract = 1 - barrelScale(t, game)
+      if (!t.id) c.filter = filters[game.save.paint]
       stamp(t.kind, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
       stamp(
         t.kind,
@@ -379,6 +396,7 @@ export class View {
         1 - 0.38 * retract,
         1 - 0.24 * retract,
       )
+      c.filter = 'none'
     }
     for (const s of game.shots) {
       const base = this.screen(s, 0),
@@ -445,16 +463,101 @@ export class View {
       e.time += dt
     }
     this.effects = this.effects.filter((e) => e.time < e.life)
-    for (const t of game.tanks)
-      if (t.alive && t.wind > 0) {
-        const v = this.screen(
-          { x: t.x + Math.cos(t.aim) * 1.25, y: t.y + Math.sin(t.aim) * 1.25 },
-          1.072,
+    // Restore the foreground lip from the same orthographic plate. Mask
+    // enough of the top to hide the rear vehicle’s tracks and ground shadow.
+    const bg = document.getElementById('bg') as HTMLImageElement
+    for (const wall of game.walls) {
+      if (wall.pit || wall.gone) continue
+      const front = this.screen(wall, wall.soft ? 0.882 : 0.94)
+      const x = front.x,
+        y = front.y,
+        l = wall.w * p,
+        h = Math.min(1.34, wall.h) * sin * p
+      if (wall.soft) {
+        if (
+          this.fast &&
+          game.active.some(
+            (t) => t.y < wall.y && Math.abs(t.x - wall.x - wall.w / 2) < wall.w / 2 + 1.5,
+          )
+        ) {
+          const img = this.sheets.get('extras'),
+            slot = blockSlot(wall.w, wall.h)
+          const center = this.screen({ x: wall.x + wall.w / 2, y: wall.y + wall.h / 2 }, 0)
+          c.save()
+          c.beginPath()
+          c.rect(x, y, l, h)
+          c.clip()
+          if (img?.naturalWidth)
+            c.drawImage(
+              img,
+              (slot % columns) * sheetSize,
+              sheetSize,
+              sheetSize,
+              sheetSize,
+              center.x - (units * p) / 2,
+              center.y - units * p * pivot,
+              units * p,
+              units * p,
+            )
+          c.restore()
+        }
+      } else if (bg.naturalWidth) {
+        c.save()
+        c.beginPath()
+        c.roundRect(x, y, l, h, p * 0.12)
+        c.clip()
+        c.drawImage(
+          bg,
+          (x * bg.naturalWidth) / w,
+          (y * bg.naturalHeight) / this.fx.height,
+          (l * bg.naturalWidth) / w,
+          (h * bg.naturalHeight) / this.fx.height,
+          x,
+          y,
+          l,
+          h,
         )
-        const r = p * (0.11 + Math.min(t.wind, 0.55) * 0.36)
-        ring(v.x, v.y, r + 0.04 * p, '#a7331a', p * 0.064)
-        ring(v.x, v.y, r, '#fff6a9', p * 0.071)
+        c.restore()
       }
+    }
+    const item = game.level.pickup
+    if (item && !game.taken) {
+      const a = this.screen({ x: item[1], y: item[2] }, 0.38 + Math.sin(this.clock * 4) * 0.09)
+      c.save()
+      c.translate(a.x, a.y)
+      const grad = c.createRadialGradient(-0.15 * p, -0.23 * p, 0, 0, 0, 0.5 * p)
+      grad.addColorStop(0, '#fff7da')
+      grad.addColorStop(
+        0.42,
+        { heart: '#fc4541', shield: '#319cdd', fire: '#fa8114', bank: '#8f57d0' }[item[0]],
+      )
+      grad.addColorStop(1, '#562e1e')
+      c.fillStyle = grad
+      c.shadowColor = '#3b180f99'
+      c.shadowBlur = p * 0.13
+      c.shadowOffsetY = 0.15 * p
+      c.beginPath()
+      c.arc(0, 0, 0.48 * p, 0, 7)
+      c.fill()
+      c.shadowOffsetY = 0
+      c.fillStyle = '#fff'
+      c.font = 'bold ' + p * 0.58 + 'px sans-serif'
+      c.textAlign = 'center'
+      c.fillText({ heart: '♥', shield: '◆', fire: 'ϟ', bank: '↪' }[item[0]], 0, 0.2 * p)
+      c.restore()
+    }
+    if (game.shield) {
+      const a = this.screen(game.player)
+      ring(a.x, a.y, p * 1.29, '#95f3ff', 0.06 * p, 0.86)
+    }
+    if (game.player.alive && game.save.hat) {
+      const a = this.screen(game.player, 1.75)
+      c.save()
+      c.textAlign = 'center'
+      c.font = p * 0.71 + 'px sans-serif'
+      c.fillText(hats[game.save.hat], a.x, a.y + 0.15 * p)
+      c.restore()
+    }
     for (const m of game.mines)
       if (m.ttl < 1.23) {
         const v = this.screen(m, 0.05)
@@ -467,10 +570,18 @@ export class View {
     for (const s of game.shots) {
       const v = this.screen(s, 0.78),
         len = Math.hypot(s.vx, s.vy)
-      for (let j = 0; j < 3; j++) {
-        c.globalAlpha = 0.85 - j * 0.245
-        c.strokeStyle = s.owner ? '#ffdd8b' : '#fff5d7'
-        c.lineWidth = (0.092 - 0.018 * j) * p
+      for (let j = 0; j < (s.hot ? 6 : 3); j++) {
+        c.globalAlpha = 0.85 - j * (s.hot ? 0.13 : 0.245)
+        c.strokeStyle = s.hot
+          ? j < 2
+            ? '#ffef43'
+            : '#ff5016'
+          : s.bounces === 2
+            ? '#bc89ff'
+            : s.owner
+              ? '#ffdd8b'
+              : '#fff5d7'
+        c.lineWidth = (s.hot ? 0.205 - 0.028 * j : 0.092 - 0.018 * j) * p
         c.beginPath()
         for (const off of [0.34, 0.485]) {
           const k = ((j * 0.237 + off) * p) / len
@@ -483,7 +594,13 @@ export class View {
     if (game.player.alive) {
       const a = this.screen(game.player, 0)
       c.save()
-      c.translate(a.x, Math.max(0.65 * p, a.y - p * (1.57 + Math.sin(this.clock * 4) * 0.038)))
+      c.translate(
+        a.x,
+        Math.max(
+          0.65 * p,
+          a.y - p * ((game.save.hat ? 2.15 : 1.57) + Math.sin(this.clock * 4) * 0.038),
+        ),
+      )
       c.scale(p, p)
       c.lineJoin = 'round'
       c.lineWidth = 0.095

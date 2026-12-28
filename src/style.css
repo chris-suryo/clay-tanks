@@ -1,12 +1,12 @@
-@import '@fontsource/fredoka/latin-600.css';
-@import '@fontsource/fredoka/latin-700.css';
+@import '@fontsource/chewy/latin-400.css';
+@import '@fontsource/russo-one/latin-400.css';
 * {
   box-sizing: border-box;
   margin: 0;
   user-select: none;
 }
 :root {
-  font-family: Fredoka, sans-serif;
+  font-family: 'Russo One', sans-serif;
   font-weight: 600;
   color: #462619;
   background: radial-gradient(ellipse, #643d2a, #211511);
@@ -530,4 +530,160 @@ button {
 
 #field.awaiting #world canvas {
   visibility: hidden;
+}
+body,
+button,
+#hud,
+.card {
+  font-synthesis: none;
+}
+h1,
+.count strong {
+  font-family: Chewy, sans-serif;
+  letter-spacing: 0.04em;
+}
+#home button {
+  height: 5.88cqw;
+  font-size: 2.48cqw;
+}
+#home {
+  gap: 1cqw;
+}
+.grid {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.62cqw;
+}
+.grid .tile {
+  width: 13.85cqw;
+  font-size: 1.02cqw;
+  padding: 0.23cqw;
+  gap: 0.2cqw;
+}
+.grid .tile img {
+  height: 6.55cqw;
+  object-fit: cover;
+}
+.card:has(.grid) {
+  gap: 0.7cqw;
+  padding: 1.25cqw 2cqw;
+}
+.count {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: #24130324;
+}
+.count strong {
+  position: absolute;
+  font-size: 11cqw;
+  color: #fff5cf;
+  text-shadow:
+    0 0.6cqw #8b3318,
+    0 0.9cqw 1.1cqw #401a0c;
+}
+.count button {
+  position: absolute;
+  bottom: 4%;
+  right: 5%;
+}
+.tally,
+.tally span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+}
+.tally {
+  flex-wrap: wrap;
+  max-width: 48cqw;
+  background: #fff2d8;
+  padding: 1cqw;
+  border-radius: 1cqw;
+  font-size: 1.6cqw;
+}
+.tally i {
+  background: var(--paint);
+  width: 2cqw;
+  height: 1.3cqw;
+  position: relative;
+  border-radius: 0.5cqw;
+  box-shadow:
+    0 0.24cqw #41281c,
+    inset 0 -0.3cqw 0.3cqw #0003;
+}
+.tally i:after {
+  content: '';
+  position: absolute;
+  left: 35%;
+  top: 22%;
+  height: 45%;
+  width: 90%;
+  background: var(--paint);
+  box-shadow: 0 0.1cqw 0.2cqw #0006;
+  border-radius: 0.3cqw;
+}
+#power:not(:empty) {
+  position: absolute;
+  bottom: 1%;
+  left: 40%;
+  background: #291c16df;
+  color: #ffeead;
+  padding: 0.4cqw 1cqw;
+  border-radius: 1cqw;
+  font-size: 1.5cqw;
+}
+.sample,
+.sample i,
+.sample:before {
+  width: 12cqw;
+  height: 12cqw;
+  position: relative;
+}
+.sample i,
+.sample:before {
+  background: url('/plates/blue.webp') 0 0 /1600% auto;
+  display: block;
+  filter: var(--filter);
+}
+.sample:before {
+  content: '';
+  position: absolute;
+}
+.sample i {
+  background-position: 0 28.57143%;
+}
+.sample b {
+  position: absolute;
+  top: 0;
+  left: 31%;
+  font-size: 3.4cqw;
+}
+.pilot {
+  width: 5cqw;
+  height: 5cqw;
+  border-radius: 48%;
+  background: linear-gradient(#4b95ee, #114199);
+  box-shadow:
+    inset 0 0.2cqw 0.4cqw #fff7,
+    0 0.3cqw #563922;
+  display: grid;
+  place-items: end center;
+  padding: 0.47cqw;
+}
+.pilot i {
+  width: 100%;
+  height: 71%;
+  border-radius: 45%;
+  background:
+    radial-gradient(ellipse at 33% 45%, #251913 7%, transparent 9%),
+    radial-gradient(ellipse at 67% 45%, #251913 7%, transparent 9%), #d99458;
+  box-shadow: inset 0 0.3cqw 0.4cqw #732e1e;
+}
+@media (pointer: coarse) {
+  .card:has(.grid) .tile {
+    font-size: 1.18cqw;
+  }
+  .card:has(.grid) .row button {
+    min-height: 5cqw;
+  }
 }

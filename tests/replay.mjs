@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const tapes = JSON.parse(readFileSync('tests/fixtures/classic.json', 'utf8'))
-assert.equal(tapes.length, 12)
+assert.equal(tapes.length, 20)
 const server = await preview({ preview: { host: '127.0.0.1', port: 5527 } })
 const executablePath =
   process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
@@ -67,6 +67,7 @@ try {
     await p.locator('#field:not(.awaiting)').waitFor()
     await frame(0)
     await tap('Start')
+    await frame(288)
     assert.equal(await p.locator('#hud .left .clay').first().innerText(), 'Stage ' + n)
     let tick = 0
     for (const [at, dx, dy, x, y, fire, mine] of tape.actions) {
@@ -83,14 +84,14 @@ try {
     await frame(96)
     const result = await p.locator('h1').allTextContents()
     console.log(n, tape.name, tape.ticks, 'ticks', (tape.ticks / 120).toFixed(2) + 's', result)
-    assert.deepEqual(result, [i === tapes.length - 1 ? 'All clear!' : 'Stage clear!'])
+    assert.deepEqual(result, [i === tapes.length - 1 ? 'All clear!' : 'Mission clear!'])
     if (i < tapes.length - 1) await tap('Next stage')
   }
   await screen('victory')
   await tap('Main menu')
   await p.reload()
   await tap('Practice')
-  assert.equal(await p.locator('.tile:enabled').count(), 12)
+  assert.equal(await p.locator('.tile:enabled').count(), 20)
   await p.waitForFunction(
     () => [...document.querySelectorAll('.tile img')].every((i) => i.naturalWidth > 0),
     null,
@@ -98,7 +99,7 @@ try {
   )
   await screen('unlocked')
   assert.deepEqual(errors, [])
-  console.log('Classic cleared. All twelve rooms unlocked after reload.')
+  console.log('Classic cleared. All twenty rooms unlocked after reload.')
 } catch (e) {
   console.error(errors)
   await screen('failure')

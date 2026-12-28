@@ -53,13 +53,15 @@ let panel: Panel = 'main',
   acc = 0,
   loadFailed = false,
   ready = false
-let frames = 0
+let frames = 0,
+  auto = 0,
+  count = 0
 const playing = () => game.phase === 'play' && !game.paused
 const touch = new TouchControls(
   field,
   playing,
   () => {
-    const aim = touch.aim(game.player, (x, y) => view.world(x, y))
+    const aim = touch.aim((x, y) => view.world(x, y))
     if (aim) input.aim = aim
     pointer = undefined
     input.fire = true
@@ -132,13 +134,21 @@ function refresh() {
   ui.innerHTML = overlay(game, panel)
   updateStart()
   status.innerHTML = playing() ? hud(game) : ''
+  if (game.phase === 'clear' && game.mode === 'classic') auto = 3.4
   if (playing()) updateHUD()
 }
 function updateHUD() {
   const n = 4 - game.shots.filter((s) => !s.owner).length
   status
     .querySelectorAll('i')
-    .forEach((e, i) => e.classList.toggle('empty', i < 4 ? i >= n : i >= 6 - game.mines.length))
+    .forEach((e, i) =>
+      e.classList.toggle('empty', i < 4 ? i >= n : i >= 6 - game.mines.filter((m) => !m.enemy).length),
+    )
+  const power = el('power')
+  const text =
+    (game.shield ? 'Shield  ' : '') +
+    (game.ammo ? (game.power === 'fire' ? 'Fire ' : 'Bank ') + game.ammo : '')
+  if (power && power.textContent !== text) power.textContent = text
   // A tip lives in the briefing only. Remember the matching action or a clear.
   const learned = ['fire', 'bounce', 'crack', 'place'][game.stage]
   if (
@@ -160,7 +170,23 @@ function pause() {
 function action(a: string) {
   sound.wake(settings.muted)
   if (a !== 'next') sound.play('press')
+  if (a !== 'screen') auto = count = 0
   switch (a) {
+    case 'garage':
+      panel = 'garage'
+      break
+    case 'paint':
+      settings.paint = (settings.paint + 1) % 4
+      save()
+      break
+    case 'hat':
+      settings.hat = (settings.hat + 1) % 4
+      save()
+      break
+    case 'pilot':
+      settings.pilot = !settings.pilot
+      save()
+      break
     case 'mine':
       if (playing()) input.mine = true
       return
@@ -193,8 +219,27 @@ function action(a: string) {
         if (loadFailed) void plate(game.stage, scene)
         return
       }
+      if (game.phase === 'clear' && game.mode === 'classic') {
+        game.next()
+        refresh()
+        auto = 1.65
+        return
+      }
+      if (game.phase === 'brief') {
+        count = 2.4
+        ui.innerHTML =
+          '<div class="count"><strong>3</strong><button data-action="skip">Skip</button></div>'
+        sound.play('beep')
+        return
+      }
       sound.play('go')
       game.next()
+      break
+    case 'skip':
+      if (game.phase === 'brief' && ready) {
+        sound.play('go')
+        game.next()
+      }
       break
     case 'again':
       panel = 'main'
@@ -259,6 +304,11 @@ document.addEventListener('fullscreenchange', () => {
   if (panel === 'settings') refresh()
 })
 function blur() {
+  auto = 0
+  if (count) {
+    count = 0
+    refresh()
+  }
   resetInput()
   if (playing()) pause()
 }
@@ -270,6 +320,11 @@ window.addEventListener('keydown', (e) => {
   if (e.altKey || e.metaKey || e.ctrlKey) return
   if (e.code === 'Escape' && !e.repeat) {
     e.preventDefault()
+    if (count) {
+      count = 0
+      refresh()
+      return
+    }
     if (panel !== 'main') action(panel === 'reset' ? 'settings' : 'back')
     else if (game.phase === 'brief') action(game.mode === 'practice' ? 'choose' : 'menu')
     else pause()
@@ -285,6 +340,10 @@ window.addEventListener('keydown', (e) => {
       !(e.target instanceof HTMLButtonElement)
     ) {
       e.preventDefault()
+      if (count) {
+        action('skip')
+        return
+      }
       action(game.paused ? 'pause' : 'next')
     }
     return
@@ -335,6 +394,21 @@ const pressed = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
 function frame(now: number) {
   const dt = Math.min(0.12, Math.max(0, (now - last) / 1000))
   last = now
+  if (!document.hidden && ready) {
+    if (auto > 0 && (auto -= dt) <= 0) action('next')
+    else if (count > 0) {
+      const old = Math.ceil(count / 0.8)
+      count -= dt
+      if (count <= 0) {
+        action('skip')
+        requestAnimationFrame(frame)
+        return
+      } else if (old !== Math.ceil(count / 0.8)) {
+        ui.querySelector('strong')!.textContent = String(Math.ceil(count / 0.8))
+        sound.play('beep')
+      }
+    }
+  }
   if (!document.hidden && playing() && ready) {
     input.x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
     input.y = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
@@ -342,7 +416,7 @@ function frame(now: number) {
       input.x = touch.left.dx
       input.y = touch.left.dy
     }
-    const touchAim = touch.aim(game.player, (x, y) => view.world(x, y))
+    const touchAim = touch.aim((x, y) => view.world(x, y))
     if (touchAim) input.aim = touchAim
     else if (pointer) input.aim = view.world(pointer.x, pointer.y)
     acc += dt

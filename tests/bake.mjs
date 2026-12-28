@@ -24,7 +24,7 @@ try {
   if (!list.length || process.argv.includes('sheets') || process.argv.includes('extras'))
     for (const kind of process.argv.includes('extras')
       ? ['extras']
-      : ['extras', 'blue', 'amber', 'red', 'mint', 'plum']) {
+      : ['brown', 'gold', 'coal', 'ivory', 'extras', 'blue', 'amber', 'red', 'mint', 'plum']) {
       const img = await page.evaluate((k) => window.bakeSheet(k), kind)
       await writeFile('public/plates/' + kind + '.webp', Buffer.from(img, 'base64'))
       console.log(kind)

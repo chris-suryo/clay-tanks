@@ -24,6 +24,8 @@ export type Tank = Point & {
   body: number
   aim: number
   cool: number
+  burst?: boolean
+  trap?: number
   wind: number
   heading: number
   strafe: number
@@ -34,14 +36,15 @@ export type Shot = Point & {
   owner: number
   vx: number
   vy: number
+  hot?: boolean
   bounces: number
   gone: boolean
   armed: boolean
   age: number
 }
-export type Mine = Point & { ttl: number; gone: boolean }
+export type Mine = Point & { enemy?: boolean; ttl: number; gone: boolean }
 export type FX = Point & {
-  type: 'fire' | 'bounce' | 'pop' | 'boom' | 'place' | 'crack' | 'blast' | 'beep'
+  type: 'pickup' | 'fire' | 'bounce' | 'pop' | 'boom' | 'place' | 'crack' | 'blast' | 'beep'
   kind?: Kind
   dir?: number
 }
@@ -49,6 +52,10 @@ export type Input = { x: number; y: number; aim: Point; fire: boolean; mine: boo
 export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'victory'
 export const idle = (): Input => ({ x: 0, y: 0, aim: { x: 15, y: 4 }, fire: false, mine: false })
 const specs = {
+  brown: { speed: 0, shot: 4, delay: 3.5, wind: 0.82 },
+  gold: { speed: 2.1, shot: 4, delay: 3, wind: 0.65 },
+  ivory: { speed: 0, shot: 10, delay: 3.5, wind: 0.9 },
+  coal: { speed: 2, shot: 8, delay: 2.8, wind: 0.74 },
   amber: { speed: 0, shot: 4.65, delay: 3.2, wind: 0.82 },
   red: { speed: 1.68, shot: 5.3, delay: 2.5, wind: 0.64 },
   mint: { speed: 2.04, shot: 5.7, delay: 2.35, wind: 0.56 },
@@ -75,6 +82,11 @@ export class Game {
   phase: Phase = 'menu'
   paused = false
   mode: 'classic' | 'practice' = 'classic'
+  tally: Partial<Record<Kind, number>> = {}
+  shield = false
+  ammo = 0
+  power = ''
+  taken = false
   stage = 0
   lives = 3
   tick = 0
@@ -103,6 +115,7 @@ export class Game {
   ) {}
   start(mode: 'practice' | 'classic', stage = 0) {
     if (!levels[stage] || stage >= this.save.unlocked) return
+    this.tally = {}
     this.mode = mode
     this.lives = 3
     this.stage = mode === 'classic' ? 0 : stage
@@ -111,6 +124,11 @@ export class Game {
   load(carry = false) {
     const old = this.tanks,
       level = this.level
+    this.shield = false
+    this.ammo = 0
+    this.power = ''
+    if (!carry) this.taken = false
+    if (this.mode === 'practice') this.tally = {}
     this.phase = 'brief'
     this.paused = false
     this.serial++
@@ -172,7 +190,8 @@ export class Game {
   }
   shoot(t: Tank) {
     const k = t.kind,
-      speed = k === 'blue' ? 8.5 : specs[k].shot
+      boost = k === 'blue' && this.ammo > 0 ? this.power : '',
+      speed = k === 'blue' ? (boost === 'fire' ? 12 : 8.5) : specs[k].shot
     const vx = Math.cos(t.aim),
       vy = Math.sin(t.aim)
     // Start inside the hull. Advance to the muzzle using the normal sweep to
@@ -183,11 +202,13 @@ export class Game {
       y: t.y,
       vx: vx * speed,
       vy: vy * speed,
-      bounces: k === 'plum' ? 2 : 1,
+      hot: boost === 'fire' || k === 'coal' || k === 'ivory',
+      bounces: k === 'brown' || k === 'ivory' ? 0 : k === 'plum' || boost === 'bank' ? 2 : 1,
       gone: false,
       armed: false,
       age: 0,
     }
+    if (boost) this.ammo--
     this.shots.push(s)
     t.recoil = 1
     t.cool = k === 'blue' ? 0.205 : specs[k].delay
@@ -255,6 +276,13 @@ export class Game {
       }
   }
   kill(t: Tank) {
+    if (!t.alive) return
+    if (!t.id && this.shield) {
+      this.shield = false
+      this.emit('pop', t)
+      return
+    }
+    if (t.id) this.tally[t.kind] = (this.tally[t.kind] ?? 0) + 1
     t.alive = false
     this.emit('boom', t, t.kind)
   }
@@ -274,7 +302,7 @@ export class Game {
   lock(t: Tank): number | undefined {
     const p = this.player
     if (visible(t, p, this.walls)) return angle(t, p)
-    if (t.kind !== 'plum') return
+    if (t.kind !== 'plum' && t.kind !== 'coal') return
     for (const [x, y] of [
       [p.x, 2 * S - p.y],
       [p.x, 2 * (H - S) - p.y],
@@ -294,11 +322,24 @@ export class Game {
     const cfg = specs[t.kind],
       p = this.player,
       dist = d(p, t)
+    if (t.kind === 'gold' || t.kind === 'coal') {
+      t.trap = (t.trap ?? 2.2) - STEP
+      if (t.trap <= 0 && !this.mines.some((m) => d(m, t) < 3)) {
+        this.mines.push({ x: t.x, y: t.y, ttl: 4, gone: false, enemy: true })
+        this.emit('place', t)
+        t.trap = 5
+        t.heading = angle(p, t)
+      }
+    }
     if (t.wind > 0) {
       t.wind -= STEP
       if (t.wind <= 0) {
         t.wind = 0
         this.shoot(t)
+        if (t.kind === 'amber') {
+          if (!t.burst) t.wind = 0.37
+          t.burst = !t.burst
+        }
       }
       return
     }
@@ -326,7 +367,8 @@ export class Game {
         }
       }
       if (dist < 2.6 && t.kind === 'red') t.heading = direct + t.strafe * 1.55
-      for (const m of this.mines) if (d(t, m) < 2.8) t.heading = angle(m, t)
+      for (const m of this.mines)
+        if (d(t, m) < 2.8) t.heading = d(t, m) < 0.05 ? direct + Math.PI : angle(m, t)
       if (t.kind === 'mint')
         for (const s of this.shots) {
           const dx = t.x - s.x,
@@ -350,7 +392,7 @@ export class Game {
     const p = this.player
     this.elapsed += STEP
     this.mineCool -= STEP
-    if (this.tick % 24 === 0 && this.tanks.some((t) => t.kind === 'red' || t.kind === 'mint'))
+    if (this.tick % 24 === 0 && this.tanks.some((t) => t.kind !== 'blue' && specs[t.kind].speed > 0))
       this.routes.build(p, this.walls)
     for (const t of this.tanks) {
       t.cool -= STEP
@@ -358,7 +400,18 @@ export class Game {
     }
     if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86)
     if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
-    if (input.mine && this.mineCool <= 0 && this.mines.length < 2) {
+    const item = this.level.pickup
+    if (item && !this.taken && Math.hypot(p.x - item[1], p.y - item[2]) < 1) {
+      this.taken = true
+      if (item[0] === 'heart') this.lives = Math.min(5, this.lives + 1)
+      else if (item[0] === 'shield') this.shield = true
+      else {
+        this.power = item[0]
+        this.ammo = 5
+      }
+      this.emit('pickup', p)
+    }
+    if (input.mine && this.mineCool <= 0 && this.mines.filter((m) => !m.enemy).length < 2) {
       this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false })
       this.mineCool = 0.68
       this.emit('place', p)
@@ -393,7 +446,7 @@ export class Game {
           this.save.won = true
         } else {
           this.save.unlocked = Math.max(this.save.unlocked, this.stage + 2)
-          if ((this.stage + 1) % 3 === 0 && this.lives < 4) {
+          if ((this.stage + 1) % 5 === 0 && this.lives < 5) {
             this.lives++
             this.bonus = true
           }

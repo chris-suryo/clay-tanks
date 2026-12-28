@@ -1,3 +1,15 @@
+# Campaign checks · 0.3
+
+- Build and 24 unit tests passed. Six simulated controller trials per mission found a clear for each room. The controller cleared Snow Fence, Cold Snap, Crossfire, Thin Ice and Switchback twice each out of six. These are useful rooms for a human difficulty check.
+- The Chromium replay entered Classic from the title, sent recorded keyboard and mouse inputs on a controlled frame clock, reached All clear and found all 20 Practice tiles unlocked after reload. It uses the Next stage button. The separate real-time flow test covers automatic advance and Garage persistence.
+- Smoke testing covered mouse aim, bank shots, pause, restarting, losing three lives, Practice retry, both graphics modes and Canvas fallback. Smoke uses shortcuts for later screenshots and the victory dialog. Loading and window tests covered failed art and Retry, mute, zoom and resizing.
+- Touch checks use Chromium emulation at 844 × 390 with two pointers, rotation, cancellation and focus changes. Visual inspection of Stage 5 found a thin band of exposed track below the wall mask. Extending the mask to the full top surface hid that band in the repeat capture.
+- No physical phone, hardware GPU, listening session or human balance test. Reproduction commands are in [README](README.md).
+
+---
+
+## Archive · 0.2 only
+
 # Clay Tanks · overnight QA
 
 28 December 2026 · local candidate based on `23d2172f80841bea9e30308d38075f8bc30015a7`

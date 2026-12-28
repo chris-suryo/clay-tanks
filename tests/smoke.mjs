@@ -68,9 +68,10 @@ try {
   await wait(() => document.querySelector('#bg').src.endsWith('/0.webp'))
   await capture('Briefing')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   // No state lookup, no hooks. Manually measured center on 1440x810.
   await page.mouse.click(1155, 235)
-  await page.getByText('Stage clear!', { exact: true }).waitFor()
+  await page.getByText('Mission clear!', { exact: true }).waitFor()
   console.log('Standard entry point, first level mouse clear')
   await click('menu')
   await click('choose')
@@ -84,6 +85,7 @@ try {
   console.log('Chromium', browser.version(), 'initial quality', saved.quality)
   await click('classic')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   await page.mouse.move(1045, 265)
   await page.keyboard.down('d')
@@ -102,12 +104,15 @@ try {
   await click('again')
   await page.setViewportSize({ width: 1152, height: 800 })
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   await aim(17.3, 3.1)
   await wait(() => qa.state().shots.length > 0)
   await waitResult('clear')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   // Both reflected rays hit the outer rim inside the stage. No game mutations.
   const hitX = 2 + (15.9 * (6 - 0.16)) / (6 + 2.2 - 0.32)
@@ -122,6 +127,7 @@ try {
   await capture('Practice')
   await click('stage-2')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   assert.equal((await state()).mode, 'practice')
   await page.keyboard.down('ArrowUp')
@@ -132,13 +138,16 @@ try {
   await waitResult('hit')
   assert.equal((await state()).lives, 3)
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   await key('Escape')
   await click('choose')
   await click('back')
   await click('classic')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   for (let i = 2; i >= 0; i--) {
     await waitPlay()
     await key('Space')
@@ -146,11 +155,14 @@ try {
     assert.equal((await state()).lives, i)
     if (i) {
       await click('next')
+      if (await button('skip').count()) await click('skip')
       await click('next')
+      if (await button('skip').count()) await click('skip')
     }
   }
   await capture('Game-over')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   assert.equal((await state()).lives, 3)
   console.log(
     'Practice unlock and penalty-free retry, arrow movement, real three-mine game over and new run',
@@ -168,11 +180,14 @@ try {
   // Start level 02 via menu by clearing 01 again. 02 has safe cover at spawn.
   await click('classic')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   await aim(17.3, 3.1)
   await waitResult('clear')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   await waitPlay()
   await page.waitForTimeout(380)
   const metrics = await page.evaluate(async () => {
@@ -223,9 +238,10 @@ try {
   await click('menu')
   await page.setViewportSize({ width: 1600, height: 900 })
   // Explicitly jump to later levels only for captures and victory UI coverage.
-  for (const i of [0, 3, 5, 7, 9, 11]) {
+  for (const i of [0, 3, 5, 7, 9, 11, 15, 19]) {
     await page.evaluate((i) => qa.stage(i), i)
     await click('next')
+    if (await button('skip').count()) await click('skip')
     await waitPlay()
     if (i === 0) await aim(17.3, 3.1)
     else if (i === 3) {
@@ -250,6 +266,7 @@ try {
   assert.ok((await state()).save.won)
   await capture('Victory')
   await click('next')
+  if (await button('skip').count()) await click('skip')
   assert.equal((await state()).stage, 0)
   const fallback = await browser.newPage({ viewport: { width: 1024, height: 640 } })
   fallback.on('pageerror', (e) => errors.push(e.message))
@@ -263,8 +280,9 @@ try {
   await fallback.goto(root)
   await fallback.locator('[data-action=classic]').click()
   await fallback.locator('[data-action=next]').click()
+  await fallback.locator('[data-action=skip]').click()
   await fallback.mouse.click(820, 201)
-  await fallback.getByText('Stage clear!', { exact: true }).waitFor({ timeout: 9000 })
+  await fallback.getByText('Mission clear!', { exact: true }).waitFor({ timeout: 9000 })
   await fallback.close()
   console.log('Canvas fallback with WebGL 2 unavailable cleared 01')
   assert.deepEqual(errors, [])

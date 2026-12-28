@@ -68,6 +68,7 @@ try {
   await click('back')
   await click('classic')
   await click('next')
+  await click('skip')
   await layout('scale-125')
   await c.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.25 })
   const zoom = await p.evaluate(() => visualViewport.scale)
@@ -90,7 +91,7 @@ try {
   await p.mouse.down()
   await p.waitForTimeout(660)
   await p.mouse.up()
-  await p.getByText('Stage clear!', { exact: true }).waitFor()
+  await p.getByText('Mission clear!', { exact: true }).waitFor()
   assert.deepEqual(issues, [])
   console.log(
     'Master gain, mute + reload + unmute, 1.25 DPR, 125% visual zoom and reset, tall/wide HUD, wheel, post-resize held fire clear.',

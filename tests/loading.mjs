@@ -54,6 +54,7 @@ try {
   assert.equal(await next.textContent(), 'Loading…')
   release()
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await p.locator('#field.playing').waitFor()
   await tap('pause')
   await tap('leave')
@@ -67,10 +68,12 @@ try {
   await p.screenshot({ path: 'captures/loading-failed.png' })
   fail = false
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor()
   await tap('next')
+  if (await p.locator('[data-action=skip]').count()) await tap('skip')
   await p.touchscreen.tap(632, 113)
-  await p.getByText('Stage clear!', { exact: true }).waitFor()
+  await p.getByText('Mission clear!', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Held stage, guarded Enter, image failure and retry, touch clear without game hooks.')
 } finally {

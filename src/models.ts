@@ -8,14 +8,18 @@ export const paints = {
   blue: '#126ee8',
   amber: '#ff711b',
   red: '#ed3323',
-  mint: '#16a279',
-  plum: '#9346bb',
+  mint: '#9949cd',
+  plum: '#219036',
+  brown: '#995532',
+  gold: '#ffc414',
+  ivory: '#fff2d7',
+  coal: '#322e39',
 }
-export function model(parent: T.Object3D, kind: Kind) {
+export function model(parent: T.Object3D, kind: Kind, paint?: string) {
   const whole = group(parent),
     body = group(whole),
     head = group(whole, 0, 0.72),
-    color = paints[kind]
+    color = paint ?? paints[kind]
   const tire = '#302726',
     hub = '#d8aa77'
   for (const s of [-1, 1]) {
@@ -46,7 +50,8 @@ export function model(parent: T.Object3D, kind: Kind) {
   if (kind === 'red')
     for (const i of [-1, 1])
       bar(head, '#ffac42', i * 0.13, 0.723, 0, 0.121, 0.054, 0.54, 0.028, 0.003).rotation.y = -0.25
-  if (kind === 'mint') ball(head, '#fbda76', 0, 0.722, 0, 0.235, 0.052, 0.146)
+  if (kind === 'coal' || kind === 'ivory' || kind === 'mint')
+    ball(head, '#fbda76', 0, 0.722, 0, 0.235, 0.052, 0.146)
   const muzzle = group(head, 0, 0.344)
   pipe(muzzle, color, 0.849, 0, 0, 0.157, 0.89, 0.192).rotation.z = -Math.PI / 2
   pipe(muzzle, color, 1.285, 0, 0, 0.184, 0.153).rotation.z = -Math.PI / 2
