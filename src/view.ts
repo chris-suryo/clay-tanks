@@ -2,7 +2,7 @@ import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
 import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
 import { brick, model, paints, pellet } from './models'
-import { type FX, type Game, type Mine, type Shot } from './game'
+import { type FX, type Game, type Mine, type Shot, type Tank } from './game'
 import { clamp, type Point, type Wall, trace } from './physics'
 import { width, height, sin, cos, aimPlane, camera } from './lens'
 const randomFX = random(11209)
@@ -17,6 +17,11 @@ type Particle = {
   total: number
   size: number
   smoke: boolean
+}
+// Shared barrel clearance and recoil, regardless of rendering mode.
+function barrelScale(t: Tank, game: Game) {
+  const reach = trace(t, Math.cos(t.aim), Math.sin(t.aim), game.walls, 0, 1.38).t
+  return (1 - t.recoil * 0.28) * clamp(reach / 1.38, 0.78, 1)
 }
 export class View {
   get fxWidth() {
@@ -135,7 +140,6 @@ export class View {
       .filter((w) => w.soft && !w.gone)
       .map((w) => ({ w, g: brick(base, w, game.level.biome), fall: 0 }))
     lights(this.dynamic, false)
-    this.tanks = game.tanks.map((t) => model(this.dynamic, t.kind))
   }
   remove(obj: T.Group) {
     obj.removeFromParent()
@@ -291,23 +295,9 @@ export class View {
         panel.g.scale.set(k ** 0.28, k ** 1.6, k ** 0.28)
         panel.g.visible = !!k
       }
-    for (const t of game.tanks) {
-      const m = this.tanks[t.id]
-      m.whole.visible = t.alive
-      if (!t.alive) continue
-      m.whole.position.set(t.x - 10, Math.sin(t.distance * 16) * 0.012, t.y - 6)
-      m.body.rotation.y = -t.body
-      m.head.rotation.y = -t.aim
-      const reach = trace(t, Math.cos(t.aim), Math.sin(t.aim), game.walls, 0, 1.38).t
-      m.head.scale.set(
-        (1 - t.recoil * 0.28) * clamp(reach / 1.38, 0.78, 1),
-        1 + t.recoil * 0.127,
-        1 + t.recoil * 0.13,
-      )
-      m.body.scale.y = 1 - t.recoil * 0.075
-      m.head.position.y = 0.72 - t.recoil * 0.069
-    }
-    this.ordnance(game)
+    // Fast draws the turntable sheets. Allocate the detailed sculptures only
+    // when the player first renders this room in Fine, including mid-run.
+    if (!this.fast) this.renderModels(game)
     this.updateParts(dt)
     const amount = game.save.shake * 0.01 * this.shake
     const x = Math.cos(this.clock * 165) * amount,
@@ -320,6 +310,21 @@ export class View {
       if (!this.fast) this.renderer.render(this.dynamic, camera)
     }
     this.draw(game, dt)
+  }
+  renderModels(game: Game) {
+    if (!this.tanks.length) this.tanks = game.tanks.map((t) => model(this.dynamic, t.kind))
+    for (const t of game.tanks) {
+      const m = this.tanks[t.id]
+      m.whole.visible = t.alive
+      if (!t.alive) continue
+      m.whole.position.set(t.x - 10, Math.sin(t.distance * 16) * 0.012, t.y - 6)
+      m.body.rotation.y = -t.body
+      m.head.rotation.y = -t.aim
+      m.head.scale.set(barrelScale(t, game), 1 + t.recoil * 0.127, 1 + t.recoil * 0.13)
+      m.body.scale.y = 1 - t.recoil * 0.075
+      m.head.position.y = 0.72 - t.recoil * 0.069
+    }
+    this.ordnance(game)
   }
   // Orthographic turntable frames for software graphics. Only this display
   // path quantizes angles. Simulation and mouse coordinates stay continuous.
@@ -364,7 +369,7 @@ export class View {
     const turn = (a: number, n: number) => ((Math.round((a * n) / (Math.PI * 2)) % n) + n) % n
     for (const t of game.active.sort((a, b) => a.y - b.y)) {
       const a = this.screen(t, Math.sin(t.distance * 16) * 0.013)
-      const retract = 1 - this.tanks[t.id].head.scale.x
+      const retract = 1 - barrelScale(t, game)
       stamp(t.kind, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
       stamp(
         t.kind,

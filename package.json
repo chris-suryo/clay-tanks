@@ -13,7 +13,8 @@
     "art": "node tests/bake.mjs",
     "touch": "node tests/touch.mjs",
     "replay": "node tests/replay.mjs",
-    "loading": "node tests/loading.mjs"
+    "loading": "node tests/loading.mjs",
+    "profile": "node tests/profile.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",
