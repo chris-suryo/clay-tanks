@@ -55,12 +55,18 @@ On a touch browser, rotate to landscape. Drag on the left to drive. On the right
 
 ## Tests and artwork
 
+See [QA.md](QA.md) for the follow-up checks, fixes, measured results and remaining device tests. Run browser checks after `npm run build`. The test harnesses serve the build on loopback and use temporary browser profiles. They do not contact the live site.
+
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Headless simulation, storage and progression assertions |
 | `npm run balance` | Six deterministic controller trials per stage, with times and player shot counts |
 | `npm run build && npm run smoke` | Browser checks against the built game, including screenshots in `captures/` |
 | `npm run touch` | Multi-touch, cancel and rotation smoke against the built game in Chromium |
+| `npm run replay` | Replay a complete Classic run with recorded keyboard and mouse inputs, then check unlocks after reload |
+| `npm run loading` | Hold back an arena, fail one image, retry and finish the stage on touch |
+| `npm run window` | Exercise sound gain, zoom, resized HUD and letterboxed mouse input |
+| `npm run profile` | Sample synchronous stage setup and frame times while moving and firing |
 | `npm run art` | Optional offline regeneration of the original 3D scenery and turntable sheets into `public/plates/` |
 | `npm run art -- -1 0` | Regenerate just the title scene and the first stage. Stage indices are zero-based. |
 | `npm run art -- sheets` | Regenerate tank, breakable block and effect frames only. |

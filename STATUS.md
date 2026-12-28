@@ -2,6 +2,8 @@
 
 Tested on December 28, 2026. The game runs entirely in the browser. The repository contains the editable source, pre-rendered art and tests. Run `npm run build` after installation to create the static site.
 
+For the subsequent local QA candidate, including the complete automated browser playthrough, see [QA.md](QA.md). The results below describe the original release.
+
 ## Playable scope
 
 - Classic has 12 handcrafted arenas, three starting lives, spare lives, intermissions, retries, game over and victory. Practice saves access to stages reached in Classic. Local settings and learned briefing hints persist across reloads. A reset with confirmation is available.
