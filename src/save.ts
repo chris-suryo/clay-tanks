@@ -72,19 +72,21 @@ export const key = 'clay-tanks.local.v1'
 export function load(storage?: Pick<Storage, 'getItem'>): Save {
   try {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
+    const unlocked = Number.isInteger(v.unlocked) ? Math.max(1, Math.min(levels.length, v.unlocked)) : 1
+    const run = readRun(v.run)
     return {
-      run: readRun(v.run),
+      run: run && run.stage < unlocked ? run : null,
       paint: [1, 2, 3].includes(v.paint) ? v.paint : 0,
       hat:
         Number.isInteger(v.hat) &&
         v.hat > 0 &&
         v.hat < milestones.length &&
-        (v.won === true || milestones[v.hat] < v.unlocked)
+        (v.won === true || milestones[v.hat] < unlocked)
           ? v.hat
           : 0,
       pilot: v.pilot === true,
       learned: Number.isInteger(v.learned) ? v.learned & ((1 << levels.length) - 1) : 0,
-      unlocked: Number.isInteger(v.unlocked) ? Math.max(1, Math.min(levels.length, v.unlocked)) : 1,
+      unlocked,
       shake: Number.isFinite(v.shake) ? Math.max(0, Math.min(100, v.shake)) : initial.shake,
       quality: v.quality === 'fast' ? 'fast' : 'fine',
       muted: v.muted === true,

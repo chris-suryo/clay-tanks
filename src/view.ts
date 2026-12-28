@@ -43,6 +43,9 @@ export class View {
     )
   }
   async prepare(game: Game) {
+    // Stage-specific silhouettes are full-size. Only keep the current one.
+    for (const name of this.sheets.keys())
+      if (name.startsWith('cover') && name !== 'cover' + game.stage) this.sheets.delete(name)
     await Promise.all(
       [
         ...new Set([
@@ -484,8 +487,21 @@ export class View {
       c.rect(w - edge.x - 0.07 * p, 0, edge.x + 0.07 * p, edge.y)
       for (const wall of game.walls) {
         if (wall.pit || wall.soft || wall.gone) continue
+        // A tank touching the front face must remain above the whole lip.
+        // Clip the upper band only around vehicles behind this wall.
         const a = this.screen(wall, 1.1)
-        c.rect(a.x - 0.1 * p, a.y, (wall.w + 0.2) * p, Math.min(wall.h * sin + 0.29, 1.32) * p)
+        for (const t of game.tanks) {
+          if (!t.alive || t.y >= wall.y || t.y < wall.y - 2.2) continue
+          const left = Math.max(t.x - 1.55, wall.x - 0.1)
+          const right = Math.min(t.x + 1.55, wall.x + wall.w + 0.1)
+          if (right > left)
+            c.rect(
+              a.x + (left - wall.x) * p,
+              a.y,
+              (right - left) * p,
+              Math.min(wall.h * sin + 0.29, 1.32) * p,
+            )
+        }
       }
       c.clip()
       c.drawImage(cover, 0, 0, w, this.fx.height)

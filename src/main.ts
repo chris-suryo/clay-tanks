@@ -138,6 +138,13 @@ function refresh() {
   if (playing()) updateHUD()
 }
 function updateHUD() {
+  // A heart changes the count during play without a phase transition.
+  if (
+    game.mode === 'classic' &&
+    game.events.some((e) => e.type === 'pickup') &&
+    game.level.pickup?.[0] === 'heart'
+  )
+    status.innerHTML = hud(game)
   const n = 4 - game.shots.filter((s) => !s.owner).length
   status
     .querySelectorAll('i')

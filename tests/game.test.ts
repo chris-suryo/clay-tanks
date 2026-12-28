@@ -439,3 +439,41 @@ test('all paint stays open, hats follow milestones, victory retires the save', (
   assert.equal(read(false).paint, 3)
   assert.equal(read(true).hat, 9)
 })
+test('malformed storage cannot unlock a hat or resume a locked mission', () => {
+  for (const raw of ['null', '{', '[]', '"bad"', null]) {
+    assert.deepEqual(load({ getItem: () => raw }), initial)
+  }
+  const g = play(19)
+  g.record(19)
+  const damaged = { ...g.save, hat: 8, unlocked: '20' }
+  const copy = load({ getItem: () => JSON.stringify(damaged) })
+  assert.equal(copy.unlocked, 1)
+  assert.equal(copy.hat, 0)
+  assert.equal(copy.run, null)
+})
+test('last life reload rewinds each checkpoint and preserves unlocks on restart', () => {
+  for (const stage of [0, 5, 10, 15]) {
+    const g = play(stage)
+    g.tally = { amber: stage }
+    if (stage === 0) g.tally = {}
+    g.record(stage)
+    g.stage = stage + 4
+    g.save.unlocked = g.stage + 1
+    g.load()
+    g.next()
+    g.lives = 1
+    g.kill(g.tanks[1])
+    g.kill(g.player)
+    g.step(idle())
+    assert.equal(g.phase, 'over')
+    const copy = new Game(load({ getItem: () => JSON.stringify(g.save) }))
+    copy.resume()
+    assert.equal(copy.stage, stage)
+    assert.equal(copy.lives, 3)
+    assert.deepEqual(copy.tally, stage ? { amber: stage } : {})
+    assert.equal(copy.active.length, levels[stage].foes.length + 1)
+    copy.restart()
+    assert.equal(copy.stage, 0)
+    assert.equal(copy.save.unlocked, stage + 5)
+  }
+})
