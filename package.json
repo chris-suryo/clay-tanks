@@ -11,7 +11,8 @@
     "smoke": "node tests/smoke.mjs",
     "balance": "tsx tests/balance.ts",
     "art": "node tests/bake.mjs",
-    "touch": "node tests/touch.mjs"
+    "touch": "node tests/touch.mjs",
+    "replay": "node tests/replay.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

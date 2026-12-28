@@ -5,11 +5,19 @@ import { W, H, levels } from '../src/levels'
 import { S, angle, d, trace, visible, type Point, Routes } from '../src/physics'
 import { initial } from '../src/save'
 import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+
+// Keep the successful input sequences fixed across revisions. Re-record only
+// when deliberately changing the game rules or the level map.
+const record = process.argv.includes('--record')
+type Action = [tick: number, dx: number, dy: number, x: number, y: number, fire: number, mine: number]
+const tapes: { name: string; ticks: number; actions: Action[] }[] = []
 
 function trial(stage: number, pattern: number) {
   const g = new Game({ ...initial, unlocked: levels.length })
   g.start('practice', stage)
   g.next()
+  const actions: Action[] = []
   const i = idle(),
     route = new Routes()
   let shots = 0,
@@ -88,6 +96,25 @@ function trial(stage: number, pattern: number) {
       if (!target && tries++ % 6 === 5) i.mine = true
     }
     g.step(i)
+    if (record && frame % (19 + 2 * pattern) === 0) {
+      // Project the actual aim ray onto the visible table. Bank targets in
+      // the solver can be beyond the wall, where a mouse cannot click.
+      const dx = Math.cos(p.aim),
+        dy = Math.sin(p.aim)
+      const length = Math.min(
+        (dx > 0 ? W - p.x : p.x) / Math.abs(dx),
+        (dy > 0 ? H - p.y : p.y) / Math.abs(dy),
+      )
+      const x = 640 + ((p.x + length * dx - W / 2) * 1280) / 24.1
+      const y =
+        360 +
+        (((p.y + length * dy - H / 2) * Math.sin((54 * Math.PI) / 180) -
+          0.78 * Math.cos((54 * Math.PI) / 180)) *
+          1280) /
+          24.1
+      assert.ok(Number.isFinite(x) && Number.isFinite(y))
+      actions.push([frame, i.x, i.y, +x.toFixed(4), +y.toFixed(4), +i.fire, +i.mine])
+    }
     i.mine = i.fire = false
     for (const f of g.events) if (f.type === 'fire' && f.kind === 'blue') shots++
     g.events.length = 0
@@ -96,18 +123,36 @@ function trial(stage: number, pattern: number) {
   return {
     result: g.phase === 'clear' ? 'clear' : g.phase === 'hit' ? 'hit' : 'timeout',
     seconds: g.elapsed,
+    ticks: g.tick,
+    actions,
     shots,
   }
 }
 for (const [i, l] of levels.entries()) {
   const runs = Array.from({ length: 6 }, (_, p) => trial(i, p))
   const wins = runs.filter((r) => r.result === 'clear')
+  const deaths = runs.filter((r) => r.result === 'hit')
+  if (record) {
+    const best = wins.sort((a, b) => a.ticks - b.ticks)[0]
+    assert.ok(best, 'No solution found for ' + l.name)
+    tapes.push({ name: l.name, ticks: best.ticks, actions: best.actions })
+  }
   console.log(
     String(i + 1).padStart(2, '0'),
     l.name.padEnd(16),
     wins.length + '/6 clears',
     wins.map((r) => r.seconds.toFixed(1) + 's/' + r.shots).join(' '),
+    'deaths',
+    deaths.length,
     'timeouts',
     runs.filter((r) => r.result === 'timeout').length,
+  )
+}
+
+if (record) {
+  mkdirSync('tests/fixtures', { recursive: true })
+  writeFileSync(
+    'tests/fixtures/classic.json',
+    '[\n' + tapes.map((t) => JSON.stringify(t)).join(',\n') + '\n]\n',
   )
 }
