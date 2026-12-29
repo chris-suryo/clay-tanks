@@ -277,12 +277,13 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     r = random(147 + index * 33)
   reseed(index * 723)
   const base = group(scene, -15, 0, -8.5)
-  const mat = index < 5
+  const draft = index >= 10,
+    mat = index < 5 || draft
   bar(base, '#a76638', 15, -0.59, 8.5, 44, 1, 28, 0.2, 0.005)
   const floor = piece(
     base,
     new T.PlaneGeometry(mat ? 38 : 31.4, 23, 120, 80).rotateX(-Math.PI / 2),
-    mat ? '#205e50' : '#d78b63',
+    draft ? '#24537a' : mat ? '#205e50' : '#d78b63',
     15,
     -0.015,
     8.5,
@@ -293,7 +294,7 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   function line(x: number, z: number, w: number, d: number) {
     const strip = new T.Mesh(
       new T.PlaneGeometry(w, d),
-      new T.MeshBasicMaterial({ color: mat ? '#578673' : '#ab6042' }),
+      new T.MeshBasicMaterial({ color: draft ? '#487897' : mat ? '#578673' : '#ab6042' }),
     )
     strip.rotation.x = -Math.PI / 2
     strip.position.set(x, 0, z)
@@ -306,7 +307,19 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   const rod = (color: string, z: number, radius: number, len: number, y = 0.37) => {
     pipe(tool, color, 0, y, z, radius, len).rotation.x = Math.PI / 2
   }
-  if (mat) {
+  if (draft) {
+    rod('#ecae37', 0, 0.39, 13)
+    rod('#b4aca1', 6.94, 0.4, 0.9)
+    rod('#f08972', 7.73, 0.39, 0.72)
+    for (let i = 0; i < 14; i++) rod('#e1bb83', -6.5 - i * 0.1, 0.38 - i * 0.024, 0.115)
+    rod('#2c3139', -7.98, 0.08, 0.36)
+    const eraser = group(base, -1.92, 0, 5 + (index % 4))
+    eraser.rotation.y = 0.12
+    bar(eraser, '#fff4df', 0, 0.25, 0, 1.42, 0.55, 4, 0.18, 0.01)
+    bar(eraser, '#dc5545', 0, 0.28, 0.2, 1.49, 0.61, 2.26, 0.08, 0.01)
+    for (let j = 0; j < 3; j++)
+      bar(eraser, '#fff4df', 0, 0.6, j * 0.16 - 0.62, 1.4, 0.02, 0.06, 0.01, 0)
+  } else if (mat) {
     rod('#dda66a', 1, 0.34, 7)
     rod('#ad7541', -2.56, 0.255, 0.55)
     const wire = torus(tool, '#c7bdb1', 0, 0.37, -3.64, 0.46, 0.064)
@@ -390,7 +403,7 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
           0.08,
           0.096,
         )
-    } else if (!w.soft) brick(base, w, biome)
+    } else if (!w.soft && !w.rail) brick(base, w, biome)
   }
   function rim(x: number, z: number, w: number, d: number) {
     const b = bar(

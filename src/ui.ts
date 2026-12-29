@@ -1,3 +1,4 @@
+import { standardPad } from './pad'
 import { table, sharing } from './lab'
 import { type Game } from './game'
 import { earned, milestones } from './save'
@@ -9,9 +10,12 @@ const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
   '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
-const controls = matchMedia('(pointer: coarse)').matches
-  ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Quick shot</span><span>Drag to fine-tune aim</span><span>Drop mine</span><span>Tap Mine and move away</span></div>'
-  : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + left click</span><span>Drop mine</span><span><kbd>Space</kbd></span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
+const controls = () =>
+  standardPad()
+    ? '<div class="controls"><span>Drive / aim</span><span>Left / right stick</span><span>Fire</span><span>RT</span><span>Mine / pop</span><span>LB / RB</span><span>Pause</span><span>Menu</span></div>'
+    : matchMedia('(pointer: coarse)').matches
+      ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Quick shot</span><span>Drag to fine-tune aim</span><span>Drop mine</span><span>Mine · Pop to trigger</span></div>'
+      : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + left click</span><span>Drop mine</span><span><kbd>Space</kbd> · <kbd>E</kbd> to trigger</span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
 export const hats = [
   'None',
   'Top hat',
@@ -40,7 +44,13 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     save = g.save
   const stage =
     '<h2>' +
-    (classic ? (g.stage < 5 ? 'Cutting mat' : 'Ceramics bench') : 'Practice') +
+    (classic
+      ? g.stage < 5
+        ? 'Cutting mat'
+        : g.stage < 10
+          ? 'Ceramics bench'
+          : 'Drafting table'
+      : 'Practice') +
     ' &nbsp;·&nbsp; Stage ' +
     num(g.stage + 1) +
     '</h2>'
@@ -109,7 +119,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
   if (panel === 'settings')
     return card(
       title('Settings') +
-        controls +
+        controls() +
         '<hr>' +
         '<label class="option"><span>Shake &nbsp;<output id="amount">' +
         (save.shake ? save.shake + '%' : 'Off') +
@@ -254,7 +264,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             (g.active.length === 2 ? 'enemy' : 'enemies') +
             (classic ? ' · ' + g.lives + ' lives' : ''),
         ) +
-        (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls : '') +
+        (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls() : '') +
         row(
           btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
           hot('next', 'Start'),
@@ -319,6 +329,6 @@ export function hud(g: Game) {
     lives +
     '</div><div class="right"><span class="clay ammo" title="Shots and mines available"><i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
     '<span id="power"></span>' +
-    '<button id="drop" data-action="mine">Mine</button>'
+    '<button id="drop" data-action="mine">Mine</button><button hidden id="remote" data-action="detonate">Pop</button>'
   )
 }

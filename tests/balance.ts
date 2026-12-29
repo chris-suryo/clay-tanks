@@ -141,12 +141,43 @@ function trial(stage: number, pattern: number) {
     shots,
   }
 }
+// A solver win only counts as a replay fixture if the projected cursor
+// and keyboard inputs also win. Aim projection can perturb a close ricochet.
+function reproducible(stage: number, r: ReturnType<typeof trial>) {
+  const g = new Game({ ...initial, unlocked: levels.length })
+  g.start('practice', stage)
+  g.habits = { ...learned }
+  g.next()
+  let at = 0
+  const a = idle(),
+    tilt = (65 * Math.PI) / 180
+  for (let tick = 0; tick < r.ticks; tick++) {
+    if (r.actions[at]?.[0] === tick) {
+      const [, x, y, mx, my, fire, mine] = r.actions[at++]
+      Object.assign(a, {
+        x,
+        y,
+        fire: !!fire,
+        mine: !!mine,
+        aim: {
+          x: 15 + ((mx - 640) * 35.6) / 1280,
+          y: 8.5 + (((my - 360) * 35.6) / 1280 + 0.78 * Math.cos(tilt)) / Math.sin(tilt),
+        },
+      })
+    }
+    g.step(a)
+    a.fire = a.mine = false
+  }
+  if (g.phase !== 'clear' || g.tick !== r.ticks) return false
+  r.habits = g.habits
+  return true
+}
 for (const [i, l] of levels.entries()) {
   const runs = Array.from({ length: 48 }, (_, p) => trial(i, p))
   const wins = runs.filter((r) => r.result === 'clear')
   const deaths = runs.filter((r) => r.result === 'hit')
   if (record) {
-    const best = wins.sort((a, b) => a.ticks - b.ticks)[0]
+    const best = wins.sort((a, b) => a.ticks - b.ticks).find((r) => reproducible(i, r))
     assert.ok(best, 'No solution found for ' + l.name)
     learned = best.habits
     tapes.push({ name: l.name, ticks: best.ticks, actions: best.actions })

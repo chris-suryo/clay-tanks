@@ -1,3 +1,4 @@
+import { Pad } from './pad'
 import { clearLog, share, download, log } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
@@ -7,6 +8,7 @@ import { earned, load, persist, initial } from './save'
 import { filters, overlay, hud, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
+const pad = new Pad()
 const el = (id: string) => document.getElementById(id)!
 const field = el('field'),
   ui = el('ui'),
@@ -71,7 +73,8 @@ function resetInput() {
   pointer = undefined
   keys.clear()
   input.x = input.y = 0
-  held = input.fire = input.mine = false
+  held = input.fire = input.mine = input.detonate = false
+  pad.blocked = true
   acc = 0
 }
 function resize() {
@@ -133,6 +136,7 @@ function refresh() {
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
   ui.innerHTML = overlay(game, panel, selected)
+  ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   updateStart()
   status.innerHTML = playing() ? hud(game) : ''
   if (playing()) updateHUD()
@@ -145,6 +149,8 @@ function updateHUD() {
     game.level.pickup?.[0] === 'heart'
   )
     status.innerHTML = hud(game)
+  const remote = document.getElementById('remote')
+  if (remote) remote.hidden = !game.mines.some((m) => !m.enemy && m.ttl <= 3.35)
   const n = 5 - game.shots.filter((s) => !s.owner).length
   status
     .querySelectorAll('i')
@@ -210,6 +216,9 @@ function action(a: string) {
       settings.hat = (settings.hat + 1) % earned(settings)
       save()
       break
+    case 'detonate':
+      if (playing()) input.detonate = true
+      return
     case 'mine':
       if (playing()) input.mine = true
       return
@@ -253,14 +262,16 @@ function action(a: string) {
         return
       }
       if (game.phase === 'clear' && game.mode === 'classic') {
-        const crossing = game.stage === 4 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+        const crossing =
+          (game.stage === 4 || game.stage === 9) &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
         const old = bg.src
         game.next()
         refresh()
         if (crossing) {
           const slide = document.createElement('div')
           slide.className = 'crossing'
-          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i><b style="filter:${filters[game.save.paint]}"><img src="./plates/bluebody.webp" alt=""><img src="./plates/bluehead.webp" alt=""></b></div><img src="./plates/spawn5.webp" alt="">`
+          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i><b style="filter:${filters[game.save.paint]}"><img src="./plates/bluebody.webp" alt=""><img src="./plates/bluehead.webp" alt=""></b></div><img src="./plates/spawn${game.stage}.webp" alt="">`
           field.append(slide)
           slide.onclick = () => {
             slide.remove()
@@ -458,11 +469,13 @@ window.addEventListener('keydown', (e) => {
       'ArrowDown',
       'ArrowLeft',
       'ArrowRight',
+      'KeyE',
       'Space',
     ].includes(e.code)
   ) {
     e.preventDefault()
     keys.add(e.code)
+    if (e.code === 'KeyE' && !e.repeat) input.detonate = true
     if (e.code === 'Space' && !e.repeat) input.mine = true
   }
 })
@@ -491,7 +504,69 @@ window.addEventListener('pointercancel', () => (held = false))
 field.addEventListener('pointerleave', () => (held = false))
 field.addEventListener('contextmenu', (e) => e.preventDefault())
 const pressed = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
+function padMenu(button: boolean[]) {
+  if (delay) return
+  const crossing = field.querySelector<HTMLElement>('.crossing')
+  if (crossing) {
+    if (button[0]) crossing.click()
+    return
+  }
+  if (button[1] || button[9]) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+    return
+  }
+  const items = Array.from(
+    ui.querySelectorAll<HTMLElement>('button:enabled,input[type=range]'),
+  ).filter((e) => e.offsetWidth)
+  if (!items.length) return
+  const current = items.indexOf(document.activeElement as HTMLElement)
+  const index =
+    current >= 0
+      ? current
+      : Math.max(
+          0,
+          items.findIndex((e) => e.matches('.hot,[aria-pressed=true]')),
+        )
+  const item = items[index]
+  if (panel === 'choose' && item.matches('.tile')) {
+    if (button[15] || (button[0] && item.matches('[aria-pressed=true]'))) {
+      const play = ui.querySelector<HTMLButtonElement>('[data-action^="stage-"]')
+      if (button[0]) play?.click()
+      else play?.focus()
+      return
+    }
+    if (button[0]) {
+      item.click()
+      ui.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+      return
+    }
+  }
+  if (button[0]) {
+    item.click()
+    return
+  }
+  if (item instanceof HTMLInputElement && (button[14] || button[15])) {
+    item.valueAsNumber += button[14] ? -5 : 5
+    item.dispatchEvent(new Event('input', { bubbles: true }))
+    return
+  }
+  const dir = button[12] || button[14] ? -1 : button[13] || button[15] ? 1 : 0
+  if (dir) items[(index + dir + items.length) % items.length].focus()
+}
 function frame(now: number) {
+  const controller = pad.read()
+  if (!document.hidden && document.hasFocus()) {
+    if (controller.lost && playing()) pause()
+    else if (controller.pressed.some(Boolean)) {
+      if (playing()) {
+        if (controller.pressed[9]) pause()
+        else {
+          if (controller.pressed[4]) input.mine = true
+          if (controller.pressed[5]) input.detonate = true
+        }
+      } else padMenu(controller.pressed)
+    }
+  }
   const dt = Math.min(0.12, Math.max(0, (now - last) / 1000))
   last = now
   if (!document.hidden && ready) {
@@ -512,6 +587,21 @@ function frame(now: number) {
   if (!document.hidden && playing() && ready) {
     input.x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
     input.y = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
+    if (controller.move) {
+      input.x = controller.move.x
+      input.y = controller.move.y
+    }
+    if (controller.aim) {
+      pointer = undefined
+      input.aim = {
+        x: game.player.x + controller.aim.x * 7,
+        y: game.player.y + controller.aim.y * 7,
+      }
+    } else if (pad.active && !pointer)
+      input.aim = {
+        x: game.player.x + Math.cos(game.player.aim) * 7,
+        y: game.player.y + Math.sin(game.player.aim) * 7,
+      }
     if (touch.left?.active) {
       input.x = touch.left.dx
       input.y = touch.left.dy
@@ -519,12 +609,14 @@ function frame(now: number) {
     const touchAim = touch.aim((x, y) => view.world(x, y))
     if (touchAim) input.aim = touchAim
     else if (pointer) input.aim = view.world(pointer.x, pointer.y)
+    view.stickAim = !!(pad.active && !pointer && !touchAim)
     acc += dt
     while (acc >= STEP && playing()) {
+      if (controller.fire) input.fire = true
       game.step(input)
       acc -= STEP
       input.fire = held
-      input.mine = false
+      input.mine = input.detonate = false
     }
     updateHUD()
     sound.tread(game.player.distance, game.serial)
@@ -553,6 +645,10 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 resize()
+if (new URLSearchParams(location.search).get('chapter') === '3' && !settings.run && !settings.won) {
+  settings.unlocked = Math.max(settings.unlocked, 11)
+  game.start('classic', 10)
+}
 refresh()
 requestAnimationFrame(frame)
 // Explicit localhost QA session. Gameplay and saves never depend on this.

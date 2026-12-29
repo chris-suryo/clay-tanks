@@ -79,7 +79,11 @@ export const initial: Save = {
   track: 'march',
   won: false,
 }
-export const key = 'clay-tanks.five.v1'
+export const key =
+  'clay-tanks.five.v1' +
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).get('chapter') === '3'
+    ? '.drafting'
+    : '')
 export function load(storage?: Pick<Storage, 'getItem'>): Save {
   try {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
@@ -89,6 +93,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
     const run = readRun(v.run)
     // Same-origin five-mission winners keep their hats and unlock the new checkpoint.
     if (v.won === true && unlocked === 5 && v.track === undefined) unlocked = 6
+    if (v.won === true && unlocked === 10) unlocked = 11
     const volume = (x: unknown, fallback: number) =>
       typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : fallback
     return {

@@ -4,6 +4,7 @@ export const W = 30,
 export type Biome = 'garden' | 'rain' | 'snow' | 'sand'
 export type Enemy = 'brown' | 'gold' | 'ivory' | 'coal' | 'amber' | 'red' | 'mint' | 'plum'
 export interface Level {
+  rulers?: [number, number, number, number, number, number, number][]
   name: string
   biome: Biome
   hint: string
@@ -294,3 +295,152 @@ for (const [index, l] of levels.entries()) {
     b[3] *= sy
   }
 }
+
+// Drafting table. Rails specify the two ends of a slide by origin and displacement.
+levels.push(
+  {
+    name: 'Slide Rule',
+    biome: 'garden',
+    hint: '',
+    start: [2, 8.5],
+    foes: [
+      ['red', 9, 2],
+      ['amber', 11, 14],
+      ['plum', 19, 8],
+      ['gold', 22, 2],
+      ['mint', 27, 13],
+      ['ivory', 27, 5],
+    ],
+    blocks: [
+      [5, 5, 1.25, 7],
+      [10, 5, 3, 1.25],
+      [10, 10.75, 3, 1.25],
+      [20, 4, 5, 1.25],
+      [20, 11.75, 5, 1.25],
+      [24, 7.8, 1.5, 1.5, 1],
+    ],
+    rulers: [[15, 1, 1.2, 6, 0, 9, 10]],
+  },
+  {
+    name: 'Sight Lines',
+    biome: 'garden',
+    hint: '',
+    start: [2, 14],
+    foes: [
+      ['amber', 3, 2],
+      ['red', 14, 2],
+      ['mint', 18, 9],
+      ['gold', 11, 14],
+      ['plum', 27, 2],
+      ['ivory', 27, 9],
+      ['red', 27, 15],
+    ],
+    blocks: [
+      [0, 10, 5, 1.25],
+      [7, 6, 1.25, 7],
+      [11, 4, 5, 1.25],
+      [16, 12, 8, 1.25],
+      [21, 3, 1.25, 5],
+      [21, 8, 1.5, 1.5, 1],
+    ],
+    pits: [
+      [11, 7, 3, 3],
+      [24, 5, 6, 1],
+    ],
+    rulers: [[9, 10.5, 4, 1, 7, 0, 8]],
+  },
+  {
+    name: 'Offset',
+    biome: 'garden',
+    hint: '',
+    start: [2, 8],
+    foes: [
+      ['red', 7, 3],
+      ['plum', 8, 14],
+      ['gold', 16, 3],
+      ['mint', 16, 14],
+      ['amber', 22, 9],
+      ['ivory', 28, 2],
+      ['coal', 27, 15],
+    ],
+    blocks: [
+      [4, 6, 2, 4],
+      [9, 5, 1.5, 1.5, 1],
+      [9, 10, 1.5, 1.5, 1],
+      [14, 6, 2, 5],
+      [19, 4, 5, 1.25],
+      [19, 12, 5, 1.25],
+      [25, 6, 1.25, 5],
+    ],
+    rulers: [
+      [11.5, 0, 1.25, 5, 0, 12, 12],
+      [17, 12, 1.25, 5, 0, -12, 12],
+    ],
+  },
+  {
+    name: 'Crosshatch',
+    biome: 'garden',
+    hint: '',
+    start: [3, 3],
+    foes: [
+      ['gold', 3, 14],
+      ['red', 12, 3],
+      ['mint', 12, 14],
+      ['coal', 17, 8],
+      ['coal', 19, 14],
+      ['plum', 27, 8],
+      ['ivory', 28, 2],
+      ['red', 28, 14],
+    ],
+    blocks: [
+      [6, 0, 1.25, 2],
+      [6, 5, 1.5, 1.5, 1],
+      [5, 11, 5, 1.25],
+      [13, 6, 1.25, 5],
+      [18, 2, 1.25, 4],
+      [18, 10, 2.5, 1.25],
+      [24, 4, 1.25, 4],
+      [25, 13, 1.5, 1.5, 1],
+    ],
+    pits: [
+      [0, 8, 2, 1],
+      [15, 12, 1, 5],
+    ],
+    rulers: [
+      [8, 8, 4, 1, 0, -6, 8],
+      [21, 9, 1, 5, 0, -8, 9],
+    ],
+  },
+  {
+    name: 'Master Plan',
+    biome: 'garden',
+    hint: '',
+    start: [2, 8.5],
+    foes: [
+      ['mint', 8.65, 2],
+      ['gold', 8, 15],
+      ['amber', 27, 11],
+      ['red', 14, 5],
+      ['red', 14, 12],
+      ['coal', 20, 8],
+      ['plum', 26, 2],
+      ['ivory', 28, 8],
+      ['coal', 26, 15],
+    ],
+    blocks: [
+      [4, 6, 1.25, 5],
+      [8, 4, 3, 1.25],
+      [8, 12, 3, 1.25],
+      [13, 7, 1.5, 1.5, 1],
+      [13, 8.5, 1.5, 1.5, 1],
+      [18, 3, 1.25, 3],
+      [18, 11, 1.25, 3],
+      [24, 5, 1.25, 7],
+    ],
+    rulers: [
+      [6, 1, 1.25, 5, 0, 10, 10],
+      [16, 11, 1.25, 5, 0, -10, 9],
+      [22, 1, 1.25, 6, 0, 9, 8],
+    ],
+  },
+)

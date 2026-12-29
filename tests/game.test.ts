@@ -229,7 +229,7 @@ test('classic progression, five-stage life budget, finale and win flag', () => {
     assert.equal(g.stage, i)
     for (const t of g.tanks.slice(1)) g.kill(t)
     g.step(idle())
-    assert.equal(g.lives, i >= 4 ? 4 : 3)
+    assert.equal(g.lives, i >= 9 ? 5 : i >= 4 ? 4 : 3)
     if (i < levels.length - 1) {
       g.next()
       g.next()
@@ -343,7 +343,7 @@ test('hint history round-trips and old saves load safely', () => {
   assert.equal(old.unlocked, 5)
   assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
 })
-test('no field powerups in the ten-room experiment', () =>
+test('no field powerups in the fifteen-room experiment', () =>
   assert.ok(levels.every((l) => !l.pickup)))
 test('every enemy appears and has the specified shot', () => {
   const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
@@ -434,12 +434,12 @@ test('player-triggered enemy mines are credited to the player', () => {
   assert.equal(g.stats.self, 0)
 })
 test('all paint stays open, hats follow milestones, victory retires the save', () => {
-  const g = play(9)
+  const g = play(levels.length - 1)
   for (const t of g.active.slice(1)) g.kill(t)
   g.step(idle())
   assert.equal(g.save.run, null)
   const read = (won: boolean) =>
-    load({ getItem: () => JSON.stringify({ paint: 3, hat: 9, won, unlocked: 20 }) })
+    load({ getItem: () => JSON.stringify({ paint: 3, hat: 9, won, unlocked: 10 }) })
   assert.equal(read(false).hat, 0)
   assert.equal(read(false).paint, 3)
   assert.equal(read(true).hat, 9)
@@ -504,4 +504,35 @@ test('barrels respect wall clearance, opposing tanks and destroyed cover', () =>
   assert.ok(Math.abs(barrelReach(a, pair, [wall]) - 0.81) < 0.001)
   wall.gone = true
   assert.equal(barrelReach(a, pair, [wall]), 1.41)
+})
+test('remote pulse respects arming delay, mine ownership and clay cover', () => {
+  const g = play()
+  g.walls = [box(10, 5, 1, 1, true)]
+  g.mines = [
+    { x: 9, y: 5, ttl: 3.6, gone: false },
+    { x: 16, y: 6, ttl: 4, gone: false, owner: 1, enemy: true },
+  ]
+  g.step({ ...idle(), detonate: true })
+  assert.equal(g.mines.length, 2)
+  advance(g, 0.28)
+  g.step({ ...idle(), detonate: true })
+  assert.ok(g.walls[0].gone)
+  assert.equal(g.mines.length, 1)
+  assert.equal(g.mines[0].enemy, true)
+})
+test('sliding ruler stops at tank clearance, resumes after departure, blocks shots', () => {
+  const g = play(10)
+  const rail = g.walls.find((w) => w.rail)!
+  Object.assign(g.player, { x: 15.6, y: 7 + R })
+  g.step(idle())
+  assert.equal(rail.y, 1)
+  g.player.x = 2
+  advance(g, 0.25)
+  assert.ok(rail.y > 1)
+  assert.equal(trace({ x: 14, y: 3 }, 1, 0, g.walls).wall, rail)
+})
+test('legacy ten-stage victory opens drafting chapter with crown', () => {
+  const save = load({ getItem: () => JSON.stringify({ won: true, unlocked: 10, hat: 9 }) })
+  assert.equal(save.unlocked, 11)
+  assert.equal(save.hat, 9)
 })

@@ -50,7 +50,14 @@ export type FX = Point & {
   kind?: Kind
   dir?: number
 }
-export type Input = { x: number; y: number; aim: Point; fire: boolean; mine: boolean }
+export type Input = {
+  detonate?: boolean
+  x: number
+  y: number
+  aim: Point
+  fire: boolean
+  mine: boolean
+}
 export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'victory'
 export const idle = (): Input => ({ x: 0, y: 0, aim: { x: 15, y: 4 }, fire: false, mine: false })
 const specs = {
@@ -139,10 +146,10 @@ export class Game {
     this.habits = blank()
     this.mode = mode
     this.lives = 3
-    this.stage = mode === 'classic' ? 0 : stage
+    this.stage = stage
     if (mode === 'classic') {
       this.save.run = null
-      this.record(0)
+      this.record(stage)
       this.write()
     }
     this.load()
@@ -216,6 +223,17 @@ export class Game {
           gone: false,
         })),
       ]
+    this.walls = this.walls.filter((w) => !w.rail)
+    for (const [x, y, w, h, dx, dy, period] of level.rulers ?? [])
+      this.walls.push({
+        x,
+        y,
+        w,
+        h,
+        soft: false,
+        gone: false,
+        rail: { x, y, dx, dy, period, time: 0 },
+      })
     const [x, y] = level.start
     this.tanks = [
       tank('blue', 0, x, y, 0),
@@ -465,6 +483,25 @@ export class Game {
     const p = this.player
     this.elapsed += STEP
     this.mineCool -= STEP
+    for (const wall of this.walls) {
+      const rail = wall.rail
+      if (!rail) continue
+      const time = rail.time + STEP
+      const k = 0.5 - 0.5 * Math.cos((time * Math.PI * 2) / rail.period)
+      const next = { ...wall, x: rail.x + k * rail.dx, y: rail.y + k * rail.dy }
+      // Slip clutch. Don't crush tanks, bury mines or swallow a bouncing pellet.
+      if (
+        this.tanks.some((t) => t.alive && distWall(t, next) < R) ||
+        this.mines.some((m) => distWall(m, next) < 0.31) ||
+        this.shots.some((s) => distWall(s, next) < S)
+      )
+        continue
+      rail.time = time
+      wall.x = next.x
+      wall.y = next.y
+    }
+    if (input.detonate)
+      for (const m of this.mines) if (!m.enemy && !m.gone && m.ttl <= 3.35) this.blast(m)
     if (this.tick % 24 === 0) this.squad.observe(this)
     for (const t of this.tanks) {
       t.cool -= STEP

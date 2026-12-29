@@ -1,6 +1,8 @@
 import type { Game } from './game'
 import { levels } from './levels'
-const key = 'clay.five.history.1'
+const key =
+  'clay.five.history.1' +
+  (new URLSearchParams(location.search).get('chapter') === '3' ? '.drafting' : '')
 type Row = {
   stage: number
   mode: string

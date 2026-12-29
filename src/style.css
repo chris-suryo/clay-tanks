@@ -1333,3 +1333,36 @@ body {
     opacity: 0;
   }
 }
+#missions .index {
+  bottom: 2cqw;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bd723c #f3d8a4;
+  padding: 0.25cqw;
+}
+#missions .tile {
+  touch-action: pan-y;
+}
+#ui button:focus-visible,
+#ui input:focus-visible {
+  outline: solid 0.36cqw #2fa6ff;
+  outline-offset: -0.43cqw;
+}
+#hud #remote {
+  display: none;
+}
+@media (pointer: coarse) {
+  #hud #remote:not([hidden]) {
+    display: flex;
+    position: absolute;
+    bottom: 8cqw;
+    right: 0.45cqw;
+    width: 7cqw;
+    min-height: 6cqw;
+    font-size: 1.6cqw;
+    padding: 0;
+    background: #ffae40;
+  }
+}

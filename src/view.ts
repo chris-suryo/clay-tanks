@@ -1,3 +1,4 @@
+import { ruler } from './ruler'
 const itemIndex = { heart: 10, shield: 11, fire: 12, bank: 13 }
 import { filters } from './ui'
 import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
@@ -5,7 +6,7 @@ import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
 import { brick, model, paints, pellet } from './models'
 import { type FX, type Game, type Mine, type Shot, type Tank } from './game'
-import { clamp, type Point, type Wall, barrelReach } from './physics'
+import { clamp, type Point, type Wall, trace, barrelReach } from './physics'
 import { width, height, sin, cos, aimPlane, camera } from './lens'
 const randomFX = random(11209)
 type Effect = FX & { time: number; life: number }
@@ -79,6 +80,7 @@ export class View {
   tracks = document.createElement('canvas')
   trackDistance: { x: number; y: number; angle: number }[] = []
   trackTick = 0
+  stickAim = false
   shake = 0
   clock = 0
   px = 1
@@ -484,6 +486,11 @@ export class View {
       w = this.fx.width,
       h = this.fx.height
     c.clearRect(0, 0, w, h)
+    for (const wall of game.walls)
+      if (wall.rail) {
+        const at = this.screen(wall, 0.72)
+        ruler(c, wall, at.x, at.y, p)
+      }
     if (this.fast) this.drawSheets(c, game)
     c.lineCap = 'round'
     const ring = (x: number, y: number, r: number, color: string, line: number, aspect = 1) => {
@@ -528,7 +535,7 @@ export class View {
       c.rect(0, 0, edge.x + 0.07 * p, edge.y)
       c.rect(w - edge.x - 0.07 * p, 0, edge.x + 0.07 * p, edge.y)
       for (const wall of game.walls) {
-        if (wall.pit || wall.soft || wall.gone) continue
+        if (wall.rail || wall.pit || wall.soft || wall.gone) continue
         // A tank touching the front face must remain above the whole lip.
         // Clip the upper band only around vehicles behind this wall.
         const a = this.screen(wall, 1.1)
@@ -636,6 +643,22 @@ export class View {
     }
     c.globalAlpha = 1
     if (game.player.alive) {
+      if (this.stickAim && game.phase === 'play') {
+        const t = game.player,
+          dx = Math.cos(t.aim),
+          dy = Math.sin(t.aim),
+          limit = trace(t, dx, dy, game.walls, 0.16, 6).t
+        for (let j = 1.75; j < limit; j += 0.55) {
+          const a = this.screen({ x: t.x + dx * j, y: t.y + dy * j })
+          c.beginPath()
+          c.arc(a.x, a.y, 0.071 * p, 0, Math.PI * 2)
+          c.fillStyle = '#fff7c9'
+          c.strokeStyle = '#392207ab'
+          c.lineWidth = 0.07 * p
+          c.stroke()
+          c.fill()
+        }
+      }
       const a = this.screen(game.player, 0)
       c.save()
       c.translate(
