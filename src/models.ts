@@ -58,7 +58,11 @@ export function model(parent: T.Object3D, kind: Kind, paint?: string) {
   torus(muzzle, color, 1.365, 0, 0, 0.145, 0.042).rotation.y = Math.PI / 2
   ball(muzzle, '#321c1b', 1.368, 0, 0, 0.016, 0.115, 0.115)
   batch(body)
+  // Keep the recoiling barrel independent of the rigid turret mesh.
+  head.remove(muzzle)
   batch(head)
+  batch(muzzle)
+  head.add(muzzle)
   // Ambient contact around the tracks, plus the broad key-light shadow.
   shadow(body, 0, 0.005, 2.77, 2.11, 0.83)
   shadow(body, 0, 0.005, 2.39, 1.83, 0.74, 0.016)
