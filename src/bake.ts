@@ -196,3 +196,30 @@ function tankIcon(size: number) {
   return tile.toDataURL().split(',')[1]
 }
 Object.assign(window, { tankIcon })
+// Home Screen artwork uses the same sculpture as the in-game player.
+function labTank(kind: 'blue' | 'amber') {
+  const scene = new T.Scene()
+  const cam = new T.OrthographicCamera(-1.48, 1.48, 1.48, -1.48, 0.1, 32)
+  cam.position.set(5, 5.8, 8)
+  cam.lookAt(0.03, 0.69, 0)
+  const key = lights(scene, true)
+  key.position.set(-3, 7, 2)
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 })
+  key.shadow.camera.updateProjectionMatrix()
+
+  const tank = model(scene, kind)
+  tank.head.rotation.y = -0.19
+  tank.head.rotation.z = 0.24
+  ball(tank.head, paints[kind], 0, 0.71, 0, 0.28, 0.075, 0.28)
+  r.setSize(1024, 1024, false)
+  r.shadowMap.enabled = true
+  r.render(scene, cam)
+  const tile = canvas(900, 900)
+  const ctx = tile.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(r.domElement, 0, 0, 900, 900)
+  key.shadow.dispose()
+  disposeTree(scene)
+  return tile.toDataURL('image/webp', 0.97).split(',')[1]
+}
+Object.assign(window, { labTank })
