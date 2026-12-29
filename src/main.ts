@@ -134,7 +134,6 @@ function refresh() {
   ui.innerHTML = overlay(game, panel)
   updateStart()
   status.innerHTML = playing() ? hud(game) : ''
-  if (game.phase === 'clear' && game.mode === 'classic') auto = 4.5
   if (playing()) updateHUD()
 }
 function updateHUD() {
@@ -460,7 +459,7 @@ function frame(now: number) {
   const dt = Math.min(0.12, Math.max(0, (now - last) / 1000))
   last = now
   if (!document.hidden && ready) {
-    if (auto > 0 && (auto -= dt) <= 0) action('next')
+    if (!delay && auto > 0 && (auto -= dt) <= 0) action('next')
     else if (count > 0) {
       const old = Math.ceil(count / 0.8)
       count -= dt
@@ -495,6 +494,9 @@ function frame(now: number) {
     for (const e of game.events) sound.play(e.type, e.kind === 'blue')
     if (game.phase !== lastPhase) {
       log(game, say)
+      // Arm once on victory so blur during the impact can cancel advancement.
+      // The 4.5 seconds only start counting once the results are visible.
+      if (game.phase === 'clear' && game.mode === 'classic') auto = 4.5
       delay = 0.78
       resetInput()
       field.classList.remove('playing')
