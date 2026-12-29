@@ -35,12 +35,12 @@ const row = (...content: string[]) => '<div class="row actions">' + content.join
 const title = (s: string) => '<h1>' + s + '</h1>'
 const note = (s: string) => '<p>' + s + '</p>'
 const back = btn('back', 'Back')
-export function overlay(g: Game, panel: Panel) {
+export function overlay(g: Game, panel: Panel, selected = 0) {
   const classic = g.mode === 'classic',
     save = g.save
   const stage =
     '<h2>' +
-    (classic ? 'Classic' : 'Practice') +
+    (classic ? (g.stage < 5 ? 'Cutting mat' : 'Ceramics bench') : 'Practice') +
     ' &nbsp;·&nbsp; Stage ' +
     num(g.stage + 1) +
     '</h2>'
@@ -171,54 +171,71 @@ export function overlay(g: Game, panel: Panel) {
         ),
     )
   if (panel === 'choose') {
-    const tiles = levels
-      .map(
-        (l, i) =>
-          '<button class="tile" data-action="stage-' +
-          i +
-          '" ' +
-          (i >= save.unlocked ? 'disabled' : '') +
-          '><img alt="" src="./plates/' +
-          i +
-          '.webp">' +
-          (i >= save.unlocked ? lock : '') +
-          '<span>' +
-          num(i + 1) +
-          ' · ' +
-          l.name +
-          '</span></button>',
-      )
-      .join('')
-    return card(
-      title('Practice') +
-        '<div class="grid">' +
-        tiles +
-        '</div><div class="row">' +
-        note(
-          save.unlocked < levels.length
-            ? 'Clear stages in Classic to unlock more.'
-            : 'All stages unlocked!',
-        ) +
-        back +
-        '</div>',
+    const i = Math.min(selected, save.unlocked - 1),
+      l = levels[i]
+    return (
+      '<section id="missions"><header>' +
+      back +
+      '<h1>Missions</h1>' +
+      (save.run ? btn('classic', 'New run') : '') +
+      '</header><div class="index">' +
+      levels
+        .map(
+          (level, j) =>
+            '<button class="tile" data-action="pick-' +
+            j +
+            '" ' +
+            (j >= save.unlocked ? 'disabled' : '') +
+            ' aria-pressed="' +
+            (j === i) +
+            '">' +
+            num(j + 1) +
+            '　' +
+            level.name +
+            (j >= save.unlocked ? lock : '') +
+            '</button>',
+        )
+        .join('') +
+      '</div><div class="print"><img alt="' +
+      l.name +
+      '" src="./plates/' +
+      i +
+      '.webp"><footer>' +
+      (i < 5 ? 'Cutting mat' : 'Ceramics bench') +
+      hot('stage-' + i, 'Practice ' + num(i + 1)) +
+      '</footer></div></section>'
     )
   }
-  if (g.phase === 'menu')
+  if (g.phase === 'menu') {
+    const toy = (kind: string) =>
+      '<div class="toy ' +
+      kind +
+      '"><i></i><div style="filter:' +
+      (kind === 'blue' ? filters[save.paint] : 'none') +
+      '"><img src="./plates/' +
+      kind +
+      'body.webp" alt=""><img src="./plates/' +
+      kind +
+      'head.webp" alt=""></div>' +
+      (kind === 'blue' && save.hat
+        ? '<img class="topper" src="./plates/piece' + save.hat + '.webp" alt="">'
+        : '') +
+      '</div>'
     return (
-      '<nav id="home" class="stack" aria-label="Clay Tanks">' +
+      '<div id="bench"><h1>Clay <span>Tanks</span></h1>' +
+      toy('blue') +
+      toy('amber') +
+      '<nav id="home" class="stack">' +
       (save.run
-        ? hot(
-            'continue',
-            save.run.lives
-              ? 'Continue · ' + num(save.run.stage + 1)
-              : 'Checkpoint · ' + num(Math.floor(save.run.stage / 5) * 5 + 1),
-          ) + btn('classic', 'Classic')
+        ? hot('continue', save.run.lives ? 'Continue' : 'Checkpoint')
         : hot('classic', 'Classic')) +
-      btn('choose', 'Practice') +
-      btn('garage', 'Garage') +
+      btn('choose', 'Missions') +
       btn('settings', 'Settings') +
-      '</nav>'
+      '</nav>' +
+      btn('garage', 'Garage', 'garage') +
+      '</div>'
     )
+  }
   if (g.paused)
     return card(
       stage +

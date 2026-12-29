@@ -1,6 +1,6 @@
 // Arena coordinates are measured from the inside of the upper left wall.
-export const W = 24,
-  H = 14
+export const W = 30,
+  H = 17
 export type Biome = 'garden' | 'rain' | 'snow' | 'sand'
 export type Enemy = 'brown' | 'gold' | 'ivory' | 'coal' | 'amber' | 'red' | 'mint' | 'plum'
 export interface Level {
@@ -250,7 +250,7 @@ export const levels: Level[] = [
       ['ivory', 17, 7],
       ['amber', 6, 2],
       ['plum', 12, 2],
-      ['brown', 6, 12],
+      ['mint', 6, 12],
       ['plum', 12, 12],
       ['gold', 10, 7],
     ],
@@ -272,3 +272,25 @@ export const levels: Level[] = [
     ],
   },
 ]
+// Expand the original authored plans, retaining flush edges and connected walls.
+for (const [index, l] of levels.entries()) {
+  l.biome = index < 5 ? 'garden' : 'sand'
+  const sx = W / 24,
+    sy = H / 14
+  l.start[0] *= sx
+  l.start[1] *= sy
+  for (const pt of l.foes) {
+    pt[1] *= sx
+    pt[2] *= sy
+  }
+  if (l.pickup) {
+    l.pickup[1] *= sx
+    l.pickup[2] *= sy
+  }
+  for (const b of [...l.blocks, ...(l.pits ?? [])]) {
+    b[0] *= sx
+    b[1] *= sy
+    b[2] *= sx
+    b[3] *= sy
+  }
+}

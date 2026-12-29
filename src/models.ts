@@ -196,7 +196,18 @@ export function flora(parent: T.Object3D, biome: Biome, seed: number) {
     }
   }
   function rock(x: number, z: number, s: number) {
-    ball(parent, biome === 'sand' ? '#974c39' : '#817568', x, 0.14, z, s, s * 0.87, s * 0.98, 16, 0.043)
+    ball(
+      parent,
+      biome === 'sand' ? '#974c39' : '#817568',
+      x,
+      0.14,
+      z,
+      s,
+      s * 0.87,
+      s * 0.98,
+      16,
+      0.043,
+    )
     shadow(parent, x, z, s * 3, s * 3)
   }
   return { tree, flower, sprig, moss, rock }
@@ -261,20 +272,88 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     set = sets[biome],
     r = random(147 + index * 33)
   reseed(index * 723)
-  const base = group(scene, -12, 0, -7)
-  const { moss, flower, tree, rock, sprig } = flora(base, biome, index + 8791)
-  const below = bar(base, set.bed, 12, -0.561, 7, 45, 1, 34, 0.46, 0.025)
-  below.castShadow = false
+  const base = group(scene, -15, 0, -8.5)
+  const mat = index < 5
+  bar(base, '#a76638', 15, -0.59, 8.5, 44, 1, 28, 0.2, 0.005)
   const floor = piece(
     base,
-    new T.PlaneGeometry(24.68, 14.68, 120, 80).rotateX(-Math.PI / 2),
-    set.ground,
-    12,
+    new T.PlaneGeometry(mat ? 38 : 31.4, 23, 120, 80).rotateX(-Math.PI / 2),
+    mat ? '#205e50' : '#d78b63',
+    15,
     -0.015,
-    7,
-    0.012,
+    8.5,
+    0.007,
   )
   floor.castShadow = false
+  const pitch = mat ? 1 : 2.5
+  function line(x: number, z: number, w: number, d: number) {
+    const strip = new T.Mesh(
+      new T.PlaneGeometry(w, d),
+      new T.MeshBasicMaterial({ color: mat ? '#578673' : '#ab6042' }),
+    )
+    strip.rotation.x = -Math.PI / 2
+    strip.position.set(x, 0, z)
+    base.add(strip)
+  }
+  for (let x = mat ? -3 : 0; x <= (mat ? 33 : 30); x += pitch) line(x, 8.5, mat ? 0.017 : 0.049, 23)
+  for (let z = -2; z < 20; z += pitch) line(15, z, mat ? 38 : 31.4, mat ? 0.017 : 0.049)
+  const tool = group(base, 31.85, 0, 9 + (index % 3))
+  tool.rotation.y = mat ? 0.105 : -0.06
+  const rod = (color: string, z: number, radius: number, len: number, y = 0.37) => {
+    pipe(tool, color, 0, y, z, radius, len).rotation.x = Math.PI / 2
+  }
+  if (mat) {
+    rod('#dda66a', 1, 0.34, 7)
+    rod('#ad7541', -2.56, 0.255, 0.55)
+    const wire = torus(tool, '#c7bdb1', 0, 0.37, -3.64, 0.46, 0.064)
+    wire.rotation.x = -Math.PI / 2
+    wire.scale.y = 1.85
+    const rule = group(base, -1.87, 0.08, 10 - index * 0.6)
+    rule.rotation.y = -0.045
+    bar(rule, '#b9b9ad', 0, 0, 0, 1.21, 0.14, 14, 0.06, 0.003)
+    for (let i = 0; i < 112; i++)
+      bar(
+        rule,
+        '#343536',
+        0.44 - (i % 8 ? 0 : 0.12),
+        0.08,
+        i * 0.125 - 6.97,
+        i % 8 ? 0.28 : 0.54,
+        0.016,
+        0.025,
+        0.005,
+        0,
+      )
+  } else {
+    rod('#be7e3d', 0, 0.24, 14)
+    rod('#e1aa6b', 0, 0.69, 9, 0.7)
+    for (let i = 0; i < 4; i++)
+      bar(
+        base,
+        ['#854631', '#e5b376', '#417974', '#fbdeac'][i],
+        -1.87,
+        0.14,
+        4 + i * 1.62,
+        1.4,
+        0.35,
+        1.42,
+        0.11,
+        0.014,
+      ).rotation.y = r() * 0.35
+  }
+  for (let i = 0; i < 10; i++)
+    ball(
+      base,
+      i < 5 ? '#faaf31' : '#446abc',
+      i < 5 ? -1.8 + r() * 0.64 : 31.7 + r() * 0.53,
+      0.15,
+      i < 5 ? 14 + r() * 1.9 : 1 + r() * 1.3,
+      0.18 + r() * 0.17,
+      0.17,
+      0.22,
+      12,
+      0.026,
+    )
   for (const w of walls) {
     if (w.pit) {
       const pit = group(base, w.x + w.w / 2, 0, w.y + w.h / 2)
@@ -328,76 +407,12 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     shadow(base, x, z, w * 1.52 + 0.57, d * 1.56 + 0.48, 0.76)
   }
   for (const s of [-1, 1]) {
-    const x = 12 + s * 12.4,
-      z = 7 + s * 7.4
-    for (let i = 0; i < 8; i++) rim(1.5 + i * 3, z, 3.02, 0.84)
-    for (let i = 0; i < 4; i++) rim(x, 1.75 + i * 3.5, 0.84, 3.52)
-    for (const zz of [-0.32, 14.32]) rim(x, zz, 1.16, 1.1)
-    for (let i = 0; i < 50; i++) moss(i * 0.56 - 1.45, z + s * (0.99 + r() * 0.86), 0.83 + r() * 0.84)
-    for (let i = 0; i < 28; i++) moss(x + s * (1 + r()), i * 0.64 - 1.6, 0.88 + r() * 0.92)
-    for (let i = 0; i < 7; i++) {
-      const u = i * 3 + r() * 1.5,
-        v = z + s * (0.87 + r() * 0.5)
-      if (i % 2) rock(u, v, 0.42 + r() * 0.35)
-      else sprig(u, v, 1.4)
-      flower(u + 0.5, v, 0.88 + r() * 0.39, i % 3 === 2 ? '#fff4da' : set.flower)
-      flower(u + 1.16, v + 0.25, 0.62 + r() * 0.28)
-    }
-    for (let i = 0; i < 4; i++) {
-      const v = 1.78 + i * 2.63,
-        u = x + s * (1 + r() * 0.34)
-      if (i === 1 || i === 3) rock(u, v, 0.645)
-      else sprig(u, v, 1.21)
-      flower(u, v + 0.82)
-      flower(u + 0.36 * s, v + 1.26, 0.74)
-    }
-    tree(x + s * 1.18, 1.2, 1.08)
-    tree(x + s * 1.46, 14.99, 1.34)
-    for (const edge of [0, 24]) {
-      for (let j = 0; j < 7; j++)
-        moss(
-          edge + (edge === 0 ? 1 : -1) * (0.22 + j * 0.24),
-          7 + s * (6.93 - r() * 0.22),
-          0.4 + r() * 0.32,
-        )
-      flower(edge + (edge === 0 ? 0.68 : -0.68), 7 + s * 6.49, 0.78)
-      for (let j = 0; j < 4; j++)
-        moss(edge + (edge === 0 ? 1 : -1) * r() * 0.14, 7 + s * (6.8 - j * 0.33), 0.52)
-    }
-    for (let j = 0; j < 5; j++)
-      moss(7 + s * 2.4 + j * 0.28, 7 + s * (7 - r() * 0.16), 0.36 + r() * 0.23)
+    const x = 15 + s * 15.34,
+      z = 8.5 + s * 8.34
+    for (let i = 0; i < 6; i++) rim(2.5 + i * 5, 8.5 + s * 8.85, 5.06, 0.72)
+    for (let i = 0; i < 4; i++) rim(x, 2.125 + i * 4.25, 0.72, 4.29)
+    for (const end of [-0.28, 17.28]) rim(x, end, 0.82, 0.84)
   }
-  for (let i = 0; i < 155; i++) {
-    const x = r() * 24,
-      z = r() * 14
-    if (Math.min(x, z, 24 - x, 14 - z) > 0.94 && r() < 0.6) continue
-    const size = r() * 0.064 + 0.018
-    ball(
-      base,
-      varied(set.ground, 0.72 + r() * 0.49),
-      x,
-      0.003,
-      z,
-      size,
-      size * 0.45,
-      size * 0.77,
-      6,
-      0.003,
-    )
-  }
-  if (biome === 'rain')
-    for (const [x, z] of [
-      [2.8, 8.1],
-      [11.7, 2.1],
-      [16.3, 10.6],
-      [4.2, 4.5],
-      [10, 8.7],
-      [17, 4],
-    ]) {
-      ball(base, '#629ea7', x, 0, z, 0.87, 0.036, 0.58, 32)
-      torus(base, '#97c3c2', x, 0.034, z, 0.26, 0.019).rotation.x = -Math.PI / 2
-      torus(base, '#89b4b4', x, 0.027, z, 0.4, 0.012).rotation.x = -Math.PI / 2
-    }
   // Keep these plates independent so the arena can be re-baked on impact.
   const breakables = walls.filter((w) => w.soft).map((w) => ({ w, g: brick(base, w, biome) }))
   return breakables

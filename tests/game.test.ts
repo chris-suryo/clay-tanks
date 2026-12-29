@@ -148,7 +148,7 @@ test('direct and bank hits are credited separately in an open practice lane', ()
   const g = play()
   g.walls = []
   const [p, t, u] = g.tanks
-  Object.assign(t, { x: 7, y: 10 })
+  Object.assign(t, { x: 7, y: p.y })
   Object.assign(u, { x: 12, y: 7 })
   p.aim = 0
   g.shoot(p)
@@ -249,6 +249,7 @@ test('red closes distance and mint dodges a threat across its path', () => {
   const h = play(3),
     mint = h.tanks[1]
   h.walls = []
+  Object.assign(h.player, { x: 2, y: 6.5 })
   mint.x = 10
   mint.y = 6
   h.tick = mint.id
@@ -323,7 +324,7 @@ test('quarry pits stop hulls and ground navigation but leave pellets and sightli
   g.travel(s, 0.8)
   assert.ok(s.x > 11 && s.vx > 0 && s.bounces === 1)
   for (let i = 0; i < 220; i++) move(start, 0.04, 0, pits, [])
-  assert.ok(start.x <= 6 - R + 0.00001)
+  assert.ok(start.x <= pits[0].x - R + 0.00001)
 })
 test('hint history round-trips and old saves load safely', () => {
   const old = load({ getItem: () => '{"unlocked":5}' })

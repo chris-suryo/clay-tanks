@@ -25,7 +25,9 @@ const tap = async (name) => p.getByRole('button', { name, exact: true }).click()
 const frame = async (ticks) => p.evaluate((n) => window.advance(n), ticks)
 const held = new Set()
 async function drive(x, y) {
-  const next = new Set([x < 0 ? 'a' : x > 0 ? 'd' : '', y < 0 ? 'w' : y > 0 ? 's' : ''].filter(Boolean))
+  const next = new Set(
+    [x < 0 ? 'a' : x > 0 ? 'd' : '', y < 0 ? 'w' : y > 0 ? 's' : ''].filter(Boolean),
+  )
   for (const key of held)
     if (!next.has(key)) {
       await p.keyboard.up(key)
@@ -91,10 +93,10 @@ try {
   await screen('victory')
   await tap('Main menu')
   await p.reload()
-  await tap('Practice')
+  await tap('Missions')
   assert.equal(await p.locator('.tile:enabled').count(), 10)
   await p.waitForFunction(
-    () => [...document.querySelectorAll('.tile img')].every((i) => i.naturalWidth > 0),
+    () => [...document.querySelectorAll('.print img')].every((i) => i.naturalWidth > 0),
     null,
     { polling: 30 },
   )

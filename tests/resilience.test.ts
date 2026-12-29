@@ -13,7 +13,7 @@ const tapes = JSON.parse(readFileSync('tests/fixtures/classic.json', 'utf8')) as
 test('reload twice at all 10 Classic briefings without duplicating hearts, score or hats', () => {
   let g = new Game()
   g.start('classic')
-  const tilt = (Math.PI * 54) / 180
+  const tilt = (Math.PI * 65) / 180
   let checkpoint = {}
   for (const [i, t] of tapes.entries()) {
     const run = JSON.stringify(g.save)
@@ -51,8 +51,8 @@ test('reload twice at all 10 Classic briefings without duplicating hearts, score
           fire: !!fire,
           mine: !!mine,
           aim: {
-            x: 12 + ((mx - 640) * 28.2) / 1280,
-            y: 7 + (((my - 360) * 28.2) / 1280 + 0.78 * Math.cos(tilt)) / Math.sin(tilt),
+            x: 15 + ((mx - 640) * 35.6) / 1280,
+            y: 8.5 + (((my - 360) * 35.6) / 1280 + 0.78 * Math.cos(tilt)) / Math.sin(tilt),
           },
         })
       }
@@ -83,7 +83,7 @@ test('seeded hostile input: 160 movement/fire/mine runs with pause, retry and fi
       if (k % 18 === 0) {
         a.x = Math.floor(rng() * 3) - 1
         a.y = Math.floor(rng() * 3) - 1
-        a.aim = { x: 24 * rng() - 2, y: 16 * rng() - 2 }
+        a.aim = { x: 34 * rng() - 2, y: 21 * rng() - 2 }
       }
       a.fire = rng() < 0.3
       a.mine = rng() < 0.006
@@ -97,12 +97,13 @@ test('seeded hostile input: 160 movement/fire/mine runs with pause, retry and fi
       g.step(a)
       g.events.length = 0
       assert.ok(
-        g.shots.filter((s) => s.owner === 0).length <= 4 && g.mines.filter((m) => !m.enemy).length <= 2,
+        g.shots.filter((s) => s.owner === 0).length <= 4 &&
+          g.mines.filter((m) => !m.enemy).length <= 2,
       )
       for (const t of g.active) {
         assert.ok(Number.isFinite(t.x + t.y + t.aim))
         assert.ok(
-          t.x >= R - 0.001 && t.y >= R - 0.001 && t.x <= 24 - R + 0.001 && t.y <= 14 - R + 0.001,
+          t.x >= R - 0.001 && t.y >= R - 0.001 && t.x <= 30 - R + 0.001 && t.y <= 17 - R + 0.001,
         )
         for (const w of g.walls)
           if (!w.gone)

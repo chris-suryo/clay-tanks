@@ -12,7 +12,15 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 // Keep the successful input sequences fixed across revisions. Re-record only
 // when deliberately changing the game rules or the level map.
 const record = process.argv.includes('--record')
-type Action = [tick: number, dx: number, dy: number, x: number, y: number, fire: number, mine: number]
+type Action = [
+  tick: number,
+  dx: number,
+  dy: number,
+  x: number,
+  y: number,
+  fire: number,
+  mine: number,
+]
 const tapes: { name: string; ticks: number; actions: Action[] }[] = []
 
 function trial(stage: number, pattern: number) {
@@ -28,7 +36,7 @@ function trial(stage: number, pattern: number) {
     tries = 0
   for (let frame = 0; frame < 36 / STEP && g.phase === 'play'; frame++) {
     const p = g.player
-    if (frame % (19 + 2 * pattern) === 0) {
+    if (frame % (12 + pattern) === 0) {
       turn++
       let target: Point | undefined,
         bank = false
@@ -87,7 +95,8 @@ function trial(stage: number, pattern: number) {
         const dx = p.x - s.x,
           dy = p.y - s.y
         if (s.vx * dx + s.vy * dy > 0 && d(p, s) < 4 && Math.abs(dx * s.vy - dy * s.vx) < 7) {
-          heading = Math.atan2(s.vy, s.vx) + (Math.PI / 2) * Math.sign(dy * s.vx - dx * s.vy || sign)
+          heading =
+            Math.atan2(s.vy, s.vx) + (Math.PI / 2) * Math.sign(dy * s.vx - dx * s.vy || sign)
         }
       }
       if (heading !== undefined) {
@@ -99,7 +108,7 @@ function trial(stage: number, pattern: number) {
       if (!target && tries++ % 6 === 5) i.mine = true
     }
     g.step(i)
-    if (record && frame % (19 + 2 * pattern) === 0) {
+    if (record && frame % (12 + pattern) === 0) {
       // Project the actual aim ray onto the visible table. Bank targets in
       // the solver can be beyond the wall, where a mouse cannot click.
       const dx = Math.cos(p.aim),
@@ -108,13 +117,13 @@ function trial(stage: number, pattern: number) {
         (dx > 0 ? W - p.x : p.x) / Math.abs(dx),
         (dy > 0 ? H - p.y : p.y) / Math.abs(dy),
       )
-      const x = 640 + ((p.x + length * dx - W / 2) * 1280) / 28.2
+      const x = 640 + ((p.x + length * dx - W / 2) * 1280) / 35.6
       const y =
         360 +
-        (((p.y + length * dy - H / 2) * Math.sin((54 * Math.PI) / 180) -
-          0.78 * Math.cos((54 * Math.PI) / 180)) *
+        (((p.y + length * dy - H / 2) * Math.sin((65 * Math.PI) / 180) -
+          0.78 * Math.cos((65 * Math.PI) / 180)) *
           1280) /
-          28.2
+          35.6
       assert.ok(Number.isFinite(x) && Number.isFinite(y))
       actions.push([frame, i.x, i.y, +x.toFixed(4), +y.toFixed(4), +i.fire, +i.mine])
     }
@@ -133,7 +142,7 @@ function trial(stage: number, pattern: number) {
   }
 }
 for (const [i, l] of levels.entries()) {
-  const runs = Array.from({ length: 18 }, (_, p) => trial(i, p))
+  const runs = Array.from({ length: 48 }, (_, p) => trial(i, p))
   const wins = runs.filter((r) => r.result === 'clear')
   const deaths = runs.filter((r) => r.result === 'hit')
   if (record) {
@@ -145,7 +154,7 @@ for (const [i, l] of levels.entries()) {
   console.log(
     String(i + 1).padStart(2, '0'),
     l.name.padEnd(16),
-    wins.length + '/18 clears',
+    wins.length + '/48 clears',
     wins.map((r) => r.seconds.toFixed(1) + 's/' + r.shots).join(' '),
     'deaths',
     deaths.length,

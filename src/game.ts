@@ -149,7 +149,8 @@ export class Game {
   }
   record(stage: number, retry = false) {
     const keep = retry && this.active.some((t) => t.id)
-    const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
+    const checkpoint =
+      !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
     this.save.run = {
       habits: { ...this.habits },
       stage,
@@ -441,7 +442,7 @@ export class Game {
           !this.shots.some((s) => s.owner === t.id && !s.gone) &&
           safe(this, t, a, budget)
         ) {
-          t.wind = cfg.wind * 0.75
+          t.wind = cfg.wind * (this.stage === 9 ? 0.64 : 0.75)
           t.aim = a
           this.squad.nextAttack = this.tick + 22
           return

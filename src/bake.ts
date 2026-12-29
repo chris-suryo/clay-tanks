@@ -196,3 +196,27 @@ function tankIcon(size: number) {
   return tile.toDataURL().split(',')[1]
 }
 Object.assign(window, { tankIcon })
+
+function hero(kind: 'blue' | 'amber', part: 'body' | 'head') {
+  const scene = new T.Scene(),
+    cam = new T.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 30)
+  cam.position.set(0, 10, 0.001)
+  cam.lookAt(0, 0, 0)
+  lights(scene, false)
+  const tank = model(scene, kind)
+  tank.body.visible = part === 'body'
+  tank.head.visible = part === 'head'
+  ball(tank.head, paints[kind], 0, 0.7, 0, 0.27, 0.08, 0.27)
+  for (const s of [-1, 1]) {
+    bar(tank.body, '#312923', 0, 0.31, 0.798 * s, 1.76, 0.6, 0.32, 0.145, 0.007)
+    for (let i = -4; i <= 4; i++)
+      bar(tank.body, '#453933', i * 0.177, 0.57, 0.83 * s, 0.154, 0.11, 0.25, 0.046, 0.007)
+  }
+  r.setSize(640, 640, false)
+  r.shadowMap.enabled = false
+  r.render(scene, cam)
+  const img = r.domElement.toDataURL('image/webp', 0.98).split(',')[1]
+  disposeTree(scene)
+  return img
+}
+Object.assign(window, { hero })

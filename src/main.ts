@@ -104,7 +104,7 @@ async function plate(id: number, serial: number) {
     return
   }
   if (scene !== serial) return
-  bg.style.filter = id < 0 ? 'saturate(.64) contrast(.94)' : ''
+  bg.style.filter = ''
   bg.src = src
   document.body.style.setProperty('--backdrop', 'url(' + image.src + ')')
   ready = true
@@ -113,6 +113,7 @@ async function plate(id: number, serial: number) {
   if (id >= 0) view.render(game, 0)
   if (id >= 0 && id + 1 < levels.length) new Image().src = './plates/' + (id + 1) + '.webp'
 }
+let selected = 0
 function refresh() {
   resetInput()
   const menu = game.phase === 'menu',
@@ -131,7 +132,7 @@ function refresh() {
   lastPhase = game.phase
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
-  ui.innerHTML = overlay(game, panel)
+  ui.innerHTML = overlay(game, panel, selected)
   updateStart()
   status.innerHTML = playing() ? hud(game) : ''
   if (playing()) updateHUD()
@@ -229,6 +230,7 @@ function action(a: string) {
       game.start('classic')
       break
     case 'choose':
+      selected = settings.unlocked - 1
       game.menu()
       panel = 'choose'
       break
@@ -255,9 +257,19 @@ function action(a: string) {
         return
       }
       if (game.phase === 'clear' && game.mode === 'classic') {
+        const crossing = game.stage === 4 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+        const old = bg.src
         game.next()
         refresh()
-        auto = 1.65
+        if (crossing) {
+          const slide = document.createElement('div')
+          slide.className = 'crossing'
+          slide.innerHTML = '<img src="' + old + '"><img src="./plates/5.webp">'
+          field.append(slide)
+          slide.addEventListener('animationend', () => slide.remove(), { once: true })
+          setTimeout(() => slide.remove(), 1700)
+        }
+        auto = crossing ? 3.1 : 1.65
         return
       }
       if (game.phase === 'brief') {
@@ -327,6 +339,11 @@ function action(a: string) {
       say('Local progress and settings cleared.')
       break
     default:
+      if (a.startsWith('pick-')) {
+        selected = Number(a.slice(5))
+        refresh()
+        return
+      }
       if (a.startsWith('stage-')) {
         panel = 'main'
         game.start('practice', Number(a.slice(6)))

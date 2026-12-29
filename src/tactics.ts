@@ -85,7 +85,7 @@ export class Squad {
         ? this.last
         : ([
             { x: 4, y: 10 },
-            { x: 12, y: 7 },
+            { x: 15, y: 8.5 },
             { x: 21, y: 3 },
             { x: 4, y: 3 },
             { x: 20, y: 11 },

@@ -20,6 +20,13 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'art.html')
   await page.waitForFunction(() => !!window.bake)
   await mkdir('public/plates', { recursive: true })
+  if (process.argv.includes('hero'))
+    for (const kind of ['blue', 'amber'])
+      for (const part of ['body', 'head'])
+        await writeFile(
+          'public/plates/' + kind + part + '.webp',
+          Buffer.from(await page.evaluate(([k, p]) => window.hero(k, p), [kind, part]), 'base64'),
+        )
   if (process.argv.includes('icon')) {
     for (const size of [180, 192, 512])
       await writeFile(

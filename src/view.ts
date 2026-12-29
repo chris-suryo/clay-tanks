@@ -78,7 +78,7 @@ export class View {
   particles: Particle[] = []
   effects: Effect[] = []
   tracks = document.createElement('canvas')
-  trackDistance: number[] = []
+  trackDistance: { x: number; y: number; angle: number }[] = []
   trackTick = 0
   shake = 0
   clock = 0
@@ -123,14 +123,14 @@ export class View {
   world(clientX: number, clientY: number) {
     const b = this.field.getBoundingClientRect()
     return {
-      x: ((clientX - b.left) / b.width) * width - width / 2 + 12,
-      y: (((clientY - b.top) / b.height) * height - height / 2 + cos * aimPlane) / sin + 7,
+      x: ((clientX - b.left) / b.width) * width - width / 2 + 15,
+      y: (((clientY - b.top) / b.height) * height - height / 2 + cos * aimPlane) / sin + 8.5,
     }
   }
   screen(p: Point, h = aimPlane) {
     return {
-      x: (p.x - 12 + width / 2) * this.px,
-      y: ((p.y - 7) * sin + height / 2 - h * cos) * this.px,
+      x: (p.x - 15 + width / 2) * this.px,
+      y: ((p.y - 8.5) * sin + height / 2 - h * cos) * this.px,
     }
   }
   scene(game: Game) {
@@ -154,7 +154,7 @@ export class View {
       this.renderer?.clear()
       return
     }
-    const base = group(this.dynamic, -12, 0, -7)
+    const base = group(this.dynamic, -15, 0, -8.5)
     this.panels = game.walls
       .filter((w) => w.soft && !w.gone)
       .map((w) => ({ w, g: brick(base, w, game.level.biome), fall: 0 }))
@@ -168,12 +168,15 @@ export class View {
     const big = f.type === 'boom' || f.type === 'blast' || f.type === 'crack'
     if (f.type === 'place' || f.type === 'beep') return
     const fire = f.type === 'fire'
-    this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
+    this.shake = Math.max(
+      this.shake,
+      big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055,
+    )
     this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
     const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
     if (big) {
       this.splats.push(f)
-      const splat = group(this.dynamic, f.x - 12, 0.015, f.y - 7)
+      const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
       for (let i = 0; i < 6; i++)
         ball(
           splat,
@@ -192,7 +195,7 @@ export class View {
     const count = big ? (fast ? 10 : 19) : fire ? 3 : 2
     for (let i = 0; i < count; i++) {
       const smoke = i % 3 === 0 || fire
-      const obj = group(this.dynamic, f.x - 12, fire ? 1 : 0.58, f.y - 7)
+      const obj = group(this.dynamic, f.x - 15, fire ? 1 : 0.58, f.y - 8.5)
       const a = randomFX() * 6.28,
         v = smoke ? randomFX() * 1.85 + 0.5 : 1.56 + randomFX() * 3
       const size = (smoke ? 0.174 : 0.093) * (randomFX() + 0.57) * (big ? 1.9 : 1)
@@ -243,7 +246,9 @@ export class View {
       // Smoke changes shape in discrete frames, separate from smooth vehicle motion.
       const time = q.smoke ? Math.ceil(q.life * 18) / 18 : q.life
       q.obj.scale.setScalar(
-        q.size * clamp(time / (q.total * 0.59), 0.01, 1) * (q.smoke ? 1 + (q.total - time) * 1.63 : 1),
+        q.size *
+          clamp(time / (q.total * 0.59), 0.01, 1) *
+          (q.smoke ? 1 + (q.total - time) * 1.63 : 1),
       )
     }
     this.particles = this.particles.filter((q) => q.life > 0)
@@ -267,13 +272,13 @@ export class View {
         shadow(g, 0.028, 0, 0.79, 0.396, 0.64)
         this.shots.set(s, g)
       }
-      g.position.set(s.x - 12, 0, s.y - 7)
+      g.position.set(s.x - 15, 0, s.y - 8.5)
       g.rotation.y = -Math.atan2(s.vy, s.vx)
     }
     for (const m of game.mines) {
       let g = this.mines.get(m)
       if (!g) {
-        g = group(this.dynamic, m.x - 12, 0, m.y - 7)
+        g = group(this.dynamic, m.x - 15, 0, m.y - 8.5)
         ball(g, '#443334', 0, 0.137, 0, 0.388, 0.202, 0.385)
         torus(g, '#ffb331', 0, 0.24, 0, 0.287, 0.052).rotation.x = -Math.PI / 2
         ball(g, '#fe331f', 0, 0.332, 0, 0.177, 0.132, 0.177)
@@ -295,20 +300,35 @@ export class View {
       c.globalCompositeOperation = 'source-over'
     }
     for (const t of game.tanks) {
-      if (!t.alive || t.distance - (this.trackDistance[t.id] ?? 0) < 0.205) continue
-      this.trackDistance[t.id] = t.distance
-      const a = this.screen(t, 0)
-      c.save()
-      c.translate(a.x, a.y)
-      c.scale(p, p * sin)
-      c.rotate(t.body)
-      for (const side of [-0.49, 0.49]) {
-        c.fillStyle = 'rgba(91,46,25,.17)'
-        c.fillRect(-0.05, side - 0.14, 0.072, 0.28)
-        c.fillStyle = 'rgba(255,233,191,.16)'
-        c.fillRect(0.021, side - 0.14, 0.036, 0.28)
+      if (!t.alive) continue
+      // Sample each tread independently, including turns in place. Interpolate
+      // between frames so the pattern stays evenly spaced on slower devices.
+      for (const side of [-0.56, 0.56]) {
+        const id = t.id * 2 + Number(side > 0)
+        const x = t.x - Math.sin(t.body) * side,
+          y = t.y + Math.cos(t.body) * side
+        const mark = (this.trackDistance[id] ??= { x, y, angle: t.body })
+        const length = Math.hypot(x - mark.x, y - mark.y)
+        if (length < 0.18) continue
+        const dx = (x - mark.x) / length,
+          dy = (y - mark.y) / length
+        const da = Math.atan2(Math.sin(t.body - mark.angle), Math.cos(t.body - mark.angle)) / length
+        for (let distance = 0.18; distance <= length; distance += 0.18) {
+          mark.x += dx * 0.18
+          mark.y += dy * 0.18
+          mark.angle += da * 0.18
+          const a = this.screen(mark, 0)
+          c.save()
+          c.translate(a.x, a.y)
+          c.scale(p, p * sin)
+          c.rotate(mark.angle)
+          c.fillStyle = game.stage < 5 ? 'rgba(245,225,175,.19)' : 'rgba(87,34,12,.27)'
+          c.fillRect(-0.05, -0.16, 0.091, 0.32)
+          c.fillStyle = 'rgba(255,233,191,.19)'
+          c.fillRect(0.041, -0.16, 0.028, 0.32)
+          c.restore()
+        }
       }
-      c.restore()
     }
   }
   render(game: Game, dt: number) {
@@ -351,7 +371,7 @@ export class View {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
       if (!t.alive) continue
-      m.whole.position.set(t.x - 12, Math.sin(t.distance * 16) * 0.012, t.y - 7)
+      m.whole.position.set(t.x - 15, Math.sin(t.distance * 16) * 0.012, t.y - 8.5)
       m.body.rotation.y = -t.body
       m.head.rotation.y = -t.aim
       m.head.scale.set(barrelScale(t, game), 1 + t.recoil * 0.127, 1 + t.recoil * 0.13)
@@ -427,12 +447,19 @@ export class View {
       c.fill()
       c.translate(a.x, a.y)
       c.rotate(rotation)
-      stamp('extras', s.owner ? 10 : 9, 0, 0, Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy), 1)
+      stamp(
+        'extras',
+        s.owner ? 10 : 9,
+        0,
+        0,
+        Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy),
+        1,
+      )
       c.restore()
     }
     for (const q of this.particles) {
       const pos = q.obj.position,
-        a = this.screen({ x: pos.x + 12, y: pos.z + 7 }, pos.y)
+        a = this.screen({ x: pos.x + 15, y: pos.z + 8.5 }, pos.y)
       c.save()
       c.translate(a.x, a.y)
       c.rotate(q.obj.rotation.z)
@@ -463,7 +490,8 @@ export class View {
       c.save()
       c.translate(center.x, center.y)
       c.globalAlpha = 1 - a
-      if (e.type === 'blast') ring(0, 0.5 * p, 2.48 * p * Math.min(1, a * 4), '#ffe18a', 0.11 * p, 0.81)
+      if (e.type === 'blast')
+        ring(0, 0.5 * p, 2.48 * p * Math.min(1, a * 4), '#ffe18a', 0.11 * p, 0.81)
       if (big) ring(0, 0, r, '#ffe084', 0.08 * p, 0.84)
       if (!big || a < 0.51) {
         c.rotate(e.dir || 0)
@@ -485,7 +513,7 @@ export class View {
     // re-sample the floor around the pressed edges or cover a tank in front.
     const cover = this.sheets.get('cover' + game.stage)
     if (cover?.naturalWidth) {
-      const edge = this.screen({ x: 0, y: 14 }, 1)
+      const edge = this.screen({ x: 0, y: 17 }, 1)
       c.save()
       c.beginPath()
       c.rect(0, edge.y, w, this.fx.height - edge.y)
@@ -589,7 +617,7 @@ export class View {
             : s.owner
               ? '#ffdd8b'
               : '#fff5d7'
-        c.lineWidth = (s.hot ? 0.205 - 0.028 * j : 0.092 - 0.018 * j) * p
+        c.lineWidth = (s.hot ? 0.17 - 0.028 * j : 0.092 - 0.018 * j) * p
         c.beginPath()
         for (const off of [0.34, 0.485]) {
           const k = ((j * 0.237 + off) * p) / len
