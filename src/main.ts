@@ -4,7 +4,7 @@ import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
 import { earned, load, persist, initial } from './save'
-import { overlay, hud, type Panel } from './ui'
+import { filters, overlay, hud, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
 const el = (id: string) => document.getElementById(id)!
@@ -145,13 +145,13 @@ function updateHUD() {
     game.level.pickup?.[0] === 'heart'
   )
     status.innerHTML = hud(game)
-  const n = 4 - game.shots.filter((s) => !s.owner).length
+  const n = 5 - game.shots.filter((s) => !s.owner).length
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
       e.classList.toggle(
         'empty',
-        i < 4 ? i >= n : i >= 6 - game.mines.filter((m) => !m.enemy).length,
+        i < 5 ? i >= n : i >= 7 - game.mines.filter((m) => !m.enemy).length,
       ),
     )
   const power = el('power')
@@ -210,10 +210,6 @@ function action(a: string) {
       settings.hat = (settings.hat + 1) % earned(settings)
       save()
       break
-    case 'pilot':
-      settings.pilot = !settings.pilot
-      save()
-      break
     case 'mine':
       if (playing()) input.mine = true
       return
@@ -264,12 +260,18 @@ function action(a: string) {
         if (crossing) {
           const slide = document.createElement('div')
           slide.className = 'crossing'
-          slide.innerHTML = '<img src="' + old + '"><img src="./plates/5.webp">'
+          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i><b style="filter:${filters[game.save.paint]}"><img src="./plates/bluebody.webp" alt=""><img src="./plates/bluehead.webp" alt=""></b></div><img src="./plates/spawn5.webp" alt="">`
           field.append(slide)
-          slide.addEventListener('animationend', () => slide.remove(), { once: true })
-          setTimeout(() => slide.remove(), 1700)
+          slide.onclick = () => {
+            slide.remove()
+            auto = Math.min(auto, 1.4)
+          }
+          slide.onanimationend = (event) => {
+            if (event.target === slide) slide.remove()
+          }
+          setTimeout(() => slide.remove(), 3800)
         }
-        auto = crossing ? 3.1 : 1.65
+        auto = crossing ? 4.9 : 1.65
         return
       }
       if (game.phase === 'brief') {

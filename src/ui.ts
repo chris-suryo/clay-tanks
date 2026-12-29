@@ -44,7 +44,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     ' &nbsp;·&nbsp; Stage ' +
     num(g.stage + 1) +
     '</h2>'
-  const pilot = save.pilot ? '<span class="pilot"><i></i></span>' : ''
   const tally = Object.entries(g.tally)
     .map(
       ([k, n]) =>
@@ -87,8 +86,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         (earned(save) < hats.length
           ? note('Clear ' + num(milestones[earned(save)]) + ' for ' + hats[earned(save)])
           : '') +
-        btn('pilot', 'Portrait · ' + (save.pilot ? 'On' : 'Off')) +
-        pilot +
         hot('back', 'Done'),
     )
   if (panel === 'lab')
@@ -198,10 +195,9 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         .join('') +
       '</div><div class="print"><img alt="' +
       l.name +
-      '" src="./plates/' +
+      '" src="./plates/spawn' +
       i +
       '.webp"><footer>' +
-      (i < 5 ? 'Cutting mat' : 'Ceramics bench') +
       hot('stage-' + i, 'Practice ' + num(i + 1)) +
       '</footer></div></section>'
     )
@@ -240,8 +236,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     return card(
       stage +
         title('Paused') +
-        controls +
-        '<hr>' +
         '<div class="stack">' +
         hot('pause', 'Resume') +
         btn('settings', 'Settings') +
@@ -252,7 +246,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
   if (g.phase === 'brief')
     return card(
       stage +
-        pilot +
         title(g.level.name) +
         note(
           g.active.length -
@@ -261,7 +254,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             (g.active.length === 2 ? 'enemy' : 'enemies') +
             (classic ? ' · ' + g.lives + ' lives' : ''),
         ) +
-        (g.level.hint && !(g.save.learned & (1 << g.stage)) ? note(g.level.hint) : '') +
         (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls : '') +
         row(
           btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
@@ -282,7 +274,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
   if (g.phase === 'clear')
     return card(
       stage +
-        pilot +
         title('Mission clear!') +
         (classic ? totals : '') +
         (g.bonus ? note('Extra life!') : '') +
@@ -305,7 +296,6 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
   if (g.phase === 'victory')
     return card(
       title('All clear!') +
-        pilot +
         totals +
         note('You cleared all ten missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
@@ -327,7 +317,7 @@ export function hud(g: Game) {
     num(g.stage + 1) +
     '</span>' +
     lives +
-    '</div><div class="right"><span class="clay ammo" title="Shots and mines available"><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
+    '</div><div class="right"><span class="clay ammo" title="Shots and mines available"><i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
     '<span id="power"></span>' +
     '<button id="drop" data-action="mine">Mine</button>'
   )

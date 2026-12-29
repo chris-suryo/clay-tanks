@@ -5,7 +5,7 @@ import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
 import { brick, model, paints, pellet } from './models'
 import { type FX, type Game, type Mine, type Shot, type Tank } from './game'
-import { clamp, type Point, type Wall, trace } from './physics'
+import { clamp, type Point, type Wall, barrelReach } from './physics'
 import { width, height, sin, cos, aimPlane, camera } from './lens'
 const randomFX = random(11209)
 type Effect = FX & { time: number; life: number }
@@ -22,8 +22,7 @@ type Particle = {
 }
 // Shared barrel clearance and recoil, regardless of rendering mode.
 function barrelScale(t: Tank, game: Game) {
-  const reach = trace(t, Math.cos(t.aim), Math.sin(t.aim), game.walls, 0, 1.38).t
-  return (1 - t.recoil * 0.28) * clamp(reach / 1.38, 0.78, 1)
+  return (barrelReach(t, game.tanks, game.walls) / 1.41) * (1 - t.recoil * 0.23)
 }
 export class View {
   get fxWidth() {
@@ -374,7 +373,8 @@ export class View {
       m.whole.position.set(t.x - 15, Math.sin(t.distance * 16) * 0.012, t.y - 8.5)
       m.body.rotation.y = -t.body
       m.head.rotation.y = -t.aim
-      m.head.scale.set(barrelScale(t, game), 1 + t.recoil * 0.127, 1 + t.recoil * 0.13)
+      m.muzzle.scale.x = barrelScale(t, game)
+      m.head.scale.set(1, 1 + t.recoil * 0.127, 1 + t.recoil * 0.13)
       m.body.scale.y = 1 - t.recoil * 0.075
       m.head.position.y = 0.72 - t.recoil * 0.069
     }
@@ -426,6 +426,16 @@ export class View {
       const retract = 1 - barrelScale(t, game)
       if (!t.id) c.filter = filters[game.save.paint]
       stamp(t.kind, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
+      c.save()
+      c.translate(a.x, a.y - 1.06 * p * cos)
+      c.scale(1, sin)
+      c.rotate(t.aim)
+      c.beginPath()
+      c.rect(-2 * p, -2 * p, (2 + 1.41 * (1 - retract)) * p, 4 * p)
+      c.clip()
+      c.rotate(-t.aim)
+      c.scale(1, 1 / sin)
+      c.translate(-a.x, -a.y + 1.06 * p * cos)
       stamp(
         t.kind,
         32 + turn(t.aim, 96),
@@ -434,6 +444,7 @@ export class View {
         1 - 0.38 * retract,
         1 - 0.24 * retract,
       )
+      c.restore()
       c.filter = 'none'
     }
     for (const s of game.shots) {
@@ -490,9 +501,6 @@ export class View {
       c.save()
       c.translate(center.x, center.y)
       c.globalAlpha = 1 - a
-      if (e.type === 'blast')
-        ring(0, 0.5 * p, 2.48 * p * Math.min(1, a * 4), '#ffe18a', 0.11 * p, 0.81)
-      if (big) ring(0, 0, r, '#ffe084', 0.08 * p, 0.84)
       if (!big || a < 0.51) {
         c.rotate(e.dir || 0)
         for (let j = 0; j < 2; j++) {
@@ -596,11 +604,11 @@ export class View {
     }
     for (const m of game.mines)
       if (m.ttl < 1.23) {
-        const v = this.screen(m, 0.05)
-        c.globalAlpha = 0.48 + 0.36 * Math.cos(m.ttl * 30)
-        c.setLineDash([p * 0.115, p * 0.122])
-        ring(v.x, v.y, 2.48 * p, '#fff8c6', 0.045 * p, sin)
-        c.setLineDash([])
+        const v = this.screen(m, 0.4)
+        c.fillStyle = Math.cos(m.ttl * 30) > 0 ? '#fff398' : '#ff610b'
+        c.beginPath()
+        c.arc(v.x, v.y, 0.13 * p, 0, 2 * Math.PI)
+        c.fill()
         c.globalAlpha = 1
       }
     for (const s of game.shots) {

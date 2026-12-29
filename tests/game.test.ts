@@ -1,7 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, idle, STEP, type Input, type Shot } from '../src/game'
-import { R, S, trace, move, d, distWall, visible, angle, type Wall } from '../src/physics'
+import {
+  barrelReach,
+  R,
+  S,
+  trace,
+  move,
+  d,
+  distWall,
+  visible,
+  angle,
+  type Wall,
+} from '../src/physics'
 import { H, W, levels } from '../src/levels'
 import { initial, load, persist } from '../src/save'
 const box = (x = 4, y = 4, w = 2, h = 2, soft = false): Wall => ({ x, y, w, h, soft, gone: false })
@@ -115,12 +126,12 @@ test('friendly shots and midair interception', () => {
   assert.ok(a.gone && b.gone)
   assert.equal(g.events.at(-1)?.type, 'pop')
 })
-test('holding fire obeys cooldown and four active shots', () => {
+test('holding fire obeys cooldown and five active shots', () => {
   const g = play()
   g.walls = []
-  advance(g, 0.97, { ...idle(), fire: true, aim: { x: 19, y: 9.4 } })
-  assert.equal(g.shots.length, 4)
-  assert.equal(g.events.filter((e) => e.type === 'fire').length, 4)
+  advance(g, 1.12, { ...idle(), fire: true, aim: { x: 19, y: 9.4 } })
+  assert.equal(g.shots.length, 5)
+  assert.equal(g.events.filter((e) => e.type === 'fire').length, 5)
 })
 test('mine fuse, proximity, chain reaction and breakable material', () => {
   const g = play()
@@ -482,4 +493,15 @@ test('legacy five winner retains hats and unlocks Crosswind on the same origin',
   assert.equal(copy.musicVolume, 100)
   assert.equal(copy.sfx, 0)
   assert.equal(copy.track, 'march')
+})
+test('barrels respect wall clearance, opposing tanks and destroyed cover', () => {
+  const a = { x: 3, y: 5, aim: 0, alive: true },
+    b = { x: 4.54, y: 5, aim: Math.PI, alive: true }
+  const pair = [a, b],
+    wall = box()
+  assert.ok(barrelReach(a, pair, []) + barrelReach(b, pair, []) < 1.54)
+  b.alive = false
+  assert.ok(Math.abs(barrelReach(a, pair, [wall]) - 0.81) < 0.001)
+  wall.gone = true
+  assert.equal(barrelReach(a, pair, [wall]), 1.41)
 })

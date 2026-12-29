@@ -97,7 +97,7 @@ test('seeded hostile input: 160 movement/fire/mine runs with pause, retry and fi
       g.step(a)
       g.events.length = 0
       assert.ok(
-        g.shots.filter((s) => s.owner === 0).length <= 4 &&
+        g.shots.filter((s) => s.owner === 0).length <= 5 &&
           g.mines.filter((m) => !m.enemy).length <= 2,
       )
       for (const t of g.active) {

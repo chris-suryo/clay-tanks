@@ -67,7 +67,11 @@ function plasticine() {
         const r = Math.hypot(u + v * v * 0.002, v)
         if (r < radius)
           ridge[i] +=
-            0.072 * Math.sin((r + field[i] * 3) * 1.32) * Math.sin((r / radius) * Math.PI) ** 2
+            (location.pathname.endsWith('art.html') && location.search === '?hero'
+              ? 0.009
+              : 0.072) *
+            Math.sin((r + field[i] * 3) * 1.32) *
+            Math.sin((r / radius) * Math.PI) ** 2
       }
   }
   const bytes = new Uint8Array(n * n * 4),
@@ -322,14 +326,25 @@ export function disposeTree(root: T.Object3D) {
   root.clear()
 }
 export function lights(scene: T.Scene, shadows: boolean, snow = false) {
-  const hemi = new T.HemisphereLight(snow ? '#e0f2ff' : '#fff0dc', snow ? '#a7a5be' : '#f5b27a', 1.53)
+  const hemi = new T.HemisphereLight(
+    snow ? '#e0f2ff' : '#fff0dc',
+    snow ? '#a7a5be' : '#f5b27a',
+    1.53,
+  )
   const sun = new T.DirectionalLight(snow ? '#fff7ea' : '#fff1db', 2.29)
   sun.position.set(-7, 14, -6)
   const fill = new T.DirectionalLight('#fff9f2', 0.44)
   fill.position.set(5, 4, 6)
   sun.castShadow = shadows
   if (shadows) {
-    Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 0.1, far: 42 })
+    Object.assign(sun.shadow.camera, {
+      left: -15,
+      right: 15,
+      top: 13,
+      bottom: -13,
+      near: 0.1,
+      far: 42,
+    })
     sun.shadow.mapSize.set(2048, 2048)
     sun.shadow.bias = -0.00035
     sun.shadow.normalBias = 0.025

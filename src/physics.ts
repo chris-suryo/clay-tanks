@@ -170,3 +170,26 @@ export class Routes {
     return angle(p, way)
   }
 }
+
+// Split the available space at the bisector so opposing muzzles can't cross.
+export function barrelReach(
+  t: Point & { aim: number },
+  tanks: readonly (Point & { alive: boolean })[],
+  walls: Wall[],
+) {
+  const dx = Math.cos(t.aim),
+    dy = Math.sin(t.aim)
+  let reach = trace(t, dx, dy, walls, 0.19, 1.41).t
+  for (const u of tanks) {
+    if (!u.alive) continue
+    const x = u.x - t.x,
+      y = u.y - t.y,
+      along = x * dx + y * dy
+    if (along > 0)
+      reach = Math.min(
+        reach,
+        (0.5 * (x * x + y * y) - 0.19 * Math.abs(x * dy - y * dx) - 0.035) / along,
+      )
+  }
+  return clamp(reach, 0.55, 1.41)
+}

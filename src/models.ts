@@ -65,7 +65,7 @@ export function model(parent: T.Object3D, kind: Kind, paint?: string) {
   shadow(whole, 0.38, 0.32, 3.29, 2.45, 0.42, 0.018)
   shadow(head, 0.732, 0, 1.88, 0.62, 0.23, -0.699)
   shadow(head, 0, 0, 1.53, 1.4, 0.48, 0.14)
-  return { whole, body, head }
+  return { whole, body, head, muzzle }
 }
 const olive = ['#878b2a', '#77822d', '#9da132', '#686e20', '#8d962e']
 export const sets = {

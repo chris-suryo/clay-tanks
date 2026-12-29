@@ -17,7 +17,10 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text())
   })
-  await page.goto(server.resolvedUrls.local[0] + 'art.html')
+  await page.goto(
+    server.resolvedUrls.local[0] +
+      (process.argv[2] === 'hero' && process.argv.length === 3 ? 'art.html?hero' : 'art.html'),
+  )
   await page.waitForFunction(() => !!window.bake)
   await mkdir('public/plates', { recursive: true })
   if (process.argv.includes('hero'))

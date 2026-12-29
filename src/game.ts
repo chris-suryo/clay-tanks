@@ -423,7 +423,7 @@ export class Game {
       ) {
         const exit = this.squad.escape(this, t)
         if (exit !== undefined) {
-          t.trap = this.elapsed + 5.5
+          t.trap = this.elapsed + (t.kind === 'gold' ? 3.9 : 5.5)
           t.heading = exit
           t.escapeUntil = this.tick + 173
           this.mines.push({ x: t.x, y: t.y, owner: t.id, enemy: true, ttl: 4, gone: false })
@@ -492,7 +492,7 @@ export class Game {
       this.mineCool = 0.68
       this.emit('place', p)
     }
-    if (input.fire && p.cool <= 0 && this.shots.filter((s) => s.owner === 0 && !s.gone).length < 4)
+    if (input.fire && p.cool <= 0 && this.shots.filter((s) => s.owner === 0 && !s.gone).length < 5)
       this.shoot(p)
     for (const t of this.tanks) if (t.alive && p.alive && t !== p) this.ai(t)
     for (const s of this.shots)
@@ -504,7 +504,9 @@ export class Game {
       if (!m.gone) {
         const prev = m.ttl
         m.ttl -= STEP
-        if (m.ttl < 2.84 && this.active.some((t) => d(m, t) < 1.45)) m.ttl = Math.min(m.ttl, 0.42)
+        const gold = m.enemy && this.tanks[m.owner ?? -1]?.kind === 'gold'
+        if (m.ttl < 2.84 && this.active.some((t) => d(m, t) < (gold && !t.id ? 2 : 1.45)))
+          m.ttl = Math.min(m.ttl, 0.42)
         if (m.ttl <= 0) this.blast(m)
         else if (m.ttl < 1.2 && Math.floor(prev * 5) !== Math.floor(m.ttl * 5)) this.emit('beep', m)
       }
