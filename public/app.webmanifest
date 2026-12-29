@@ -1,0 +1,14 @@
+{
+  "name": "Clay Tanks",
+  "short_name": "Clay Tanks",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#322018",
+  "theme_color": "#322018",
+  "icons": [
+    { "src": "./tank-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./tank-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

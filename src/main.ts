@@ -106,6 +106,7 @@ async function plate(id: number, serial: number) {
   if (scene !== serial) return
   bg.style.filter = id < 0 ? 'saturate(.64) contrast(.94)' : ''
   bg.src = src
+  document.body.style.setProperty('--backdrop', 'url(' + src + ')')
   ready = true
   updateStart()
   field.classList.remove('awaiting')
@@ -128,6 +129,7 @@ function refresh() {
       }
   }
   lastPhase = game.phase
+  field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
   ui.innerHTML = overlay(game, panel)
   updateStart()
@@ -147,7 +149,10 @@ function updateHUD() {
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
-      e.classList.toggle('empty', i < 4 ? i >= n : i >= 6 - game.mines.filter((m) => !m.enemy).length),
+      e.classList.toggle(
+        'empty',
+        i < 4 ? i >= n : i >= 6 - game.mines.filter((m) => !m.enemy).length,
+      ),
     )
   const power = el('power')
   const text =
@@ -533,7 +538,10 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
       project: (x: number, y: number) => {
         const b = field.getBoundingClientRect(),
           v = view.screen({ x, y })
-        return { x: b.left + (v.x * b.width) / view.fxWidth, y: b.top + (v.y * b.width) / view.fxWidth }
+        return {
+          x: b.left + (v.x * b.width) / view.fxWidth,
+          y: b.top + (v.y * b.width) / view.fxWidth,
+        }
       },
       stage: (stage: number) => {
         if (!levels[stage]) return

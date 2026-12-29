@@ -20,6 +20,13 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'art.html')
   await page.waitForFunction(() => !!window.bake)
   await mkdir('public/plates', { recursive: true })
+  if (process.argv.includes('icon')) {
+    for (const size of [180, 192, 512])
+      await writeFile(
+        `public/tank-${size}.png`,
+        Buffer.from(await page.evaluate((n) => window.tankIcon(n), size), 'base64'),
+      )
+  }
   if (!process.argv.slice(2).length || process.argv.includes('trinkets'))
     for (let j = 1; j <= 13; j++)
       await writeFile(

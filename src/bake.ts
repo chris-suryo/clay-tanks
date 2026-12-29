@@ -31,7 +31,8 @@ function occlusion(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const a = i * 2.399,
       b = 0.022 + (i / 26) ** 1.62 * 0.41
     taps.push({
-      offset: Math.round(((Math.sin(a) * w) / 21) * b) * w + Math.round(((Math.cos(a) * w) / 21) * b),
+      offset:
+        Math.round(((Math.sin(a) * w) / 21) * b) * w + Math.round(((Math.cos(a) * w) / 21) * b),
       r: b,
     })
   }
@@ -167,3 +168,31 @@ function bakeSheet(kind: keyof typeof paints | 'extras') {
 Object.assign(window, { bakeSheet })
 import { trinket } from './trinkets'
 Object.assign(window, { trinket: (id: number) => trinket(r, id) })
+
+// Home Screen artwork uses the same sculpture as the in-game player.
+function tankIcon(size: number) {
+  const scene = new T.Scene()
+  const cam = new T.OrthographicCamera(-1.48, 1.48, 1.48, -1.48, 0.1, 32)
+  cam.position.set(5, 5.8, 8)
+  cam.lookAt(0.03, 0.69, 0)
+  const key = lights(scene, true)
+  key.position.set(-3, 7, 2)
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 })
+  key.shadow.camera.updateProjectionMatrix()
+  bar(scene, '#efad59', 0, -0.21, 0, 12, 0.42, 12, 0.1, 0)
+  const tank = model(scene, 'blue')
+  tank.head.rotation.y = -0.19
+  tank.head.rotation.z = 0.24
+  ball(tank.head, '#2362c7', 0, 0.71, 0, 0.28, 0.075, 0.28)
+  r.setSize(1024, 1024, false)
+  r.shadowMap.enabled = true
+  r.render(scene, cam)
+  const tile = canvas(size, size)
+  const ctx = tile.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(r.domElement, 0, 0, size, size)
+  key.shadow.dispose()
+  disposeTree(scene)
+  return tile.toDataURL().split(',')[1]
+}
+Object.assign(window, { tankIcon })

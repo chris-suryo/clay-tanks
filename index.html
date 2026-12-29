@@ -4,6 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#322018" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Clay Tanks" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./tank-180.png" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <style>
+      html {
+        background-color: #322018;
+      }
+      body {
+        margin: 0;
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="preload" href="/plates/menu.webp" as="image" />
     <title>Clay Tanks</title>
@@ -17,7 +31,7 @@
       <div id="ui">
         <div class="shade">
           <h1 id="loading">Rolling the clay…</h1>
-          <a hidden id="recover" style="color:inherit;font-size:2.6cqw">Reload game</a>
+          <a hidden id="recover" style="color: inherit; font-size: 2.6cqw">Reload game</a>
         </div>
       </div>
       <div id="notice" role="status"></div>

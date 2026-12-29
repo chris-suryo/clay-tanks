@@ -485,8 +485,8 @@ button {
     opacity: 0.86;
   }
   #hud button[data-action='pause'] {
-    width: 5.8cqw;
-    height: 5.5cqw;
+    width: max(40px, 5.8cqw);
+    height: max(40px, 5.5cqw);
   }
   #hud .right {
     right: 1.6cqw;
@@ -821,4 +821,56 @@ h1,
 .card:has(#shake) .actions button {
   font-size: 1.7cqw;
   padding: 0.6cqw 1.2cqw;
+}
+
+/* Paint the whole window. Reserve the safe rectangle for controls and the arena. */
+html,
+body {
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+body {
+  background: transparent;
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  isolation: isolate;
+}
+@media (any-pointer: coarse), (display-mode: standalone) {
+  body::before {
+    content: '';
+    position: fixed;
+    inset: -6vmax;
+    background: center / cover var(--backdrop, url('/plates/menu.webp'));
+    filter: blur(2.6vmax) saturate(0.5) brightness(0.55);
+    z-index: -1;
+  }
+  #field.workshop {
+    box-shadow: none;
+    overflow: visible;
+  }
+  .workshop #bg {
+    scale: 1.055;
+    translate: 0 1.5%;
+    mask-image:
+      linear-gradient(to right, transparent, black 6%, black 94%, transparent),
+      linear-gradient(transparent, black 4%, black 96%, transparent);
+    mask-composite: intersect;
+  }
+  .workshop #home {
+    top: 45%;
+    width: 30%;
+    left: 35%;
+  }
+  .workshop #home button {
+    font-size: 2.65cqw;
+    height: 5.8cqw;
+    padding: 0;
+  }
+  .workshop #home:has(:nth-child(5)) button {
+    height: 5.08cqw;
+  }
+  #rotate {
+    background-color: #322018;
+  }
 }
