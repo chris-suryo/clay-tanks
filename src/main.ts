@@ -1,4 +1,4 @@
-import { clearLog, share, download, log, chooseMusic, music } from './lab'
+import { clearLog, share, download, log } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
@@ -35,7 +35,7 @@ const view = setup()
 if (view.software() || coarse.matches) initial.quality = 'fast'
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) initial.shake = 0
 const settings = load(),
-  sound = new Foley()
+  sound = new Foley(settings, say)
 if (!view.renderer) settings.quality = 'fast'
 const game = new Game(settings, save)
 const input = idle(),
@@ -62,7 +62,7 @@ const touch = new TouchControls(
     if (aim) input.aim = aim
     pointer = undefined
     input.fire = true
-    sound.wake(settings.muted)
+    sound.wake()
   },
   () => blur(),
 )
@@ -174,12 +174,12 @@ function pause() {
   if (delay > 0 || game.phase !== 'play') return
   panel = 'main'
   game.pause()
-  music(!game.paused)
+  if (game.paused) sound.interrupt()
+  else sound.resume()
   refresh()
 }
 function action(a: string) {
-  if (a !== 'music' && a !== 'pause') music(true)
-  sound.wake(settings.muted)
+  if (a !== 'pause') sound.resume()
   if (a !== 'next') sound.play('press')
   if (a !== 'screen') auto = count = 0
   switch (a) {
@@ -187,7 +187,7 @@ function action(a: string) {
       panel = 'lab'
       break
     case 'music':
-      chooseMusic(say)
+      sound.choose()
       return
     case 'share':
       share()
@@ -284,9 +284,20 @@ function action(a: string) {
       panel = 'main'
       game.restart()
       break
+    case 'track':
+      settings.track = settings.track === 'march' ? 'pulse' : 'march'
+      settings.musicOff = false
+      sound.select()
+      save()
+      break
+    case 'band':
+      settings.musicOff = !settings.musicOff
+      sound.resume()
+      save()
+      break
     case 'mute':
       settings.muted = !settings.muted
-      sound.wake(settings.muted)
+      sound.wake()
       save()
       break
     case 'quality':
@@ -308,9 +319,10 @@ function action(a: string) {
     case 'confirmReset':
       clearLog()
       Object.assign(settings, initial)
+      sound.select()
       save()
       resize()
-      sound.wake(settings.muted)
+      sound.wake()
       panel = 'settings'
       say('Local progress and settings cleared.')
       break
@@ -328,6 +340,11 @@ field.addEventListener('click', (e) => {
 })
 ui.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement
+  if (t.id === 'sfx' || t.id === 'musicVolume') {
+    settings[t.id] = t.valueAsNumber
+    sound.mix()
+    save()
+  }
   if (t.id === 'shake') {
     settings.shake = t.valueAsNumber
     el('amount').textContent = t.value === '0' ? 'Off' : t.value + '%'
@@ -344,7 +361,7 @@ document.addEventListener('fullscreenchange', () => {
   if (panel === 'settings') refresh()
 })
 function blur() {
-  music(false)
+  sound.interrupt()
   auto = 0
   if (count) {
     count = 0
@@ -447,7 +464,7 @@ field.addEventListener('pointerdown', (e) => {
     e.preventDefault()
     aim(e)
     held = input.fire = true
-    sound.wake(settings.muted)
+    sound.wake()
   }
 })
 window.addEventListener('pointerup', () => (held = false))
@@ -491,6 +508,7 @@ function frame(now: number) {
       input.mine = false
     }
     updateHUD()
+    sound.tread(game.player.distance, game.serial)
     for (const e of game.events) sound.play(e.type, e.kind === 'blue')
     if (game.phase !== lastPhase) {
       log(game, say)

@@ -39,7 +39,11 @@ export function overlay(g: Game, panel: Panel) {
   const classic = g.mode === 'classic',
     save = g.save
   const stage =
-    '<h2>' + (classic ? 'Classic' : 'Practice') + ' &nbsp;·&nbsp; Stage ' + num(g.stage + 1) + '</h2>'
+    '<h2>' +
+    (classic ? 'Classic' : 'Practice') +
+    ' &nbsp;·&nbsp; Stage ' +
+    num(g.stage + 1) +
+    '</h2>'
   const pilot = save.pilot ? '<span class="pilot"><i></i></span>' : ''
   const tally = Object.entries(g.tally)
     .map(
@@ -92,10 +96,14 @@ export function overlay(g: Game, panel: Panel) {
       title('Playtest') +
         table() +
         note(
-          'Last 200 results saved on this device. Sharing sends future mission, outcome, time, shots and elimination counts to this host until reload.',
+          location.hostname === '127.0.0.1'
+            ? 'Sharing sends future attempt counts to your local host until reload.'
+            : 'Last 200 results are stored on this device.',
         ) +
         row(
-          btn('share', sharing ? 'Stop sharing' : 'Share results'),
+          location.hostname === '127.0.0.1'
+            ? btn('share', sharing ? 'Stop sharing' : 'Share results')
+            : '',
           btn('export', 'Export'),
           btn('erase', 'Clear log'),
         ) +
@@ -111,8 +119,17 @@ export function overlay(g: Game, panel: Panel) {
         '</output></span><input aria-label="Screen shake" type="range" id="shake" min="0" max="100" value="' +
         save.shake +
         '"></label>' +
-        '<div class="option">Sound effects ' +
+        '<div class="option">Effects <input aria-label="Effects volume" id="sfx" type="range" value="' +
+        save.sfx +
+        '">' +
         btn('mute', save.muted ? 'Off' : 'On') +
+        '</div>' +
+        '<div class="option">Music <input aria-label="Music volume" id="musicVolume" type="range" value="' +
+        save.musicVolume +
+        '">' +
+        btn('band', save.musicOff ? 'Off' : 'On') +
+        '</div><div class="option">Soundtrack ' +
+        btn('track', save.track === 'march' ? 'Tin Parade ↔' : 'Night Shift ↔') +
         '</div>' +
         '<div class="option">Graphics ' +
         btn('quality', save.quality === 'fine' ? 'Fine' : 'Fast') +
@@ -148,7 +165,10 @@ export function overlay(g: Game, panel: Panel) {
             ? 'Continue from the start of this attempt.'
             : 'This run will end. Practice unlocks stay.',
         ) +
-        row(back, hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart')),
+        row(
+          back,
+          hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart'),
+        ),
     )
   if (panel === 'choose') {
     const tiles = levels
@@ -226,7 +246,10 @@ export function overlay(g: Game, panel: Panel) {
         ) +
         (g.level.hint && !(g.save.learned & (1 << g.stage)) ? note(g.level.hint) : '') +
         (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls : '') +
-        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
+        row(
+          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
+          hot('next', 'Start'),
+        ),
     )
   const hearts = note(g.lives === 1 ? 'One life left' : g.lives + ' lives left')
   if (g.phase === 'hit')
@@ -234,7 +257,10 @@ export function overlay(g: Game, panel: Panel) {
       stage +
         title('Squashed!') +
         (classic ? hearts : '') +
-        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Retry')),
+        row(
+          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
+          hot('next', 'Retry'),
+        ),
     )
   if (g.phase === 'clear')
     return card(
@@ -264,7 +290,7 @@ export function overlay(g: Game, panel: Panel) {
       title('All clear!') +
         pilot +
         totals +
-        note('You cleared all five missions!') +
+        note('You cleared all ten missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''

@@ -103,33 +103,3 @@ export function table() {
     '</tbody></table>'
   )
 }
-// Session only. The selected track stays in the browser.
-const track = new Audio()
-track.loop = true
-track.volume = 0.28
-export function chooseMusic(notice: (s: string) => void) {
-  if (track.src) {
-    track.pause()
-    URL.revokeObjectURL(track.src)
-    track.removeAttribute('src')
-    notice('Music off')
-    return
-  }
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'audio/*'
-  input.onchange = () => {
-    if (input.files?.[0]) {
-      track.src = URL.createObjectURL(input.files[0])
-      track
-        .play()
-        .then(() => notice('Music on · tap Music again to stop'))
-        .catch(() => notice('Tap again or try another audio file.'))
-    }
-  }
-  input.click()
-}
-export function music(on: boolean) {
-  if (!on) track.pause()
-  else if (track.src) void track.play().catch(() => {})
-}

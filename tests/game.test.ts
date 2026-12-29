@@ -218,7 +218,7 @@ test('classic progression, five-stage life budget, finale and win flag', () => {
     assert.equal(g.stage, i)
     for (const t of g.tanks.slice(1)) g.kill(t)
     g.step(idle())
-    assert.equal(g.lives, 3)
+    assert.equal(g.lives, i >= 4 ? 4 : 3)
     if (i < levels.length - 1) {
       g.next()
       g.next()
@@ -331,7 +331,8 @@ test('hint history round-trips and old saves load safely', () => {
   assert.equal(old.unlocked, 5)
   assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
 })
-test('no field powerups in the five-room experiment', () => assert.ok(levels.every((l) => !l.pickup)))
+test('no field powerups in the ten-room experiment', () =>
+  assert.ok(levels.every((l) => !l.pickup)))
 test('every enemy appears and has the specified shot', () => {
   const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
   assert.equal(kinds.size, 8)
@@ -341,7 +342,10 @@ test('every enemy appears and has the specified shot', () => {
     const t = g.tanks[1]
     Object.assign(t, { kind, x: 10, y: 6, aim: 0 })
     g.shoot(t)
-    assert.equal(g.shots[0].bounces, ['ivory', 'brown'].includes(kind) ? 0 : kind === 'plum' ? 2 : 1)
+    assert.equal(
+      g.shots[0].bounces,
+      ['ivory', 'brown'].includes(kind) ? 0 : kind === 'plum' ? 2 : 1,
+    )
     assert.equal(g.shots[0].hot, ['coal', 'ivory'].includes(kind))
   }
 })
@@ -402,7 +406,7 @@ test('habit memory follows Continue, stays out of Practice and resets on new cam
   assert.equal(g.habits.samples, 0)
 })
 test('idle players cannot win and mines do not eliminate their owners at spawn', () => {
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < levels.length; i++) {
     const g = play(i)
     advance(g, 24)
     assert.equal(g.stats.self, 0)
@@ -418,7 +422,7 @@ test('player-triggered enemy mines are credited to the player', () => {
   assert.equal(g.stats.self, 0)
 })
 test('all paint stays open, hats follow milestones, victory retires the save', () => {
-  const g = play(4)
+  const g = play(9)
   for (const t of g.active.slice(1)) g.kill(t)
   g.step(idle())
   assert.equal(g.save.run, null)
@@ -441,7 +445,7 @@ test('malformed storage cannot unlock a hat or resume a locked mission', () => {
   assert.equal(copy.run, null)
 })
 test('last life reload rewinds each checkpoint and preserves unlocks on restart', () => {
-  for (const stage of [0]) {
+  for (const stage of [0, 5]) {
     const g = play(stage)
     g.tally = { amber: stage }
     if (stage === 0) g.tally = {}
@@ -465,4 +469,16 @@ test('last life reload rewinds each checkpoint and preserves unlocks on restart'
     assert.equal(copy.stage, 0)
     assert.equal(copy.save.unlocked, stage + 5)
   }
+})
+test('legacy five winner retains hats and unlocks Crosswind on the same origin', () => {
+  const s = load({ getItem: () => JSON.stringify({ unlocked: 5, won: true, hat: 9, muted: true }) })
+  assert.equal(s.unlocked, 6)
+  assert.equal(s.hat, 9)
+  assert.ok(s.musicOff)
+  const copy = load({
+    getItem: () => JSON.stringify({ ...s, musicVolume: 500, sfx: -20, track: 'invalid' }),
+  })
+  assert.equal(copy.musicVolume, 100)
+  assert.equal(copy.sfx, 0)
+  assert.equal(copy.track, 'march')
 })

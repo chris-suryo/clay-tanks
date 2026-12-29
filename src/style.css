@@ -874,3 +874,17 @@ body {
     background-color: #322018;
   }
 }
+.card:has(#musicVolume) {
+  gap: 0.7cqw;
+  padding-block: 1.25cqw;
+}
+.card:has(#musicVolume) .option button {
+  min-height: 3.96cqw;
+}
+.card:has(table) {
+  gap: 0.6cqw;
+}
+.card:has(table) td,
+.card:has(table) th {
+  padding-block: 0.16cqw;
+}

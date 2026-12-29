@@ -5,7 +5,7 @@ const data = (file, mime) => 'data:' + mime + ';base64,' + read('dist/' + file).
 const images = {}
 for (const name of readdirSync('dist/plates'))
   if (
-    /^(?:[0-4]|cover[0-4]|piece[1-9]|blue|menu|amber|coal|red|mint|ivory|plum|brown|gold|extras)\.webp$/.test(
+    /^(?:[0-9]|cover[0-9]|piece[1-9]|blue|menu|amber|coal|red|mint|ivory|plum|brown|gold|extras)\.webp$/.test(
       name,
     )
   )
@@ -24,7 +24,7 @@ const js = await build({
           let s = read(path, 'utf8')
             .replace("import './style.css'", '')
             .replaceAll(/'\.\/plates\/' \+ (.*?) \+ '\.webp'/g, 'pictures[$1]')
-            .replace("'./clear.mp3'", JSON.stringify(data('clear.mp3', 'audio/mpeg')))
+            .replace("'./' + name + '.mp3'", "tracks[name]")
             .replace(/\.\/plates\/' \+\s*([ki]) \+\s*'\.webp/g, "' + pictures[$1] + '")
             .replace("./plates/piece' + save.hat + '.webp", "' + pictures['piece'+save.hat] + '")
             .replace("btn('share', sharing ? 'Stop sharing' : 'Share results')", "''")
@@ -38,6 +38,7 @@ const js = await build({
 })
 const css = read('dist/assets/' + readdirSync('dist/assets').find((x) => x.endsWith('.css')), 'utf8')
   .replaceAll('../plates/blue.webp', images.blue)
+  .replaceAll('../plates/menu.webp', images.menu)
   .replace(
     /url\(\.\/([^)]+\.woff2?)\)/g,
     (_, name) => 'url(' + data('assets/' + name, 'font/' + name.split('.').pop()) + ')',
@@ -50,7 +51,7 @@ let html = read('dist/index.html', 'utf8')
     '</body>',
     () =>
       '<script>const pictures=' +
-      JSON.stringify(images) +
+      JSON.stringify(images) + ',tracks=' + JSON.stringify(Object.fromEntries(['clear','march','pulse'].map(k=>[k,data(k+'.mp3','audio/mpeg')]))) +
       ';' +
       js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') +
       '</script></body>',
@@ -58,4 +59,4 @@ let html = read('dist/index.html', 'utf8')
 const license = readdirSync('dist/licenses')
   .map((n) => read('dist/licenses/' + n, 'utf8'))
   .join('\n')
-writeFileSync('Clay-Tanks-Alpha-2.html', html + '<!--' + license.replaceAll('--', '—') + '-->')
+writeFileSync('Clay-Tanks-Alpha-2.2.html', html + '<!--' + license.replaceAll('--', '—') + '-->')

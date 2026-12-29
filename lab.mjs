@@ -2,14 +2,15 @@
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, renameSync, existsSync, readdirSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
-const counters = process.env.CLAY_DATA || '.clay-stats.json'
+const counters = process.env.CLAY_DATA || '.clay-stats-ten.json'
 const token = process.env.CLAY_ADMIN || randomBytes(20).toString('hex')
-const rooms = ['Split Rail', 'Salt Flats', 'Cut Through', 'Cold Storage', 'The Citadel']
+const rooms = ['Split Rail', 'Salt Flats', 'Cut Through', 'Cold Storage', 'The Citadel','Crosswind','Salt Quarry','Switchback','Pinwheel','Black Guard']
 const totals = existsSync(counters)
   ? JSON.parse(readFileSync(counters, 'utf8'))
   : rooms.map(() => ({ tries: 0, wins: 0, ticks: 0, shots: 0, kills: 0, self: 0, friendly: 0 }))
 const types = {
   html: 'text/html',
+  png:'image/png', webmanifest:'application/manifest+json',
   css: 'text/css',
   js: 'text/javascript',
   svg: 'image/svg+xml',
@@ -87,7 +88,7 @@ const http = createServer(async (req, res) => {
         !['hit', 'clear', 'over', 'victory'].includes(r.result) ||
         !Number.isInteger(r.stage) ||
         r.stage < 1 ||
-        r.stage > 5
+        r.stage > rooms.length
       )
         return end(400)
       const n = r.stage - 1,
@@ -96,7 +97,7 @@ const http = createServer(async (req, res) => {
         if (
           !Number.isSafeInteger(r[k]) ||
           r[k] < 0 ||
-          r[k] > (k === 'ticks' ? 1e7 : k === 'shots' ? 1e5 : 6)
+          r[k] > (k === 'ticks' ? 1e7 : k === 'shots' ? 1e5 : 8)
         )
           return end(400)
         v[k] += r[k]

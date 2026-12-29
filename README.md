@@ -1,20 +1,20 @@
-# Clay Tanks · Alpha 2 / Five
+# Clay Tanks · Alpha 2.2 / Ten
 
-Experimental five-mission branch off 5548d716. Independent of the live 20-stage edition. No account, external analytics provider or hosted database required. See CREDITS.md for original asset sources. Earlier QA.md, BETA-AUDIT.md, STATUS.md and BACKLOG.md describe the previous game. Earlier smoke, flow, window, audit, fault, layout and stress scripts target its maps and saves. Use the commands below for Five.
+Ten-mission preview from Alpha 2.1 plus mobile fix 531ad00. [Review the new arenas](review/arenas.jpg) and [audio controls](review/settings.png). Independent of the live 20-stage edition. No account, external analytics provider or hosted database required. See CREDITS.md for original asset sources. Earlier QA.md, BETA-AUDIT.md, STATUS.md and BACKLOG.md describe the previous game. Earlier smoke, flow, window, audit, fault, layout and stress scripts target its maps and saves. Use the commands below for this build.
 
 ## Play
 
 Use Node 22.12+ or 24. Run `npm ci && npm run build && npm run lab`, or just `node lab.mjs` from the extracted folder with the included dist. Open http://127.0.0.1:4194/. For the standalone edition open the downloaded HTML in a desktop browser. If local file policy blocks it or browser storage is unavailable, use the server. Run `node offline.mjs` after building to recreate the single page.
 
-Classic starts with three lives. Clear all five to win. No field pickups or extra hearts. Retries keep eliminated enemies and broken cover, then a full restart resets tactical memory. Continue restores the last recorded briefing or retry. Practice isolates progress. Alpha 1 browser saves are untouched. Use arrows or WASD, mouse aim, click or hold to shoot, Space to mine and Esc to pause. In landscape use the stick to drive and tap off the stick or drag then release to shoot.
+Classic starts with three lives. Clear five for a life and a checkpoint. Clear ten to win. No field pickups or extra hearts. Retries keep eliminated enemies and broken cover, then a full restart resets tactical memory. Continue restores the last recorded briefing or retry. Practice isolates progress. Alpha 1 browser saves are untouched. Use arrows or WASD, mouse aim, click or hold to shoot, Space to mine and Esc to pause. In landscape use the stick to drive and tap off the stick or drag then release to shoot.
 
-In Settings → Playtest, choose Music to play a local audio file at low volume. Tap again to stop. File bytes stay in the browser and the choice expires on reload. No new music ships with this test. The existing short victory cue remains.
+In Settings → Playtest, choose Music to play a local audio file at low volume. Tap again to stop. File bytes stay in the browser and the choice expires on reload. The first tap starts Tin Parade. In Settings, tap the track to switch to Night Shift, or adjust Music and Effects separately. The existing short victory cue remains.
 
 ## Data and consent
 
 Each completed attempt records up to 200 recent entries per browser in total, with stage, outcome, duration, movement, shot and elimination counts and observed campaign tendencies. Playtest → Export downloads JSON. Clear log deletes local history and disables sharing. A new campaign resets enemy learning without deleting the evaluation log.
 
-Optional collector in lab.mjs binds only to loopback. Open /dashboard with username tester and the generated terminal password. Use a separate browser profile for players. Sharing is off by default, expires on reload and sends only future stage, result, simulation ticks, shots and elimination counts to the same host. No names, raw inputs, sound files or persistent identifiers are included. Aggregate totals live in .clay-stats.json outside dist. Stop the host and remove that file to clear the aggregate. Do not put CLAY_DATA inside dist. The standalone edition has no sharing. The static Vite preview has no collector. The lab server is for trusted testing. Public multi-user hosting needs HTTPS, authenticated access, persistent storage, abuse controls and a privacy/retention decision. No external collector has been provisioned.
+Optional collector in lab.mjs binds only to loopback. Open /dashboard with username tester and the generated terminal password. Use a separate browser profile for players. Sharing is off by default, expires on reload and sends only future stage, result, simulation ticks, shots and elimination counts to the same host. No names, raw inputs, sound files or persistent identifiers are included. Aggregate totals live in .clay-stats-ten.json outside dist. Stop the host and remove that file to clear the aggregate. Do not put CLAY_DATA inside dist. The standalone edition has no sharing. The static Vite preview has no collector. The lab server is for trusted testing. Public multi-user hosting needs HTTPS, authenticated access, persistent storage, abuse controls and a privacy/retention decision. No external collector has been provisioned.
 
 ## Validation
 
@@ -23,6 +23,9 @@ With Chromium installed at /usr/bin/chromium or CHROME_PATH set, run after build
     mkdir -p captures
     npm test
     npm run replay
+    node tests/mix.mjs
+    node tests/phone.mjs
+    node tests/interruption.mjs
     node tests/lab.mjs
     npm run trials
     python3 tests/report.py
@@ -31,4 +34,12 @@ Run `npm run balance -- --record` only when deliberately rebuilding the determin
 
 ## Interpretation
 
-The game learns from sightings at 5 Hz. Edge play, stationary time and lateral dodges bias flanking and lead. AI uses short shared memory, line-of-sight, staggered attacks and a search pattern. No training service. These are bounded statistical heuristics. Teams can still hit moving allies. Enemy mine kills triggered by a player pellet are credited to the player. No boss or new multiplayer mode. Test the step from 2 to 3, holding spawn on 4 and how many lives you need for 5. Test desktop and phone separately. Browser emulation does not establish Safari or physical performance.
+The game learns from sightings at 5 Hz. Edge play, stationary time and lateral dodges bias flanking and lead. AI uses short shared memory, line-of-sight, staggered attacks and a search pattern. No training service. These are bounded statistical heuristics. Teams can still hit moving allies. Enemy mine kills triggered by a player pellet are credited to the player. Black Guard pairs two elite black tanks with six escorts under the usual one-hit rules. Test the step from 2 to 3, holding spawn on 4 and how many lives you need for 5. Test desktop and phone separately. Browser emulation does not establish Safari or physical performance.
+
+## Alpha 2.2 checks
+
+The original five layouts and input tapes still pass. The full Chromium replay used keyboard and mouse with a controlled frame clock from a clean profile through Classic victory and ten Practice unlocks. The recording controller with campaign memory cleared 8, 10, 3, 3 and 1 of 18 attempts in rooms 6–10 respectively. This indicates an easier opening after the checkpoint and a steep finish. The controller has perfect information. These results do not estimate human win rates.
+
+35 tests passed, including checkpoint reloads, old saves, settings and hostile input. Browser checks covered portrait interruption, two-touch cancellation, safe-area layout, both loops, silence when muted, source starts, output samples, the victory cue and audio recovery. The mix check uses a forced outcome for the cue. The audio tests measure browser output digitally. Physical speaker quality, silent switch behavior, Safari Home Screen relaunch and hardware performance need device testing.
+
+Saves stay in the browser on each preview origin. An existing five-stage winner on the same origin keeps hats and unlocks Practice 6. A new preview hostname starts fresh. No private collector is deployed.

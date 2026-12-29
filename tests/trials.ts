@@ -13,7 +13,7 @@ for (const [stage, l] of levels.entries()) {
       const seed = 773 + 100 * stage + n
       let state = seed
       const rng = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
-      const g = new Game({ ...initial, unlocked: 5 })
+      const g = new Game({ ...initial, unlocked: levels.length })
       g.start('practice', stage)
       g.next()
       const input = idle(),

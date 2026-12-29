@@ -1,15 +1,154 @@
+import type { Save } from './save'
 import type { FX } from './game'
 // Original synthesized foley and a short recorded brass cue.
 export class Foley {
+  constructor(
+    private settings: Save,
+    private notify: (s: string) => void,
+  ) {}
+  private band?: GainNode
+  private source?: AudioBufferSourceNode
+  private fade?: GainNode
+  private stopTrack() {
+    if (this.ctx && this.source && this.fade) {
+      this.fade.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015)
+      this.source.stop(this.ctx.currentTime + 0.1)
+    }
+    this.source = undefined
+    this.fade = undefined
+  }
+  private current = ''
+  private local?: HTMLAudioElement
+  private enabled = true
+  private nextTread = 0
+  private lastDistance = 0
+  private serial = -1
+  private quietUntil = 0
+  private failed = ''
+  private scoreCache = new Map<string, Promise<AudioBuffer>>()
+  private read(name: string) {
+    const ctx = this.ctx!
+    return fetch('./' + name + '.mp3')
+      .then((r) => {
+        if (!r.ok) throw Error()
+        return r.arrayBuffer()
+      })
+      .then((buf) => ctx.decodeAudioData(buf))
+  }
+  mix() {
+    const ctx = this.ctx
+    if (!ctx || !this.master || !this.band) return
+    const s = this.settings,
+      t = ctx.currentTime
+    this.master.gain.setTargetAtTime(s.muted ? 0 : s.sfx * 0.0045, t, 0.012)
+    const level = this.enabled && !s.musicOff ? s.musicVolume * 0.006 : 0
+    const g = this.band.gain
+    g.cancelScheduledValues(t)
+    g.setTargetAtTime(t < this.quietUntil ? level * 0.25 : level, t, 0.04)
+    if (t < this.quietUntil) g.setTargetAtTime(level, this.quietUntil, 0.2)
+    if (
+      !this.enabled ||
+      s.musicOff ||
+      this.local ||
+      !level ||
+      this.current === s.track ||
+      this.failed === s.track
+    )
+      return
+    const name = (this.current = s.track)
+    if (!this.scoreCache.has(name)) this.scoreCache.set(name, this.read(name))
+    this.scoreCache
+      .get(name)!
+      .then((buffer) => {
+        if (this.current !== name || this.local) return
+        const node = ctx.createBufferSource()
+        node.loop = true
+        node.buffer = buffer
+        const fade = ctx.createGain()
+        fade.gain.value = 0
+        fade.gain.setTargetAtTime(1, ctx.currentTime, 0.04)
+        node.connect(fade).connect(this.band!)
+        this.stopTrack()
+        this.fade = fade
+        this.source = node
+        node.start()
+      })
+      .catch(() => {
+        this.scoreCache.delete(name)
+        if (this.current === name) {
+          this.current = ''
+          this.failed = name
+          this.notify('Music unavailable. Try switching tracks.')
+        }
+      })
+  }
+  interrupt() {
+    this.enabled = false
+    this.local?.pause()
+    this.mix()
+    if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {})
+  }
+  resume() {
+    this.enabled = true
+    this.wake()
+    if (this.local?.paused && !this.settings.musicOff) void this.local.play().catch(() => {})
+  }
+  select() {
+    this.failed = ''
+    if (this.local) {
+      this.local.pause()
+      URL.revokeObjectURL(this.local.src)
+      this.local = undefined
+    }
+    this.mix()
+  }
+  choose() {
+    if (this.local) {
+      this.select()
+      this.notify('Built-in music')
+      return
+    }
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'audio/*'
+    input.onchange = () => {
+      if (!input.files?.[0] || !this.ctx || !this.band) return
+      const song = (this.local = new Audio(URL.createObjectURL(input.files[0])))
+      song.loop = true
+      this.current = ''
+      this.stopTrack()
+      this.ctx.createMediaElementSource(song).connect(this.band)
+      this.resume()
+      song
+        .play()
+        .then(() => this.notify('Local track selected'))
+        .catch(() => {
+          this.select()
+          this.notify('Try another file.')
+        })
+    }
+    input.click()
+  }
+  tread(distance: number, serial: number) {
+    if (serial !== this.serial) {
+      this.serial = serial
+      this.lastDistance = 0
+    }
+    if (!this.ctx || distance - this.lastDistance < 0.32 || this.ctx.currentTime < this.nextTread)
+      return
+    this.nextTread = this.ctx.currentTime + 0.088
+    this.lastDistance = distance
+    this.play('tread')
+  }
   cue?: AudioBuffer
   ctx?: AudioContext
   master?: GainNode
   noise?: AudioBuffer
   private unavailable = false
-  wake(muted: boolean) {
+  wake() {
     if (this.unavailable) return
     try {
-      this.activate(muted)
+      this.activate()
     } catch {
       // Some embedded browsers expose AudioContext but reject construction.
       this.unavailable = true
@@ -18,15 +157,26 @@ export class Foley {
       this.master = undefined
     }
   }
-  private activate(muted: boolean) {
+  private activate() {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const a = (this.ctx = new AudioContext())
       this.master = a.createGain()
-      this.master.connect(a.destination)
-      fetch('./clear.mp3')
-        .then((r) => r.arrayBuffer())
-        .then((data) => a.decodeAudioData(data))
+      this.master.gain.value = 0
+      this.band = a.createGain()
+      this.band.gain.value = 0
+      const limiter = a.createDynamicsCompressor()
+      limiter.threshold.value = -10
+      limiter.knee.value = 6
+      limiter.ratio.value = 16
+      limiter.attack.value = 0.002
+      limiter.release.value = 0.14
+      const trim = a.createGain()
+      trim.gain.value = 0.82
+      this.master.connect(limiter)
+      this.band.connect(limiter)
+      limiter.connect(trim).connect(a.destination)
+      this.read('clear')
         .then((buf) => (this.cue = buf))
         .catch(() => {})
       this.noise = a.createBuffer(1, a.sampleRate * 0.51, a.sampleRate)
@@ -35,12 +185,12 @@ export class Foley {
     }
     if (this.ctx.state !== 'running' && this.ctx.state !== 'closed')
       void this.ctx.resume().catch(() => {})
-    this.master!.gain.value = muted ? 0 : 0.34
+    this.mix()
   }
-  play(event: FX['type'] | 'press' | 'win' | 'lost' | 'go', blue = false) {
+  play(event: FX['type'] | 'press' | 'win' | 'lost' | 'go' | 'tread', blue = false) {
     const a = this.ctx,
       out = this.master
-    if (!a || !out || !out.gain.value) return
+    if (!a || !out || this.settings.muted || !this.settings.sfx) return
     const pitch = 0.97 + 0.06 * Math.random()
     function puff(
       from: number,
@@ -79,12 +229,17 @@ export class Foley {
       }
     }
     switch (event) {
+      case 'tread':
+        puff(153, 63, 0.09, 0.13)
+        puff(940, 180, 0.105, 0.175, true, 0, this.noise)
+        puff(255, 87, 0.052, 0.064, false, 0.041)
+        break
       case 'pickup':
         puff(380, 1740, 0.29, 0.48)
         puff(5400, 1200, 0.22, 0.13, true, 0, this.noise)
         break
       case 'fire':
-        puff(120, 37, 0.24, 0.55)
+        puff(blue ? 176 : 120, 37, 0.24, 0.55)
         puff(1800, 320, 0.075, 0.38, true, 0.064, this.noise)
         puff(blue ? 364 : 232, 54, 0.184, 0.74)
         puff(3400, 260, 0.14, 0.58, true, 0, this.noise)
@@ -105,7 +260,8 @@ export class Foley {
           puff(218 + Math.random() * 253, 51, 0.117, 0.301, false, 0.065 + Math.random() * 0.186)
         break
       case 'pop':
-        puff(522, 182, 0.096, 0.344)
+        puff(1330, 250, 0.083, 0.36, true, 0, this.noise)
+        puff(522, 99, 0.13, 0.38)
         break
       case 'place':
         puff(2600, 340, 0.12, 0.32, true, 0.04, this.noise)
@@ -123,6 +279,12 @@ export class Foley {
         puff(171, 541, 0.24, 0.37)
         break
       case 'win':
+        this.quietUntil = a.currentTime + 2
+        this.mix()
+        if (!this.cue) {
+          puff(370, 550, 0.15, 0.52)
+          puff(560, 780, 0.26, 0.4, false, 0.12)
+        }
         if (this.cue) {
           const source = a.createBufferSource()
           source.buffer = this.cue

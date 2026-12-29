@@ -11,7 +11,7 @@ export type Run = {
   broken: number[]
   taken: boolean
 }
-export const milestones = [0, 1, 2, 3, 4, 5, 5, 5, 5, 5]
+export const milestones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]
 export function earned(save: Save) {
   return milestones.filter((n) => n < save.unlocked || save.won).length
 }
@@ -57,6 +57,10 @@ export type Save = {
   shake: number
   quality: 'fine' | 'fast'
   muted: boolean
+  sfx: number
+  musicVolume: number
+  musicOff: boolean
+  track: 'march' | 'pulse'
   won: boolean
 }
 export const initial: Save = {
@@ -69,14 +73,24 @@ export const initial: Save = {
   shake: 70,
   quality: 'fine',
   muted: false,
+  sfx: 75,
+  musicVolume: 48,
+  musicOff: false,
+  track: 'march',
   won: false,
 }
 export const key = 'clay-tanks.five.v1'
 export function load(storage?: Pick<Storage, 'getItem'>): Save {
   try {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
-    const unlocked = Number.isInteger(v.unlocked) ? Math.max(1, Math.min(levels.length, v.unlocked)) : 1
+    let unlocked = Number.isInteger(v.unlocked)
+      ? Math.max(1, Math.min(levels.length, v.unlocked))
+      : 1
     const run = readRun(v.run)
+    // Same-origin five-mission winners keep their hats and unlock the new checkpoint.
+    if (v.won === true && unlocked === 5 && v.track === undefined) unlocked = 6
+    const volume = (x: unknown, fallback: number) =>
+      typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : fallback
     return {
       run: run && run.stage < unlocked ? run : null,
       paint: [1, 2, 3].includes(v.paint) ? v.paint : 0,
@@ -93,6 +107,10 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       shake: Number.isFinite(v.shake) ? Math.max(0, Math.min(100, v.shake)) : initial.shake,
       quality: v.quality === 'fast' || v.quality === 'fine' ? v.quality : initial.quality,
       muted: v.muted === true,
+      sfx: volume(v.sfx, initial.sfx),
+      musicVolume: volume(v.musicVolume, initial.musicVolume),
+      musicOff: v.musicOff === true || (v.musicOff === undefined && v.muted === true),
+      track: v.track === 'pulse' ? 'pulse' : 'march',
       won: v.won === true,
     }
   } catch {
