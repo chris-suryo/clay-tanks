@@ -781,3 +781,44 @@ h1,
     filter: brightness(0.92);
   }
 }
+#home button,
+.card,
+.card h1,
+.card h2,
+.card button,
+.card p,
+#hud {
+  font-family: system-ui, sans-serif;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+#home button.hot {
+  background: linear-gradient(#c97143, #a14324);
+  color: #fff7ea;
+}
+.card table {
+  width: 100%;
+  font: 600 1.52cqw system-ui;
+  border-collapse: collapse;
+}
+.card tr + tr {
+  border-top: 1px solid #b76c3238;
+}
+.card th,
+.card td {
+  padding: 0.34cqw;
+  text-align: right;
+}
+.card th:first-child {
+  text-align: left;
+}
+.card:has(table) p {
+  max-width: 42cqw;
+  font-size: 1.45cqw;
+  line-height: 1.3;
+}
+.card:has(table) button,
+.card:has(#shake) .actions button {
+  font-size: 1.7cqw;
+  padding: 0.6cqw 1.2cqw;
+}

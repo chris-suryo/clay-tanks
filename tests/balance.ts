@@ -1,3 +1,5 @@
+import { blank } from '../src/tactics'
+let learned = blank()
 // A deliberately simple directional controller for deterministic pacing probes.
 // It has perfect information, fixed reaction intervals and no special powers.
 import { Game, idle, STEP } from '../src/game'
@@ -16,6 +18,7 @@ const tapes: { name: string; ticks: number; actions: Action[] }[] = []
 function trial(stage: number, pattern: number) {
   const g = new Game({ ...initial, unlocked: levels.length })
   g.start('practice', stage)
+  if (record) g.habits = { ...learned }
   g.next()
   const actions: Action[] = []
   const i = idle(),
@@ -105,13 +108,13 @@ function trial(stage: number, pattern: number) {
         (dx > 0 ? W - p.x : p.x) / Math.abs(dx),
         (dy > 0 ? H - p.y : p.y) / Math.abs(dy),
       )
-      const x = 640 + ((p.x + length * dx - W / 2) * 1280) / 24.1
+      const x = 640 + ((p.x + length * dx - W / 2) * 1280) / 28.2
       const y =
         360 +
         (((p.y + length * dy - H / 2) * Math.sin((54 * Math.PI) / 180) -
           0.78 * Math.cos((54 * Math.PI) / 180)) *
           1280) /
-          24.1
+          28.2
       assert.ok(Number.isFinite(x) && Number.isFinite(y))
       actions.push([frame, i.x, i.y, +x.toFixed(4), +y.toFixed(4), +i.fire, +i.mine])
     }
@@ -124,23 +127,25 @@ function trial(stage: number, pattern: number) {
     result: g.phase === 'clear' ? 'clear' : g.phase === 'hit' ? 'hit' : 'timeout',
     seconds: g.elapsed,
     ticks: g.tick,
+    habits: g.habits,
     actions,
     shots,
   }
 }
 for (const [i, l] of levels.entries()) {
-  const runs = Array.from({ length: 6 }, (_, p) => trial(i, p))
+  const runs = Array.from({ length: 18 }, (_, p) => trial(i, p))
   const wins = runs.filter((r) => r.result === 'clear')
   const deaths = runs.filter((r) => r.result === 'hit')
   if (record) {
     const best = wins.sort((a, b) => a.ticks - b.ticks)[0]
     assert.ok(best, 'No solution found for ' + l.name)
+    learned = best.habits
     tapes.push({ name: l.name, ticks: best.ticks, actions: best.actions })
   }
   console.log(
     String(i + 1).padStart(2, '0'),
     l.name.padEnd(16),
-    wins.length + '/6 clears',
+    wins.length + '/18 clears',
     wins.map((r) => r.seconds.toFixed(1) + 's/' + r.shots).join(' '),
     'deaths',
     deaths.length,

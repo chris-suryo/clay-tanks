@@ -261,17 +261,17 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     set = sets[biome],
     r = random(147 + index * 33)
   reseed(index * 723)
-  const base = group(scene, -10, 0, -6)
+  const base = group(scene, -12, 0, -7)
   const { moss, flower, tree, rock, sprig } = flora(base, biome, index + 8791)
-  const below = bar(base, set.bed, 10, -0.561, 6, 45, 1, 34, 0.46, 0.025)
+  const below = bar(base, set.bed, 12, -0.561, 7, 45, 1, 34, 0.46, 0.025)
   below.castShadow = false
   const floor = piece(
     base,
-    new T.PlaneGeometry(20.68, 12.68, 120, 80).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(24.68, 14.68, 120, 80).rotateX(-Math.PI / 2),
     set.ground,
-    10,
+    12,
     -0.015,
-    6,
+    7,
     0.012,
   )
   floor.castShadow = false
@@ -328,13 +328,13 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     shadow(base, x, z, w * 1.52 + 0.57, d * 1.56 + 0.48, 0.76)
   }
   for (const s of [-1, 1]) {
-    const x = 10 + s * 10.4,
-      z = 6 + s * 6.4
-    for (let i = 0; i < 6; i++) rim(1.66 + i * 3.333, z, 3.35, 0.84)
-    for (let i = 0; i < 4; i++) rim(x, 1.5 + i * 3, 0.84, 3.02)
-    for (const zz of [-0.32, 12.32]) rim(x, zz, 1.16, 1.1)
-    for (let i = 0; i < 42; i++) moss(i * 0.56 - 1.45, z + s * (0.99 + r() * 0.86), 0.83 + r() * 0.84)
-    for (let i = 0; i < 25; i++) moss(x + s * (1 + r()), i * 0.64 - 1.6, 0.88 + r() * 0.92)
+    const x = 12 + s * 12.4,
+      z = 7 + s * 7.4
+    for (let i = 0; i < 8; i++) rim(1.5 + i * 3, z, 3.02, 0.84)
+    for (let i = 0; i < 4; i++) rim(x, 1.75 + i * 3.5, 0.84, 3.52)
+    for (const zz of [-0.32, 14.32]) rim(x, zz, 1.16, 1.1)
+    for (let i = 0; i < 50; i++) moss(i * 0.56 - 1.45, z + s * (0.99 + r() * 0.86), 0.83 + r() * 0.84)
+    for (let i = 0; i < 28; i++) moss(x + s * (1 + r()), i * 0.64 - 1.6, 0.88 + r() * 0.92)
     for (let i = 0; i < 7; i++) {
       const u = i * 3 + r() * 1.5,
         v = z + s * (0.87 + r() * 0.5)
@@ -352,25 +352,25 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
       flower(u + 0.36 * s, v + 1.26, 0.74)
     }
     tree(x + s * 1.18, 1.2, 1.08)
-    tree(x + s * 1.46, 12.99, 1.34)
-    for (const edge of [0, 20]) {
+    tree(x + s * 1.46, 14.99, 1.34)
+    for (const edge of [0, 24]) {
       for (let j = 0; j < 7; j++)
         moss(
           edge + (edge === 0 ? 1 : -1) * (0.22 + j * 0.24),
-          6 + s * (5.93 - r() * 0.22),
+          7 + s * (6.93 - r() * 0.22),
           0.4 + r() * 0.32,
         )
-      flower(edge + (edge === 0 ? 0.68 : -0.68), 6 + s * 5.49, 0.78)
+      flower(edge + (edge === 0 ? 0.68 : -0.68), 7 + s * 6.49, 0.78)
       for (let j = 0; j < 4; j++)
-        moss(edge + (edge === 0 ? 1 : -1) * r() * 0.14, 6 + s * (5.8 - j * 0.33), 0.52)
+        moss(edge + (edge === 0 ? 1 : -1) * r() * 0.14, 7 + s * (6.8 - j * 0.33), 0.52)
     }
     for (let j = 0; j < 5; j++)
-      moss(7 + s * 2.4 + j * 0.28, 6 + s * (6 - r() * 0.16), 0.36 + r() * 0.23)
+      moss(7 + s * 2.4 + j * 0.28, 7 + s * (7 - r() * 0.16), 0.36 + r() * 0.23)
   }
   for (let i = 0; i < 155; i++) {
-    const x = r() * 20,
-      z = r() * 12
-    if (Math.min(x, z, 20 - x, 12 - z) > 0.94 && r() < 0.6) continue
+    const x = r() * 24,
+      z = r() * 14
+    if (Math.min(x, z, 24 - x, 14 - z) > 0.94 && r() < 0.6) continue
     const size = r() * 0.064 + 0.018
     ball(
       base,

@@ -21,3 +21,4 @@ test-results/
 *.p12
 *.pfx
 .DS_Store
+.clay-stats*

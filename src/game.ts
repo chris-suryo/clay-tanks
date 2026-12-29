@@ -1,3 +1,4 @@
+import { blank, sanitized, Squad, safe } from './tactics'
 import { levels, W, H, type Enemy } from './levels'
 import {
   Routes,
@@ -26,6 +27,7 @@ export type Tank = Point & {
   cool: number
   burst?: boolean
   trap?: number
+  escapeUntil?: number
   wind: number
   heading: number
   strafe: number
@@ -42,7 +44,7 @@ export type Shot = Point & {
   armed: boolean
   age: number
 }
-export type Mine = Point & { enemy?: boolean; ttl: number; gone: boolean }
+export type Mine = Point & { owner?: number; enemy?: boolean; ttl: number; gone: boolean }
 export type FX = Point & {
   type: 'pickup' | 'fire' | 'bounce' | 'pop' | 'boom' | 'place' | 'crack' | 'blast' | 'beep'
   kind?: Kind
@@ -53,13 +55,13 @@ export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'vict
 export const idle = (): Input => ({ x: 0, y: 0, aim: { x: 15, y: 4 }, fire: false, mine: false })
 const specs = {
   brown: { speed: 0, shot: 4, delay: 3.5, wind: 0.82 },
-  gold: { speed: 2.1, shot: 4, delay: 3, wind: 0.65 },
+  gold: { speed: 2.65, shot: 5.9, delay: 3, wind: 0.65 },
   ivory: { speed: 0, shot: 10, delay: 3.5, wind: 0.9 },
-  coal: { speed: 2, shot: 8, delay: 2.8, wind: 0.74 },
-  amber: { speed: 0, shot: 4.65, delay: 3.2, wind: 0.82 },
-  red: { speed: 1.68, shot: 5.3, delay: 2.5, wind: 0.64 },
-  mint: { speed: 2.04, shot: 5.7, delay: 2.35, wind: 0.56 },
-  plum: { speed: 0, shot: 6.35, delay: 2.65, wind: 0.66 },
+  coal: { speed: 2.95, shot: 8.7, delay: 2.8, wind: 0.74 },
+  amber: { speed: 0, shot: 6.3, delay: 3.2, wind: 0.82 },
+  red: { speed: 2.68, shot: 6.6, delay: 2.5, wind: 0.64 },
+  mint: { speed: 2.87, shot: 7.2, delay: 2.35, wind: 0.56 },
+  plum: { speed: 0, shot: 7.35, delay: 2.65, wind: 0.66 },
 }
 function tank(kind: Kind, id: number, x: number, y: number, aim: number): Tank {
   return {
@@ -78,7 +80,25 @@ function tank(kind: Kind, id: number, x: number, y: number, aim: number): Tank {
     distance: 0,
   }
 }
+const metrics = () => ({
+  shots: 0,
+  enemyShots: 0,
+  bankHits: 0,
+  ownMine: 0,
+  ownShot: 0,
+  kills: 0,
+  self: 0,
+  friendly: 0,
+  enemyMines: 0,
+  mines: 0,
+  cause: 'none',
+  distance: 0,
+  stationary: 0,
+})
 export class Game {
+  habits = blank()
+  squad = new Squad({ x: 0, y: 0 })
+  stats = metrics()
   phase: Phase = 'menu'
   paused = false
   mode: 'classic' | 'practice' = 'classic'
@@ -116,6 +136,7 @@ export class Game {
   start(mode: 'practice' | 'classic', stage = 0) {
     if (!levels[stage] || stage >= this.save.unlocked) return
     this.tally = {}
+    this.habits = blank()
     this.mode = mode
     this.lives = 3
     this.stage = mode === 'classic' ? 0 : stage
@@ -130,6 +151,7 @@ export class Game {
     const keep = retry && this.active.some((t) => t.id)
     const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
     this.save.run = {
+      habits: { ...this.habits },
       stage,
       lives: this.lives,
       tally: { ...this.tally },
@@ -143,6 +165,7 @@ export class Game {
     const r = this.save.run
     if (!r) return
     this.mode = 'classic'
+    this.habits = r.lives ? sanitized(r.habits) : blank()
     this.stage = r.lives ? r.stage : Math.floor(r.stage / 5) * 5
     this.lives = r.lives || 3
     this.tally = { ...(r.lives ? r.tally : r.checkpoint) }
@@ -150,6 +173,8 @@ export class Game {
     if (r.lives) {
       if (this.tanks.some((t) => t.id && !r.dead.includes(t.id))) {
         for (const t of this.tanks) if (t.id && r.dead.includes(t.id)) t.alive = false
+        this.squad = new Squad(this.player)
+        this.stats = metrics()
         this.player.aim = this.player.body = angle(this.player, this.active[1])
       }
       this.walls.forEach((w, i) => {
@@ -199,6 +224,8 @@ export class Game {
         return t
       }),
     ]
+    this.squad = new Squad(this.player)
+    this.stats = metrics()
     this.player.aim = this.player.body = angle(this.player, this.active[1])
   }
   next() {
@@ -249,9 +276,11 @@ export class Game {
       age: 0,
     }
     if (boost) this.ammo--
+    if (t.id) this.stats.enemyShots++
+    else this.stats.shots++
     this.shots.push(s)
     t.recoil = 1
-    t.cool = k === 'blue' ? 0.205 : specs[k].delay
+    t.cool = k === 'blue' ? 0.205 : specs[k].delay * 0.76
     this.travel(s, 0.99 / speed)
     this.emit('fire', s, k, t.aim)
   }
@@ -305,23 +334,34 @@ export class Game {
     for (const m of this.mines)
       if (!m.gone && d(m, s) < 0.46 && (s.armed || s.owner !== 0)) {
         s.gone = true
-        this.blast(m)
+        this.blast(m, s.owner)
         return
       }
     for (const t of this.tanks)
       if (t.alive && (t.id !== s.owner || s.armed) && d(t, s) < R + S - 0.065) {
         s.gone = true
-        this.kill(t)
+        this.kill(t, s.owner, false, s.bounces === 0)
         return
       }
   }
-  kill(t: Tank) {
+  kill(t: Tank, owner = -1, mine = false, bank = false) {
     if (!t.alive) return
     if (!t.id && this.shield) {
       this.shield = false
       this.emit('pop', t)
       return
     }
+    if (!t.id)
+      this.stats.cause =
+        (owner === 0 ? 'own' : (this.tanks[owner]?.kind ?? 'other')) + (mine ? '-mine' : '-shot')
+    else if (owner === 0) {
+      this.stats.kills++
+      if (bank) this.stats.bankHits++
+    } else if (owner === t.id) {
+      this.stats.self++
+      if (mine) this.stats.ownMine++
+      else this.stats.ownShot++
+    } else if (owner > 0) this.stats.friendly++
     if (t.id) this.tally[t.kind] = (this.tally[t.kind] ?? 0) + 1
     t.alive = false
     this.emit('boom', t, t.kind)
@@ -330,94 +370,86 @@ export class Game {
     w.gone = true
     this.emit('crack', { x: w.x + w.w / 2, y: w.y + w.h / 2 })
   }
-  blast(m: Mine) {
+  blast(m: Mine, initiator = m.owner ?? 0) {
     m.gone = true
     this.emit('blast', m)
-    for (const t of this.active) if (d(t, m) < 2.48) this.kill(t)
+    for (const t of this.active) if (d(t, m) < 2.48) this.kill(t, initiator, true)
     for (const w of this.walls) if (w.soft && !w.gone && distWall(m, w) < 2.25) this.breakWall(w)
     for (const s of this.shots) if (d(s, m) < 2.25) s.gone = true
-    for (const n of this.mines) if (!n.gone && d(n, m) < 2.48) this.blast(n)
+    for (const n of this.mines) if (!n.gone && d(n, m) < 2.48) this.blast(n, initiator)
   }
-  // Purple can line up a reflected shot using one image across a frame edge.
-  lock(t: Tank): number | undefined {
-    const p = this.player
-    if (visible(t, p, this.walls)) return angle(t, p)
-    if (t.kind !== 'plum' && t.kind !== 'coal') return
-    for (const [x, y] of [
-      [p.x, 2 * S - p.y],
-      [p.x, 2 * (H - S) - p.y],
-      [2 * S - p.x, p.y],
-      [2 * (W - S) - p.x, p.y],
-    ]) {
-      const dx = x - t.x,
-        dy = y - t.y
-      const h = trace(t, dx, dy, this.walls)
-      if (h.wall || h.t >= 1) continue
-      const mid = { x: t.x + dx * h.t, y: t.y + dy * h.t }
-      if (visible(mid, p, this.walls)) return Math.atan2(dy, dx)
-    }
+  lock(t: Tank) {
+    return t.kind === 'blue' ? undefined : this.squad.aim(this, t, specs[t.kind].shot)
   }
   ai(t: Tank) {
     if (t.kind === 'blue') return
     const cfg = specs[t.kind],
-      p = this.player,
-      dist = d(p, t)
-    if (t.kind === 'gold' || t.kind === 'coal') {
-      t.trap = (t.trap ?? 2.2) - STEP
-      if (t.trap <= 0 && !this.mines.some((m) => d(m, t) < 3)) {
-        this.mines.push({ x: t.x, y: t.y, ttl: 4, gone: false, enemy: true })
-        this.emit('place', t)
-        t.trap = 5
-        t.heading = angle(p, t)
-      }
+      speed = cfg.speed,
+      budget = t.kind === 'plum' ? 2 : t.kind === 'ivory' || t.kind === 'brown' ? 0 : 1
+    if ((t.escapeUntil ?? 0) > this.tick) {
+      if (
+        this.tick % 12 === 0 &&
+        trace(t, Math.cos(t.heading), Math.sin(t.heading), this.walls, R, 0.36, true).hit
+      )
+        t.heading = this.squad.steer(this, t)
+      this.drive(t, t.heading, speed)
+      return
     }
     if (t.wind > 0) {
       t.wind -= STEP
       if (t.wind <= 0) {
         t.wind = 0
+        if (!safe(this, t, t.aim, budget)) {
+          t.burst = false
+          t.cool = 0.23
+          return
+        }
         this.shoot(t)
         if (t.kind === 'amber') {
-          if (!t.burst) t.wind = 0.37
+          if (!t.burst) t.wind = 0.34
           t.burst = !t.burst
         }
       }
       return
     }
-    const a = this.lock(t)
-    t.aim = turn(t.aim, a ?? angle(t, p), STEP * 3.8)
-    if (
-      a !== undefined &&
-      t.cool <= 0 &&
-      Math.cos(a - t.aim) > 0.995 &&
-      !this.shots.some((s) => s.owner === t.id && !s.gone)
-    ) {
-      t.wind = cfg.wind
-      t.aim = a
-      return
-    }
-    if (!cfg.speed) return
-    if (this.tick % 24 === t.id % 24) {
-      const direct = angle(t, p)
-      t.heading = this.routes.toward(t, p, this.walls)
-      if (t.kind === 'mint' && a !== undefined) {
-        t.heading = direct + t.strafe * (dist > 8 ? 1 : dist < 4 ? 2.4 : 1.56)
-        if (trace(t, Math.cos(t.heading), Math.sin(t.heading), this.walls, R, 1.25, true).hit) {
-          t.strafe *= -1
-          t.heading = direct + t.strafe * 1.3
+    if (this.tick % 12 === t.id % 12) {
+      if (
+        (t.kind === 'gold' || t.kind === 'coal') &&
+        this.elapsed >= (t.trap ?? 2.1) &&
+        d(t, this.squad.focus) < 9 &&
+        !this.shots.some((s) => d(s, t) < 5) &&
+        !this.mines.some((m) => d(m, t) < 4)
+      ) {
+        const exit = this.squad.escape(this, t)
+        if (exit !== undefined) {
+          t.trap = this.elapsed + 5.5
+          t.heading = exit
+          t.escapeUntil = this.tick + 173
+          this.mines.push({ x: t.x, y: t.y, owner: t.id, enemy: true, ttl: 4, gone: false })
+          this.stats.enemyMines++
+          this.emit('place', t)
+          return
         }
       }
-      if (dist < 2.6 && t.kind === 'red') t.heading = direct + t.strafe * 1.55
-      for (const m of this.mines)
-        if (d(t, m) < 2.8) t.heading = d(t, m) < 0.05 ? direct + Math.PI : angle(m, t)
-      if (t.kind === 'mint')
-        for (const s of this.shots) {
-          const dx = t.x - s.x,
-            dy = t.y - s.y
-          if (dx * s.vx + dy * s.vy > 0 && d(t, s) < 4.8 && Math.abs(dx * s.vy - dy * s.vx) < 8.3)
-            t.heading = Math.atan2(s.vy, s.vx) + Math.sign(s.vx * dy - s.vy * dx || 1) * 1.57
+      const a = this.lock(t)
+      if (a !== undefined) {
+        t.aim = turn(t.aim, a, 0.54)
+        if (
+          t.cool <= 0 &&
+          this.tick >= this.squad.nextAttack &&
+          Math.cos(a - t.aim) > 0.99 &&
+          !this.shots.some((s) => s.owner === t.id && !s.gone) &&
+          safe(this, t, a, budget)
+        ) {
+          t.wind = cfg.wind * 0.75
+          t.aim = a
+          this.squad.nextAttack = this.tick + 22
+          return
         }
+      } else t.aim = turn(t.aim, angle(t, this.squad.focus), 0.38)
+      if (speed) t.heading = this.squad.steer(this, t)
     }
-    this.drive(t, t.heading, cfg.speed)
+    if (speed) this.drive(t, t.heading, speed)
   }
   drive(t: Tank, a: number, speed: number) {
     t.body = turn(t.body, a, STEP * 8.4, true)
@@ -432,13 +464,15 @@ export class Game {
     const p = this.player
     this.elapsed += STEP
     this.mineCool -= STEP
-    if (this.tick % 24 === 0 && this.tanks.some((t) => t.kind !== 'blue' && specs[t.kind].speed > 0))
-      this.routes.build(p, this.walls)
+    if (this.tick % 24 === 0) this.squad.observe(this)
     for (const t of this.tanks) {
       t.cool -= STEP
       t.recoil = Math.max(0, t.recoil - STEP * 6)
     }
+    const prevDistance = p.distance
     if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86)
+    this.stats.distance = p.distance
+    if (p.distance === prevDistance) this.stats.stationary++
     if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
     const item = this.level.pickup
     if (item && !this.taken && Math.hypot(p.x - item[1], p.y - item[2]) < 1) {
@@ -452,6 +486,7 @@ export class Game {
       this.emit('pickup', p)
     }
     if (input.mine && this.mineCool <= 0 && this.mines.filter((m) => !m.enemy).length < 2) {
+      this.stats.mines++
       this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false })
       this.mineCool = 0.68
       this.emit('place', p)

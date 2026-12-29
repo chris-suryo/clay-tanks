@@ -123,14 +123,14 @@ export class View {
   world(clientX: number, clientY: number) {
     const b = this.field.getBoundingClientRect()
     return {
-      x: ((clientX - b.left) / b.width) * width - width / 2 + 10,
-      y: (((clientY - b.top) / b.height) * height - height / 2 + cos * aimPlane) / sin + 6,
+      x: ((clientX - b.left) / b.width) * width - width / 2 + 12,
+      y: (((clientY - b.top) / b.height) * height - height / 2 + cos * aimPlane) / sin + 7,
     }
   }
   screen(p: Point, h = aimPlane) {
     return {
-      x: (p.x - 10 + width / 2) * this.px,
-      y: ((p.y - 6) * sin + height / 2 - h * cos) * this.px,
+      x: (p.x - 12 + width / 2) * this.px,
+      y: ((p.y - 7) * sin + height / 2 - h * cos) * this.px,
     }
   }
   scene(game: Game) {
@@ -154,7 +154,7 @@ export class View {
       this.renderer?.clear()
       return
     }
-    const base = group(this.dynamic, -10, 0, -6)
+    const base = group(this.dynamic, -12, 0, -7)
     this.panels = game.walls
       .filter((w) => w.soft && !w.gone)
       .map((w) => ({ w, g: brick(base, w, game.level.biome), fall: 0 }))
@@ -173,7 +173,7 @@ export class View {
     const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
     if (big) {
       this.splats.push(f)
-      const splat = group(this.dynamic, f.x - 10, 0.015, f.y - 6)
+      const splat = group(this.dynamic, f.x - 12, 0.015, f.y - 7)
       for (let i = 0; i < 6; i++)
         ball(
           splat,
@@ -192,7 +192,7 @@ export class View {
     const count = big ? (fast ? 10 : 19) : fire ? 3 : 2
     for (let i = 0; i < count; i++) {
       const smoke = i % 3 === 0 || fire
-      const obj = group(this.dynamic, f.x - 10, fire ? 1 : 0.58, f.y - 6)
+      const obj = group(this.dynamic, f.x - 12, fire ? 1 : 0.58, f.y - 7)
       const a = randomFX() * 6.28,
         v = smoke ? randomFX() * 1.85 + 0.5 : 1.56 + randomFX() * 3
       const size = (smoke ? 0.174 : 0.093) * (randomFX() + 0.57) * (big ? 1.9 : 1)
@@ -267,13 +267,13 @@ export class View {
         shadow(g, 0.028, 0, 0.79, 0.396, 0.64)
         this.shots.set(s, g)
       }
-      g.position.set(s.x - 10, 0, s.y - 6)
+      g.position.set(s.x - 12, 0, s.y - 7)
       g.rotation.y = -Math.atan2(s.vy, s.vx)
     }
     for (const m of game.mines) {
       let g = this.mines.get(m)
       if (!g) {
-        g = group(this.dynamic, m.x - 10, 0, m.y - 6)
+        g = group(this.dynamic, m.x - 12, 0, m.y - 7)
         ball(g, '#443334', 0, 0.137, 0, 0.388, 0.202, 0.385)
         torus(g, '#ffb331', 0, 0.24, 0, 0.287, 0.052).rotation.x = -Math.PI / 2
         ball(g, '#fe331f', 0, 0.332, 0, 0.177, 0.132, 0.177)
@@ -351,7 +351,7 @@ export class View {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
       if (!t.alive) continue
-      m.whole.position.set(t.x - 10, Math.sin(t.distance * 16) * 0.012, t.y - 6)
+      m.whole.position.set(t.x - 12, Math.sin(t.distance * 16) * 0.012, t.y - 7)
       m.body.rotation.y = -t.body
       m.head.rotation.y = -t.aim
       m.head.scale.set(barrelScale(t, game), 1 + t.recoil * 0.127, 1 + t.recoil * 0.13)
@@ -432,7 +432,7 @@ export class View {
     }
     for (const q of this.particles) {
       const pos = q.obj.position,
-        a = this.screen({ x: pos.x + 10, y: pos.z + 6 }, pos.y)
+        a = this.screen({ x: pos.x + 12, y: pos.z + 7 }, pos.y)
       c.save()
       c.translate(a.x, a.y)
       c.rotate(q.obj.rotation.z)
@@ -485,7 +485,7 @@ export class View {
     // re-sample the floor around the pressed edges or cover a tank in front.
     const cover = this.sheets.get('cover' + game.stage)
     if (cover?.naturalWidth) {
-      const edge = this.screen({ x: 0, y: 12 }, 1)
+      const edge = this.screen({ x: 0, y: 14 }, 1)
       c.save()
       c.beginPath()
       c.rect(0, edge.y, w, this.fx.height - edge.y)

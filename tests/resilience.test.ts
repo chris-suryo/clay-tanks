@@ -10,7 +10,7 @@ const tapes = JSON.parse(readFileSync('tests/fixtures/classic.json', 'utf8')) as
   ticks: number
   actions: number[][]
 }[]
-test('reload twice at all 20 Classic briefings without duplicating hearts, score or hats', () => {
+test('reload twice at all 5 Classic briefings without duplicating hearts, score or hats', () => {
   let g = new Game()
   g.start('classic')
   const tilt = (Math.PI * 54) / 180
@@ -51,8 +51,8 @@ test('reload twice at all 20 Classic briefings without duplicating hearts, score
           fire: !!fire,
           mine: !!mine,
           aim: {
-            x: 10 + ((mx - 640) * 24.1) / 1280,
-            y: 6 + (((my - 360) * 24.1) / 1280 + 0.78 * Math.cos(tilt)) / Math.sin(tilt),
+            x: 12 + ((mx - 640) * 28.2) / 1280,
+            y: 7 + (((my - 360) * 28.2) / 1280 + 0.78 * Math.cos(tilt)) / Math.sin(tilt),
           },
         })
       }
@@ -60,7 +60,7 @@ test('reload twice at all 20 Classic briefings without duplicating hearts, score
       input.fire = input.mine = false
       g.events.length = 0
     }
-    assert.equal(g.phase, i === 19 ? 'victory' : 'clear', 'stage ' + (i + 1))
+    assert.equal(g.phase, i === 4 ? 'victory' : 'clear', 'stage ' + (i + 1))
     const expected = levels.slice(0, i + 1).reduce((n, l) => n + l.foes.length, 0)
     assert.equal(
       Object.values(g.tally).reduce((a, b) => a + b, 0),
@@ -75,8 +75,8 @@ test('seeded hostile input: 160 movement/fire/mine runs with pause, retry and fi
   for (let n = 0; n < 160; n++) {
     let seed = 314159 + n
     const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    const g = new Game({ ...initial, unlocked: 20 })
-    g.start('practice', n % 20)
+    const g = new Game({ ...initial, unlocked: 5 })
+    g.start('practice', n % 5)
     g.next()
     const a = idle()
     for (let k = 0; k < 720; k++) {
@@ -102,7 +102,7 @@ test('seeded hostile input: 160 movement/fire/mine runs with pause, retry and fi
       for (const t of g.active) {
         assert.ok(Number.isFinite(t.x + t.y + t.aim))
         assert.ok(
-          t.x >= R - 0.001 && t.y >= R - 0.001 && t.x <= 20 - R + 0.001 && t.y <= 12 - R + 0.001,
+          t.x >= R - 0.001 && t.y >= R - 0.001 && t.x <= 24 - R + 0.001 && t.y <= 14 - R + 0.001,
         )
         for (const w of g.walls)
           if (!w.gone)

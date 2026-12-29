@@ -113,20 +113,29 @@ export class Routes {
   cell(i: number) {
     return { x: (i % (W * 2)) * 0.5, y: Math.floor(i / (2 * W)) * 0.5 }
   }
+  private layout: Wall[] = []
+  private count = -1
+  private clear = new Uint8Array(W * H * 4)
   build(player: Point, walls: Wall[]) {
     const costs = this.costs
+    const count = walls.filter((w) => w.gone).length
+    const rebuild = this.layout !== walls || this.count !== count
+    this.layout = walls
+    this.count = count
     let best = Infinity,
       seed = 0
     for (let i = 0; i < costs.length; i++) {
       const p = this.cell(i)
-      costs[i] =
-        p.x < R ||
-        p.x > W - R ||
-        p.y < R ||
-        p.y > H - R ||
-        walls.some((w) => !w.gone && distWall(p, w) < R)
-          ? -1
-          : 32767
+      if (rebuild)
+        this.clear[i] =
+          p.x < R ||
+          p.x > W - R ||
+          p.y < R ||
+          p.y > H - R ||
+          walls.some((w) => !w.gone && distWall(p, w) < R)
+            ? 0
+            : 1
+      costs[i] = this.clear[i] ? 32767 : -1
       if (costs[i] >= 0 && d(p, player) < best) {
         best = d(p, player)
         seed = i

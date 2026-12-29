@@ -1,85 +1,34 @@
-# Clay Tanks
+# Clay Tanks · Alpha 2 / Five
 
-A single-player arcade game set in four handmade clay dioramas. Play through 20 stages in **Classic** or revisit unlocked rooms in **Practice**. Clay Tanks is a working title for this independent prototype.
+Experimental five-mission branch off 5548d716. Independent of the live 20-stage edition. No account, external analytics provider or hosted database required. See CREDITS.md for original asset sources. Earlier QA.md, BETA-AUDIT.md, STATUS.md and BACKLOG.md describe the previous game. Earlier smoke, flow, window, audit, fault, layout and stress scripts target its maps and saves. Use the commands below for Five.
 
-Drive the tank with the little yellow triangle. A shot can intercept another pellet or bounce off a wall and come straight back. Try a bank shot off the long wall in **Split Pea**.
+## Play
 
-## Play locally
+Use Node 22.12+ or 24. Run `npm ci && npm run build && npm run lab`, or just `node lab.mjs` from the extracted folder with the included dist. Open http://127.0.0.1:4194/. For the standalone edition open the downloaded HTML in a desktop browser. If local file policy blocks it or browser storage is unavailable, use the server. Run `node offline.mjs` after building to recreate the single page.
 
-Use Node.js 22.12+ or 24 with npm. From the repository root, run
+Classic starts with three lives. Clear all five to win. No field pickups or extra hearts. Retries keep eliminated enemies and broken cover, then a full restart resets tactical memory. Continue restores the last recorded briefing or retry. Practice isolates progress. Alpha 1 browser saves are untouched. Use arrows or WASD, mouse aim, click or hold to shoot, Space to mine and Esc to pause. In landscape use the stick to drive and tap off the stick or drag then release to shoot.
 
-```sh
-npm ci
-npm run dev
-```
+In Settings → Playtest, choose Music to play a local audio file at low volume. Tap again to stop. File bytes stay in the browser and the choice expires on reload. No new music ships with this test. The existing short victory cue remains.
 
-Open the local URL printed by Vite in a current Chromium browser. Choose **Classic** and **Start**. Keep the terminal open while playing. Press Ctrl+C to stop the server.
+## Data and consent
 
-## Build and preview
+Each completed attempt records up to 200 recent entries per browser in total, with stage, outcome, duration, movement, shot and elimination counts and observed campaign tendencies. Playtest → Export downloads JSON. Clear log deletes local history and disables sharing. A new campaign resets enemy learning without deleting the evaluation log.
 
-```sh
-npm run build
-npm run preview
-```
+Optional collector in lab.mjs binds only to loopback. Open /dashboard with username tester and the generated terminal password. Use a separate browser profile for players. Sharing is off by default, expires on reload and sends only future stage, result, simulation ticks, shots and elimination counts to the same host. No names, raw inputs, sound files or persistent identifiers are included. Aggregate totals live in .clay-stats.json outside dist. Stop the host and remove that file to clear the aggregate. Do not put CLAY_DATA inside dist. The standalone edition has no sharing. The static Vite preview has no collector. The lab server is for trusted testing. Public multi-user hosting needs HTTPS, authenticated access, persistent storage, abuse controls and a privacy/retention decision. No external collector has been provisioned.
 
-The build type-checks the project and creates a standalone static site in `dist/`. Serve that folder over HTTP. It includes the art, fonts and sound effects. Play needs no accounts, API keys or backend. Progress is stored in the browser and is separate for each origin, including different local ports.
+## Validation
 
-For Vercel, use the repository root. `vercel.json` selects Vite, installs the locked dependencies with `npm ci`, runs `npm run build` and serves `dist/`. There are no required environment variables. The artwork in `public/plates/` is ready to use.
+With Chromium installed at /usr/bin/chromium or CHROME_PATH set, run after building:
 
-## Controls
+    mkdir -p captures
+    npm test
+    npm run replay
+    node tests/lab.mjs
+    npm run trials
+    python3 tests/report.py
 
-| Input | Action |
-| --- | --- |
-| WASD or arrows | Steer the hull, including diagonals. Reverse without swinging the turret. |
-| Mouse | Aim independently of the hull. |
-| Left click or hold | Shoot. Four white pellets can be out at once. |
-| Space | Drop a mine. Two can be out at once. Leave the blast area. |
-| Esc or pause button | Pause or resume. Losing focus also pauses. |
-| Enter | Confirm a stage briefing or advance from a result. |
+Run `npm run balance -- --record` only when deliberately rebuilding the deterministic keyboard/mouse solution. The stronger controller has full world state. Replay uses ordinary inputs on a controlled clock in Chromium. The lab test uses localhost inspection for the held-key assertion and a separate touch context. Field-Notes.html uses the final seeds and browser screenshots. npm run trials simulates 24 seconds max per fresh Practice attempt, one idle and 80 seeds each for sentry, rush, evade, patrol and defense per mission. No cross-attempt learning in these isolated trials. A 6×4 occupancy grid samples every 24 ticks. Pressure counts samples with a nearby enemy shot. First loss is the first opponent elimination with player surviving, or -1. Times use 120 ticks/second.
 
-### Landscape touch controls
+## Interpretation
 
-On a touch browser, rotate to landscape. Drag the steering stick to drive. Tap elsewhere to shoot at that point or slide to adjust aim and lift to shoot. Tap **Mine** and keep moving. Use the pause button for controls and settings. Turning to portrait pauses the round. This control scheme was tested through browser emulation. Actual iPhone Safari behavior remains unverified.
-
-**Classic** starts with three lives. Clear all 20 stages to win. Stages 5, 10 and 15 award a life up to a maximum of five. After the tally, the next stage starts automatically following a briefing and countdown. A hit costs one life. Retry a stage with the remaining opponents and broken cover preserved. If everyone went down together, retry the full stage. Restart Classic to begin a fresh run.
-
-**Practice** lets you play any stage you've reached in Classic. Retries restore the full stage and cost nothing. The highest unlocked stage, completion flag, learned briefing tips, sound, graphics quality and shake strength stay in this browser's local storage. **Continue** restores the last Classic briefing in the same browser. The game saves after each clear and death, including the remaining lives, retry opponents, broken walls and tally. Leaving during play restarts that attempt. At game over choose a new run or restore the tally at the last checkpoint with three lives (missions 1, 6, 11 and 16). Practice never replaces this save. Main menu → Settings → Reset data clears this game's settings and progress after confirmation.
-
-## Read the table
-
-- Brown fires slow direct shots. Orange fires bursts. Red chases. Purple dodges. Green banks twice. Yellow lays mines. Ivory fires fast shots that stop at walls. Charcoal combines hot bank shots with mines.
-- Drive over a pickup for a one-hit shield (4 and 13), five double-bounce shots (6 and 19), a heart (8 and 15) or five fast shots (10 and 17).
-- In **Garage**, cycle paint finishes and hats. Clear 1, 3, 5, 7, 9, 12, 15, 18 and 20 in Classic to unlock the top hat, cap, daisy, cowboy hat, Viking helmet, propeller, party hat, duck and crown. Paint colors are available from the start. Turn on Portrait for a face on menu and transition screens only.
-- Your shots bounce once and can hit you. Enemy pellets can hit other enemies. Opposing pellets pop on contact. Firing straight into a nearby block is dangerous.
-- Dark pits stop tanks while pellets pass overhead. Cream walls stay put. Cracked red clay breaks on impact or in a mine blast. Mines trigger on a timer, proximity, a direct hit or another explosion. A flashing circle warns of the blast radius.
-- Settings has a sound toggle, a shake slider that goes to zero, a graphics toggle and fullscreen on browsers that permit it. Fullscreen may reserve the first Escape press for exiting fullscreen. The pause button also works.
-- Fine renders moving models in Three.js with WebGL 2. Fast draws turntable views of those models on Canvas 2D. Touch devices, software graphics and browsers without WebGL 2 default to Fast. If play stutters, choose Fast.
-
-## Tests and artwork
-
-See [QA.md](QA.md) for the follow-up checks, fixes, measured results and remaining device tests. Run browser checks after `npm run build`. The test harnesses serve the build on loopback and use temporary browser profiles. The flow test targets localhost unless GAME_URL is supplied.
-
-| Command | Purpose |
-| --- | --- |
-| `npm test` | Headless simulation, storage and progression assertions |
-| `npm run balance` | Six deterministic controller trials per stage, with times and player shot counts |
-| `npm run build && npm run smoke` | Browser checks against the built game, including screenshots in `captures/` |
-| `npm run flow` | Garage persistence, countdown, first clear, automatic advance and Practice unlocks |
-| `npm run touch` | Multi-touch, cancel and rotation smoke against the built game in Chromium |
-| `npm run replay` | Replay a complete Classic run with recorded keyboard and mouse inputs, then check unlocks after reload |
-| `npm run loading` | Hold back an arena, fail one image, retry and finish the stage on touch |
-| `npm run window` | Exercise sound gain, zoom, resized HUD and letterboxed mouse input |
-| `npm run profile` | Sample synchronous stage setup and frame times while moving and firing |
-| `npm run art` | Optional offline regeneration of the original 3D scenery and turntable sheets into `public/plates/` |
-| `npm run art -- -1 0` | Regenerate the alternate procedural workshop and the first stage. The production title illustration is independent. Stage indices are zero-based. |
-| `npm run art -- trinkets` | Render the accessories and pickups from src/trinkets.ts |
-| `npm run art -- sheets` | Regenerate tank, breakable block and effect frames only. |
-
-Browser commands use `CHROME_PATH` if set, then system Chromium at `/usr/bin/chromium`, then Playwright's Chromium. Install a local browser with `npx playwright install chromium` if needed. Art generation requires WebGL 2 and can take several minutes with software graphics. It is independent of the normal build. Re-bake affected art after changing geometry, camera or level blocks, then run the build again.
-
-## Where things live
-
-- `src/game.ts` owns the 120 Hz simulation, AI and run progression. `physics.ts` handles contacts and shared navigation. `levels.ts` is the stage data.
-- `src/main.ts` coordinates browser input, timing, screens and saves. `touch.ts` tracks two independent pointers. `ui.ts`, `style.css`, `save.ts` and `sound.ts` handle their own domains.
-- `src/clay.ts`, `models.ts` and `workshop.ts` build and light the dioramas. `lens.ts`, `bake.ts` and `atlas.ts` define projection, asset generation and frame placement. `view.ts` renders live play and feedback.
-- `STATUS.md` describes verification, scope and next steps. `CREDITS.md` records references and asset origins.
+The game learns from sightings at 5 Hz. Edge play, stationary time and lateral dodges bias flanking and lead. AI uses short shared memory, line-of-sight, staggered attacks and a search pattern. No training service. These are bounded statistical heuristics. Teams can still hit moving allies. Enemy mine kills triggered by a player pellet are credited to the player. No boss or new multiplayer mode. Test the step from 2 to 3, holding spawn on 4 and how many lives you need for 5. Test desktop and phone separately. Browser emulation does not establish Safari or physical performance.

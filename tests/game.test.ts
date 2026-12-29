@@ -144,21 +144,23 @@ test('mine fuse, proximity, chain reaction and breakable material', () => {
   i.travel(pellet, 0.18)
   assert.ok(pellet.gone && i.walls[0].gone)
 })
-test('first two stages clear via ordinary direct and bank shots', () => {
+test('direct and bank hits are credited separately in an open practice lane', () => {
   const g = play()
-  g.step({ ...idle(), fire: true, aim: { ...g.tanks[1] } })
-  advance(g, 2)
+  g.walls = []
+  const [p, t, u] = g.tanks
+  Object.assign(t, { x: 7, y: 10 })
+  Object.assign(u, { x: 12, y: 7 })
+  p.aim = 0
+  g.shoot(p)
+  g.travel(g.shots[0], 0.7)
+  assert.equal(g.stats.kills, 1)
+  p.aim = angle(p, { x: u.x, y: 2 * (H - S) - u.y })
+  g.shoot(p)
+  g.travel(g.shots[1], 2)
+  g.step(idle())
   assert.equal(g.phase, 'clear')
+  assert.equal(g.stats.bankHits, 1)
   assert.equal(g.save.unlocked, 2)
-  g.next()
-  g.next()
-  for (const y of [2 * S - 2.2, 2 * (H - S) - 9.8]) {
-    g.step({ ...idle(), aim: { x: 17.9, y }, fire: true })
-    advance(g, 0.32)
-  }
-  advance(g, 2.25)
-  assert.equal(g.phase, 'clear')
-  assert.equal(g.save.unlocked, 3)
 })
 test('pause freezes input, time and AI. Classic restart restores full state', () => {
   const g = play(4)
@@ -183,7 +185,7 @@ test('classic retries retain eliminated rivals and game over resets run', () => 
     assert.equal(g.lives, i)
     if (i) {
       g.next()
-      assert.equal(g.active.length, 2)
+      assert.equal(g.active.length, 3)
       g.next()
     }
   }
@@ -202,21 +204,21 @@ test('practice enforces unlocks, replays fresh and never charges lives', () => {
   g.step(idle())
   g.next()
   g.next()
-  g.kill(g.tanks[1])
+  for (const t of g.tanks.slice(1)) g.kill(t)
   g.step(idle())
   assert.equal(g.phase, 'clear')
   g.next()
   assert.equal(g.lives, 3)
   assert.equal(g.save.unlocked, 1)
-  assert.equal(g.active.length, 2)
+  assert.equal(g.active.length, 3)
 })
-test('classic progression, spare life cap, finale and win flag', () => {
+test('classic progression, five-stage life budget, finale and win flag', () => {
   const g = play()
   for (let i = 0; i < levels.length; i++) {
     assert.equal(g.stage, i)
     for (const t of g.tanks.slice(1)) g.kill(t)
     g.step(idle())
-    assert.equal(g.lives, i < 4 ? 3 : i < 9 ? 4 : 5)
+    assert.equal(g.lives, 3)
     if (i < levels.length - 1) {
       g.next()
       g.next()
@@ -239,29 +241,34 @@ test('brown stays still and locks its aim before firing', () => {
   assert.ok(Math.abs(Math.atan2(g.shots[0].vy, g.shots[0].vx) - a) < 0.001)
 })
 test('red closes distance and mint dodges a threat across its path', () => {
-  const g = play(3),
-    t = g.tanks[1]
+  const g = play(),
+    t = g.tanks[2]
   const before = d(t, g.player)
   advance(g, 1)
   assert.ok(d(t, g.player) < before - 0.45)
-  const h = play(4),
+  const h = play(3),
     mint = h.tanks[1]
   h.walls = []
   mint.x = 10
   mint.y = 6
   h.tick = mint.id
   h.shots = [shot(7, 6.2, 8, 0)]
+  h.squad.observe(h)
   h.ai(mint)
   assert.ok(Math.sin(mint.heading) < -0.9)
 })
 test('plum finds a bank route around cover and gets two rebounds', () => {
-  const g = play(6)
+  const g = play(2)
   g.walls = [box(9, 5)]
   const t = g.tanks[1]
   t.x = 17
   t.y = 6
   g.player.x = 3
   g.player.y = 6
+  t.kind = 'plum'
+  g.tanks = [g.player, t]
+  g.squad.last = { x: g.player.x, y: g.player.y }
+  g.squad.seen = 0
   const a = g.lock(t)
   assert.ok(a !== undefined && Math.abs(a - angle(t, g.player)) > 0.2)
   t.aim = a
@@ -278,7 +285,7 @@ test('settings and unlocks survive storage and tolerate corruption or denial', (
       state = s
     },
   }
-  const s = { ...initial, unlocked: 8, muted: true, shake: 0, quality: 'fast' as const }
+  const s = { ...initial, unlocked: 5, muted: true, shake: 0, quality: 'fast' as const }
   assert.ok(persist(s, store))
   assert.deepEqual(load(store), s)
   state = 'bad'
@@ -304,18 +311,19 @@ test('settings and unlocks survive storage and tolerate corruption or denial', (
   )
 })
 test('quarry pits stop hulls and ground navigation but leave pellets and sightlines clear', () => {
-  const g = play(9)
+  const g = play(1)
   const pits = g.walls.filter((w) => w.pit)
-  assert.equal(pits.length, 5)
-  const start = { x: 7, y: 6 },
-    end = { x: 13.4, y: 6 }
+  assert.equal(pits.length, 2)
+  g.walls = pits
+  const start = { x: 5, y: 6 },
+    end = { x: 11.4, y: 6 }
   assert.ok(visible(start, end, pits))
   assert.ok(!visible(start, end, pits, R, true))
   const s = shot(start.x, start.y, 8, 0)
   g.travel(s, 0.8)
-  assert.ok(s.x > 13 && s.vx > 0 && s.bounces === 1)
+  assert.ok(s.x > 11 && s.vx > 0 && s.bounces === 1)
   for (let i = 0; i < 220; i++) move(start, 0.04, 0, pits, [])
-  assert.ok(start.x <= 8.2 - R + 0.00001)
+  assert.ok(start.x <= 6 - R + 0.00001)
 })
 test('hint history round-trips and old saves load safely', () => {
   const old = load({ getItem: () => '{"unlocked":5}' })
@@ -323,34 +331,7 @@ test('hint history round-trips and old saves load safely', () => {
   assert.equal(old.unlocked, 5)
   assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
 })
-test('all pickups sit clear of walls and grant the displayed benefit once', () => {
-  for (const [i, l] of levels.entries()) {
-    if (!l.pickup) continue
-    const g = play(i),
-      [type, x, y] = l.pickup
-    assert.ok(
-      g.walls.every((w) => distWall({ x, y }, w) >= R),
-      l.name,
-    )
-    Object.assign(g.player, { x, y })
-    g.step(idle())
-    assert.ok(g.taken)
-    g.step(idle())
-    if (type === 'heart') assert.equal(g.lives, 4)
-    else if (type === 'shield') {
-      g.kill(g.player)
-      assert.ok(g.player.alive)
-      g.kill(g.player)
-      assert.ok(!g.player.alive)
-    } else {
-      assert.equal(g.ammo, 5)
-      g.shoot(g.player)
-      assert.equal(g.ammo, 4)
-      assert.equal(g.shots[0].hot, type === 'fire')
-      if (type === 'bank') assert.equal(g.shots[0].bounces, 2)
-    }
-  }
-})
+test('no field powerups in the five-room experiment', () => assert.ok(levels.every((l) => !l.pickup)))
 test('every enemy appears and has the specified shot', () => {
   const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
   assert.equal(kinds.size, 8)
@@ -368,6 +349,8 @@ test('orange burst, enemy mines and persistent tally on retry', () => {
   const g = play(1)
   g.walls = []
   const t = g.tanks[1]
+  Object.assign(t, { kind: 'amber', x: 9, y: 7, aim: 0.6 })
+  g.tanks = [g.player, t]
   t.wind = STEP
   g.ai(t)
   assert.ok(t.burst)
@@ -375,6 +358,8 @@ test('orange burst, enemy mines and persistent tally on retry', () => {
   g.ai(t)
   assert.equal(g.shots.length, 2)
   t.kind = 'gold'
+  g.shots = []
+  g.tick = t.id
   t.trap = 0
   g.ai(t)
   assert.ok(g.mines[0].enemy)
@@ -399,37 +384,41 @@ test('Continue restores a retry and ignores Practice changes', () => {
   copy.resume()
   assert.equal(copy.stage, 4)
   assert.equal(copy.lives, 2)
-  assert.equal(copy.active.length, 2)
+  assert.equal(copy.active.length, 6)
   assert.ok(copy.walls.some((w) => w.gone) && copy.taken)
   assert.deepEqual(copy.tally, g.tally)
 })
-test('checkpoint restores the preceding five-stage score and three lives or allows a full restart', () => {
-  const g = play(4)
-  for (const t of g.active.slice(1)) g.kill(t)
-  g.step(idle())
-  const score = { ...g.tally }
-  g.next()
-  g.next()
-  g.kill(g.tanks[1])
-  for (let i = 0; i < 4; i++) {
-    g.kill(g.player)
-    g.step(idle())
-    if (g.phase === 'hit') {
-      g.next()
-      g.next()
-    }
-  }
-  assert.equal(g.phase, 'over')
+test('habit memory follows Continue, stays out of Practice and resets on new campaign', () => {
+  const g = play()
+  advance(g, 1)
+  assert.ok(g.habits.samples > 0)
+  g.record(0, true)
+  const h = { ...g.habits }
+  g.start('practice')
+  assert.equal(g.habits.samples, 0)
   g.resume()
-  assert.equal(g.stage, 5)
-  assert.equal(g.lives, 3)
-  assert.deepEqual(g.tally, score)
+  assert.deepEqual(g.habits, h)
   g.restart()
-  assert.equal(g.save.run?.stage, 0)
-  assert.deepEqual(g.tally, {})
+  assert.equal(g.habits.samples, 0)
+})
+test('idle players cannot win and mines do not eliminate their owners at spawn', () => {
+  for (let i = 0; i < 5; i++) {
+    const g = play(i)
+    advance(g, 24)
+    assert.equal(g.stats.self, 0)
+    assert.equal(g.phase, 'hit', g.level.name)
+  }
+})
+test('player-triggered enemy mines are credited to the player', () => {
+  const g = play(),
+    t = g.tanks[1]
+  g.mines = [{ x: t.x, y: t.y, ttl: 3, owner: t.id, enemy: true, gone: false }]
+  g.contacts(shot(t.x, t.y, 1, 0))
+  assert.equal(g.stats.kills, 1)
+  assert.equal(g.stats.self, 0)
 })
 test('all paint stays open, hats follow milestones, victory retires the save', () => {
-  const g = play(19)
+  const g = play(4)
   for (const t of g.active.slice(1)) g.kill(t)
   g.step(idle())
   assert.equal(g.save.run, null)
@@ -443,8 +432,8 @@ test('malformed storage cannot unlock a hat or resume a locked mission', () => {
   for (const raw of ['null', '{', '[]', '"bad"', null]) {
     assert.deepEqual(load({ getItem: () => raw }), initial)
   }
-  const g = play(19)
-  g.record(19)
+  const g = play(4)
+  g.record(4)
   const damaged = { ...g.save, hat: 8, unlocked: '20' }
   const copy = load({ getItem: () => JSON.stringify(damaged) })
   assert.equal(copy.unlocked, 1)
@@ -452,7 +441,7 @@ test('malformed storage cannot unlock a hat or resume a locked mission', () => {
   assert.equal(copy.run, null)
 })
 test('last life reload rewinds each checkpoint and preserves unlocks on restart', () => {
-  for (const stage of [0, 5, 10, 15]) {
+  for (const stage of [0]) {
     const g = play(stage)
     g.tally = { amber: stage }
     if (stage === 0) g.tally = {}

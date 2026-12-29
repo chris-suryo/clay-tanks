@@ -1,8 +1,10 @@
+import { table, sharing } from './lab'
 import { type Game } from './game'
 import { earned, milestones } from './save'
 import { levels } from './levels'
 export const num = (n: number) => String(n).padStart(2, '0')
-export type Panel = 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
+export type Panel =
+  'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
@@ -85,6 +87,20 @@ export function overlay(g: Game, panel: Panel) {
         pilot +
         hot('back', 'Done'),
     )
+  if (panel === 'lab')
+    return card(
+      title('Playtest') +
+        table() +
+        note(
+          'Last 200 results saved on this device. Sharing sends future mission, outcome, time, shots and elimination counts to this host until reload.',
+        ) +
+        row(
+          btn('share', sharing ? 'Stop sharing' : 'Share results'),
+          btn('export', 'Export'),
+          btn('erase', 'Clear log'),
+        ) +
+        row(btn('music', 'Music · local file'), hot('settings', 'Back')),
+    )
   if (panel === 'settings')
     return card(
       title('Settings') +
@@ -106,7 +122,11 @@ export function overlay(g: Game, panel: Panel) {
             btn('screen', document.fullscreenElement ? 'Leave' : 'Enter') +
             '</div>'
           : '') +
-        row(g.phase === 'menu' ? btn('reset', 'Reset data', 'link') : '', hot('back', 'Done')),
+        row(
+          g.phase === 'menu' ? btn('reset', 'Reset data', 'link') : '',
+          btn('lab', 'Playtest'),
+          hot('back', 'Done'),
+        ),
     )
   if (panel === 'reset')
     return card(
@@ -221,16 +241,7 @@ export function overlay(g: Game, panel: Panel) {
       stage +
         pilot +
         title('Mission clear!') +
-        (classic
-          ? totals +
-            note(
-              'Next · ' +
-                levels[g.stage + 1].name +
-                ' · ' +
-                levels[g.stage + 1].foes.length +
-                ' enemies',
-            )
-          : '') +
+        (classic ? totals : '') +
         (g.bonus ? note('Extra life!') : '') +
         row(
           btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
@@ -253,7 +264,7 @@ export function overlay(g: Game, panel: Panel) {
       title('All clear!') +
         pilot +
         totals +
-        note('You cleared all 20 missions!') +
+        note('You cleared all five missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''

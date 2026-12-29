@@ -1,3 +1,4 @@
+import { clearLog, share, download, log, chooseMusic, music } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
@@ -103,6 +104,7 @@ async function plate(id: number, serial: number) {
     return
   }
   if (scene !== serial) return
+  bg.style.filter = id < 0 ? 'saturate(.64) contrast(.94)' : ''
   bg.src = src
   ready = true
   updateStart()
@@ -168,13 +170,30 @@ function pause() {
   if (delay > 0 || game.phase !== 'play') return
   panel = 'main'
   game.pause()
+  music(!game.paused)
   refresh()
 }
 function action(a: string) {
+  if (a !== 'music' && a !== 'pause') music(true)
   sound.wake(settings.muted)
   if (a !== 'next') sound.play('press')
   if (a !== 'screen') auto = count = 0
   switch (a) {
+    case 'lab':
+      panel = 'lab'
+      break
+    case 'music':
+      chooseMusic(say)
+      return
+    case 'share':
+      share()
+      break
+    case 'export':
+      download()
+      return
+    case 'erase':
+      clearLog()
+      break
     case 'garage':
       panel = 'garage'
       break
@@ -249,8 +268,12 @@ function action(a: string) {
       break
     case 'skip':
       if (game.phase === 'brief' && ready) {
+        const directions = [...keys]
         sound.play('go')
         game.next()
+        refresh()
+        for (const code of directions) keys.add(code)
+        return
       }
       break
     case 'again':
@@ -279,6 +302,7 @@ function action(a: string) {
       ).catch(() => say('Fullscreen unavailable in this window.'))
       return
     case 'confirmReset':
+      clearLog()
       Object.assign(settings, initial)
       save()
       resize()
@@ -316,6 +340,7 @@ document.addEventListener('fullscreenchange', () => {
   if (panel === 'settings') refresh()
 })
 function blur() {
+  music(false)
   auto = 0
   if (count) {
     count = 0
@@ -353,6 +378,16 @@ window.addEventListener('keydown', (e) => {
     if (panel !== 'main') action(panel === 'reset' ? 'settings' : 'back')
     else if (game.phase === 'brief') action(game.mode === 'practice' ? 'choose' : 'menu')
     else pause()
+    return
+  }
+  if (
+    !playing() &&
+    game.phase === 'brief' &&
+    panel === 'main' &&
+    /^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(e.code)
+  ) {
+    e.preventDefault()
+    keys.add(e.code)
     return
   }
   if (!playing()) {
@@ -454,6 +489,7 @@ function frame(now: number) {
     updateHUD()
     for (const e of game.events) sound.play(e.type, e.kind === 'blue')
     if (game.phase !== lastPhase) {
+      log(game, say)
       delay = 0.78
       resetInput()
       field.classList.remove('playing')

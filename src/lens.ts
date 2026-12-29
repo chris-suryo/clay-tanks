@@ -1,5 +1,5 @@
 import * as T from 'three'
-export const width = 24.1,
+export const width = 28.2,
   height = (width * 9) / 16,
   tilt = (54 * Math.PI) / 180,
   sin = Math.sin(tilt),

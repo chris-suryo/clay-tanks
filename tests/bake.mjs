@@ -35,7 +35,7 @@ try {
       await writeFile('public/plates/' + kind + '.webp', Buffer.from(img, 'base64'))
       console.log(kind)
     }
-  for (const i of list.length ? list : Array.from({ length: 20 }, (_, i) => i)) {
+  for (const i of list.length ? list : Array.from({ length: 5 }, (_, i) => i)) {
     if (isNaN(i)) continue
     const t = Date.now()
     const img = await page.evaluate((i) => window.bake(i), i)

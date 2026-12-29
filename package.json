@@ -16,7 +16,9 @@
     "loading": "node tests/loading.mjs",
     "profile": "node tests/profile.mjs",
     "window": "node tests/window.mjs",
-    "flow": "node tests/flow.mjs"
+    "flow": "node tests/flow.mjs",
+    "lab": "node lab.mjs",
+    "trials": "mkdir -p captures && tsx tests/trials.ts"
   },
   "dependencies": {
     "@fontsource/chewy": "^6.0.0",

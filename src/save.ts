@@ -1,6 +1,8 @@
+import { sanitized, type Habits } from './tactics'
 import { levels, type Enemy } from './levels'
 type Counts = Partial<Record<Enemy, number>>
 export type Run = {
+  habits?: Habits
   stage: number
   lives: number
   tally: Counts
@@ -9,7 +11,7 @@ export type Run = {
   broken: number[]
   taken: boolean
 }
-export const milestones = [0, 1, 3, 5, 7, 9, 12, 15, 18, 20]
+export const milestones = [0, 1, 2, 3, 4, 5, 5, 5, 5, 5]
 export function earned(save: Save) {
   return milestones.filter((n) => n < save.unlocked || save.won).length
 }
@@ -35,6 +37,7 @@ function readRun(r: Run): Run | null {
     )
   const ids = (a: number[]) => (Array.isArray(a) ? a.filter(Number.isInteger) : [])
   return {
+    habits: sanitized(r.habits),
     stage: r.stage,
     lives: r.lives,
     tally: counts(r.tally),
@@ -68,7 +71,7 @@ export const initial: Save = {
   muted: false,
   won: false,
 }
-export const key = 'clay-tanks.local.v1'
+export const key = 'clay-tanks.five.v1'
 export function load(storage?: Pick<Storage, 'getItem'>): Save {
   try {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
