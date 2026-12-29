@@ -106,7 +106,7 @@ async function plate(id: number, serial: number) {
   if (scene !== serial) return
   bg.style.filter = id < 0 ? 'saturate(.64) contrast(.94)' : ''
   bg.src = src
-  document.body.style.setProperty('--backdrop', 'url(' + src + ')')
+  document.body.style.setProperty('--backdrop', 'url(' + image.src + ')')
   ready = true
   updateStart()
   field.classList.remove('awaiting')

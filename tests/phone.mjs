@@ -19,6 +19,10 @@ try {
   })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
+  p.on('response', r => {
+    const url = new URL(r.url())
+    if (url.origin === new URL(p.url()).origin && r.status() >= 400) errors.push(url.pathname)
+  })
   const tap = (a) => p.locator('[data-action=' + a + ']').tap()
   await p.goto(process.env.PHONE_URL || server.resolvedUrls.local[0])
   await p.waitForSelector('#home')
