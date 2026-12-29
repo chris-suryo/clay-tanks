@@ -29,15 +29,94 @@ export function historyRows(): Row[] {
     return []
   }
 }
-export let sharing = false
-export function clearLog() {
+// Only the authenticated loopback host advertises a collector.
+export const privateLab =
+  !!document.querySelector('meta[name="private-lab"]') && location.hostname === '127.0.0.1'
+const consent = 'clay.private.optin.v1'
+const prefix = 'clay.private.pending.'
+function enabled() {
+  try {
+    return privateLab && localStorage.getItem(consent) === 'yes'
+  } catch {
+    return false
+  }
+}
+export let sharing = enabled()
+let active: AbortController | undefined
+let timer = 0
+function pending() {
+  return Object.keys(localStorage).filter((k) => k.startsWith(prefix))
+}
+function stop() {
   sharing = false
+  active?.abort()
+  window.clearTimeout(timer)
+  try {
+    localStorage.removeItem(consent)
+    for (const k of pending()) localStorage.removeItem(k)
+  } catch {}
+}
+export function clearLog() {
+  stop()
   try {
     localStorage.removeItem(key)
   } catch {}
 }
 export function share() {
-  sharing = !sharing
+  if (!privateLab) return
+  if (sharing) return stop()
+  try {
+    for (const k of pending()) localStorage.removeItem(k)
+    localStorage.setItem(consent, 'yes')
+    sharing = enabled()
+  } catch {
+    sharing = false
+  }
+}
+async function flush() {
+  if (active || !enabled()) return
+  active = new AbortController()
+  const controller = active
+  try {
+    while (enabled()) {
+      const k = pending()[0]
+      if (!k) return
+      const body = localStorage.getItem(k)
+      if (!body) continue
+      const timeout = window.setTimeout(() => controller.abort(), 10000)
+      try {
+        const response = await fetch('/api/attempt', {
+          method: 'POST',
+          body,
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          redirect: 'error',
+          referrerPolicy: 'origin',
+          credentials: 'same-origin',
+        })
+        if (![204, 400, 413].includes(response.status)) throw Error()
+        localStorage.removeItem(k)
+      } finally {
+        window.clearTimeout(timeout)
+      }
+    }
+  } catch {
+    window.clearTimeout(timer)
+    if (enabled()) timer = window.setTimeout(flush, 30000)
+  } finally {
+    active = undefined
+  }
+}
+if (privateLab) {
+  window.addEventListener('online', flush)
+  window.addEventListener('pageshow', flush)
+  window.addEventListener('storage', (e) => {
+    if (e.key === consent || e.key === null) {
+      sharing = enabled()
+      if (!sharing) active?.abort()
+    }
+  })
+  void flush()
 }
 export function log(g: Game, notice: (text: string) => void) {
   const row = {
@@ -53,22 +132,46 @@ export function log(g: Game, notice: (text: string) => void) {
   } catch {
     notice('No space for playtest history.')
   }
-  if (!sharing) return
-  const { stage, result, ticks, shots, kills, self, friendly } = row
-  fetch('/api/attempt', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ stage, result, ticks, shots, kills, self, friendly }),
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-  })
-    .then((r) => {
-      if (r.status !== 204) throw Error()
-    })
-    .catch(() => {
-      sharing = false
-      notice('No collector. Sharing switched off.')
-    })
+  if (!sharing || !enabled()) return
+  try {
+    const {
+      stage,
+      mode,
+      result,
+      ticks,
+      shots,
+      kills,
+      self,
+      friendly,
+      stationary,
+      mines,
+      bankHits,
+      enemyShots,
+    } = row
+    const id = crypto.randomUUID()
+    if (pending().length >= 200) throw Error()
+    localStorage.setItem(
+      prefix + id,
+      JSON.stringify({
+        id,
+        stage,
+        mode,
+        result,
+        ticks,
+        shots,
+        kills,
+        self,
+        friendly,
+        stationary,
+        mines,
+        bankHits,
+        enemyShots,
+      }),
+    )
+    void flush()
+  } catch {
+    notice('Could not queue this result. Check browser storage.')
+  }
 }
 export function download() {
   const link = document.createElement('a')
