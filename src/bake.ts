@@ -1,11 +1,12 @@
 // Development-only plate camera. The stage and workshop source of truth is
 // the same set of sculptures and dimensions used by the live game.
 import * as T from 'three'
+import { railway } from './railway'
 import { Game } from './game'
 import { canvas, lights, disposeTree } from './clay'
 import { stage } from './models'
 import { workshop } from './workshop'
-import { camera, menuCam } from './lens'
+import { camera, menuCam, width } from './lens'
 const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
 r.shadowMap.type = T.PCFShadowMap
 const game = new Game()
@@ -31,8 +32,7 @@ function occlusion(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const a = i * 2.399,
       b = 0.022 + (i / 26) ** 1.62 * 0.41
     taps.push({
-      offset:
-        Math.round(((Math.sin(a) * w) / 21) * b) * w + Math.round(((Math.cos(a) * w) / 21) * b),
+      offset: Math.round(((Math.sin(a) * w) / 21) * b) * w + Math.round(((Math.cos(a) * w) / 21) * b),
       r: b,
     })
   }
@@ -64,7 +64,13 @@ async function bake(index: number, w = 1920) {
   game.load()
   const key = lights(scene, true, index >= 0 && ['rain', 'snow'].includes(game.level.biome))
   if (index < 0) workshop(scene)
-  else stage(scene, game.level, game.walls.filter(w=>!game.freight?.boxes.includes(w)), index).forEach(({ g }) => (g.visible = false))
+  else
+    stage(
+      scene,
+      game.level,
+      game.walls.filter((w) => !game.freight?.boxes.includes(w)),
+      index,
+    ).forEach(({ g }) => (g.visible = false))
   const plate = canvas(w, h),
     ctx = plate.getContext('2d')!
   r.setSize(w, h, false)
@@ -92,6 +98,15 @@ async function bake(index: number, w = 1920) {
     layer.drawImage(plate, 0, 0)
     Object.assign(window, { cover: cover.toDataURL('image/webp', 0.97).split(',')[1] })
     scene.overrideMaterial.dispose()
+  }
+  // Rails belong on the base plate below both WebGL and sprite layers.
+  if (index >= 0 && game.freight) {
+    const px = w / width
+    ctx.save()
+    ctx.translate(w / 2 - 15 * px, h / 2 - 8.5 * px * sin)
+    ctx.scale(px, px * sin)
+    railway(ctx, null)
+    ctx.restore()
   }
   key.shadow.dispose()
   disposeTree(scene)

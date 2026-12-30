@@ -1,4 +1,5 @@
-import { distWall, R, type Wall, type Point } from './physics'
+import { W, H } from './levels'
+import { distWall, R, d, move, type Wall, type Point } from './physics'
 // Sample by distance so couplers hold their spacing through the reverse curve.
 const path = [{ x: -15, y: 5, a: 0 }]
 for (let i = 1; i < 3200; i++) {
@@ -8,8 +9,6 @@ for (let i = 1; i < 3200; i++) {
 }
 export class Freight {
   pos = 950
-  direction = 1
-  held = 0
   cars = [0, 1, 2, 3].map(() => path[0])
   boxes: Wall[] = Array.from({ length: 8 }, () => ({
     x: 0,
@@ -20,34 +19,60 @@ export class Freight {
     soft: false,
   }))
   constructor() {
-    this.advance([], 0)
+    this.advance([], [], 0)
   }
-  advance(tanks: Point[], step = 2) {
-    let next = this.pos + step * this.direction
+  advance(tanks: Point[], walls: Wall[] = this.boxes, step = 2) {
+    let next = this.pos + step
     if (next > 3000) next = 500
-    if (next < 500) next = 3000
     const centers = this.boxes.map((_, i) => path[next - 132 * Math.floor(i / 2) + (i % 2 ? -29 : 29)])
-    if (
-      centers.some(({ x, y }) =>
-        tanks.some((t) => distWall(t, { ...this.boxes[0], x: x - 0.66, y: y - 0.66 }) <= R + 0.01),
-      )
-    ) {
-      if (++this.held >= 120) {
-        this.direction *= -1
-        this.held = 0
-      }
-      return
-    }
-    this.held = 0
     this.pos = next
     centers.forEach(({ x, y }, i) => {
       this.boxes[i].x = x - 0.66
       this.boxes[i].y = y - 0.66
     })
     this.cars = this.cars.map((_, i) => path[next - 132 * i])
+    // The nose deflects vehicles toward the nearer shoulder before they
+    // can be carried into the portal. Side contact slides along the car.
+    for (const t of tanks) {
+      if (!this.boxes.some((b) => distWall(t, b) < R)) continue
+      const nose = this.cars[0]
+      const side = t.y < nose.y ? -1 : 1
+      const front = t.x > nose.x + 0.6
+      const free = (p: Point) =>
+        p.x >= R &&
+        p.x <= W - R &&
+        p.y >= R &&
+        p.y <= H - R &&
+        walls.every((w) => w.gone || distWall(p, w) >= R - 1e-8) &&
+        tanks.every((o) => o === t || d(o, p) >= 2 * R - 1e-8)
+      const candidate = { x: t.x, y: t.y }
+      move(
+        candidate,
+        0,
+        front ? side * 0.055 : 0,
+        walls,
+        tanks.filter((o) => o !== t),
+      )
+      if (free(candidate)) {
+        Object.assign(t, candidate)
+        continue
+      }
+      // At a pinch point, resolve to the closest open space, checking
+      // terrain and other vehicles as well as the full train.
+      search: for (let radius = 0.05; radius < 36; radius += 0.1) {
+        for (let j = 0; j < 24; j++) {
+          const angle = (j * Math.PI) / 12
+          const p = { x: t.x + Math.sin(angle) * radius, y: t.y + side * Math.cos(angle) * radius }
+          if (free(p)) {
+            Object.assign(t, p)
+            break search
+          }
+        }
+      }
+    }
   }
 }
-export function railway(c: CanvasRenderingContext2D, train: Freight, portals = false) {
+export function railway(c: CanvasRenderingContext2D, train: Freight | null, portals = false) {
   const slab = (x: number, y: number, w: number, h: number, color: string, r = 0.07) => {
     c.fillStyle = color
     c.beginPath()
@@ -55,7 +80,7 @@ export function railway(c: CanvasRenderingContext2D, train: Freight, portals = f
     c.fill()
   }
   c.save()
-  if (!portals) {
+  if (!train) {
     c.lineCap = 'round'
     for (let i = 600; i < 2500; i += 26) {
       const { x, y, a } = path[i]
@@ -82,6 +107,7 @@ export function railway(c: CanvasRenderingContext2D, train: Freight, portals = f
         c.stroke()
       }
     }
+  } else if (!portals) {
     train.cars.forEach(({ x, y, a }, i) => {
       c.save()
       c.translate(x, y)

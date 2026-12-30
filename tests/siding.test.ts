@@ -15,13 +15,35 @@ test('freight crosses both portals and clears the loading bays', () => {
   }
   assert.ok(curved)
 })
-test('rolling cover blocks pellets and yields to occupied track', () => {
+test('rolling cover blocks pellets and pushes an occupant without stopping', () => {
   const f = new Freight(),
     t = { x: 7, y: 5 }
   assert.ok(trace({ x: 4, y: 1 }, 0, 1, f.boxes, 0.16, 8).hit)
   for (let i = 0; i < 190; i++) {
     f.advance([t])
-    assert.ok(f.boxes.every((w) => distWall(t, w) >= R))
+    assert.ok(f.boxes.every((w) => distWall(t, w) >= R - 1e-8))
   }
-  assert.equal(f.direction, -1)
+  assert.equal(f.pos, 1330)
+  assert.ok(t.x > 7 && Math.abs(t.y - 5) > 1.4)
+})
+test('freight keeps tanks inside portals, separated and clear of loading bays', () => {
+  const f = new Freight()
+  const walls = [
+    ...f.boxes,
+    ...siding.blocks.map(([x, y, w, h]) => ({ x, y, w, h, soft: false, gone: false })),
+  ]
+  const tanks = [
+    { x: 28, y: 9.8 },
+    { x: 29.2, y: 11 },
+    { x: 16, y: 8 },
+    { x: 17.6, y: 8 },
+  ]
+  for (let i = 0; i < 2600; i++) {
+    f.advance(tanks, walls)
+    for (const t of tanks) {
+      assert.ok(t.x >= R && t.x <= 30 - R && t.y >= R && t.y <= 17 - R)
+      assert.ok(walls.every((w) => distWall(t, w) >= R - 1e-8))
+      assert.ok(tanks.every((o) => o === t || Math.hypot(o.x - t.x, o.y - t.y) >= 2 * R - 1e-8))
+    }
+  }
 })

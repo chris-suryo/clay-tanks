@@ -486,7 +486,7 @@ export class Game {
     if (this.phase !== 'play' || this.paused) return
     const p = this.player
     this.elapsed += STEP
-    this.freight?.advance(this.active)
+    this.freight?.advance(this.active, this.walls)
     this.mineCool -= STEP
     for (const wall of this.walls) {
       const rail = wall.rail
