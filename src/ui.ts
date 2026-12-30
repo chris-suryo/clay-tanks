@@ -1,7 +1,7 @@
 import { standardPad } from './pad'
 import { table, sharing, privateLab } from './lab'
 import { type Game } from './game'
-import { earned, milestones } from './save'
+import { available, milestones } from './save'
 import { levels } from './levels'
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
@@ -83,6 +83,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     '<b>Run total &nbsp;' +
     Object.values(g.tally).reduce((x, y) => x + y, 0) +
     '</b></div>'
+  const nextHat = hats.findIndex((_, i) => !available(save).includes(i))
   if (panel === 'garage')
     return card(
       title('Customize') +
@@ -93,9 +94,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         '</b></div>' +
         btn('paint', 'Paint · ' + finishes[save.paint]) +
         btn('hat', 'Topper · ' + hats[save.hat]) +
-        (earned(save) < hats.length
-          ? note('Clear ' + num(milestones[earned(save)]) + ' for ' + hats[earned(save)])
-          : '') +
+        (nextHat >= 0 ? note('Clear ' + num(milestones[nextHat]) + ' for ' + hats[nextHat]) : '') +
         hot('back', 'Done'),
     )
   if (panel === 'lab')

@@ -4,7 +4,7 @@ import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { earned, load, persist, initial } from './save'
+import { available, load, persist, initial } from './save'
 import { filters, overlay, hud, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
@@ -212,10 +212,12 @@ function action(a: string) {
       settings.paint = (settings.paint + 1) % 4
       save()
       break
-    case 'hat':
-      settings.hat = (settings.hat + 1) % earned(settings)
+    case 'hat': {
+      const ids = available(settings)
+      settings.hat = ids[(ids.indexOf(settings.hat) + 1) % ids.length]
       save()
       break
+    }
     case 'detonate':
       if (playing()) input.detonate = true
       return

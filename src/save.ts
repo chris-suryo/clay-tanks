@@ -11,9 +11,12 @@ export type Run = {
   broken: number[]
   taken: boolean
 }
-export const milestones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]
+export const milestones = [0, 1, 0, 3, 4, 5, 6, 7, 8, 10]
+export function available(save: Save) {
+  return milestones.flatMap((n, i) => (n < save.unlocked || save.won ? [i] : []))
+}
 export function earned(save: Save) {
-  return milestones.filter((n) => n < save.unlocked || save.won).length
+  return available(save).length
 }
 function readRun(r: Run): Run | null {
   if (
