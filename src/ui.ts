@@ -4,6 +4,7 @@ import { table, sharing, privateLab, hosted } from './lab'
 import { type Game } from './game'
 import { available, milestones } from './save'
 import { levels } from './levels'
+declare const __BUILD_ID__: string
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
   'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
@@ -172,6 +173,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
     return card(
       '<div class="prefs"><header>' +
         title('Settings') +
+        '<small>Alpha 4 · ' + __BUILD_ID__ + '</small>' +
         hot('back', 'Done') +
         '</header><nav>' +
         ['Audio', 'Controls', 'Display', 'Advanced']
