@@ -94,7 +94,16 @@ try {
   await tap('Main menu')
   await p.reload()
   await tap('Missions')
-  assert.equal(await p.locator('.tile:enabled').count(), 15)
+  const unlocked = new Set()
+  for (let j = 0; j < 3; j++) {
+    await p.locator('[data-action=chapter-' + j + ']').click()
+    assert.equal(await p.locator('.tile:enabled').count(), 5)
+    for (const id of await p
+      .locator('.tile:enabled')
+      .evaluateAll((xs) => xs.map((x) => x.dataset.action)))
+      unlocked.add(id)
+  }
+  assert.equal(unlocked.size, 15)
   await p.waitForFunction(
     () => [...document.querySelectorAll('.print img')].every((i) => i.naturalWidth > 0),
     null,

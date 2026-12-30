@@ -977,8 +977,8 @@ body {
 #bench .garage {
   position: absolute;
   bottom: 3%;
-  left: 43%;
-  width: 14%;
+  left: 41%;
+  width: 18%;
   font-size: 1.45cqw;
   min-height: 4.7cqw;
 }
@@ -1009,6 +1009,7 @@ body {
   inset: 0;
   width: 100%;
 }
+.toy .topper,
 .toy img + img {
   animation: look 6s ease-in-out infinite alternate;
   filter: drop-shadow(0 0.38cqw 0.32cqw #160f1955);
@@ -1019,7 +1020,7 @@ body {
 .toy .topper {
   width: 32%;
   inset: 34%;
-  rotate: 32deg;
+  transform: rotate(32deg);
 }
 .toy i {
   position: absolute;
@@ -1365,4 +1366,35 @@ body {
     padding: 0;
     background: #ffae40;
   }
+}
+
+#missions .index {
+  overflow: visible;
+  bottom: auto;
+  gap: 0.75cqw;
+}
+#missions .chapters {
+  display: flex;
+  gap: 0.4cqw;
+}
+#missions .chapters button {
+  flex: 1;
+  padding: 0;
+  font: 400 1.5cqw Block;
+  min-height: 4.6cqw;
+  border-radius: 1cqw;
+  box-shadow: 0 0.24cqw var(--ink);
+}
+#missions .chapters button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff0d2;
+}
+#missions .index strong {
+  font: 800 2cqw Outfit;
+  margin: 0.6cqw 0;
+  color: var(--ink);
+}
+#missions .tile {
+  height: 5.75cqw;
+  font-size: 1.85cqw;
 }

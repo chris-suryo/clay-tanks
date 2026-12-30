@@ -352,6 +352,13 @@ function action(a: string) {
       say('Local progress and settings cleared.')
       break
     default:
+      if (a.startsWith('chapter-')) {
+        const first = Number(a.slice(8)) * 5
+        selected = Math.max(first, Math.min(first + 4, settings.unlocked - 1))
+        refresh()
+        if (pad.active) ui.querySelector<HTMLButtonElement>('[data-action="' + a + '"]')?.focus()
+        return
+      }
       if (a.startsWith('pick-')) {
         selected = Number(a.slice(5))
         refresh()
@@ -525,7 +532,7 @@ function padMenu(button: boolean[]) {
       ? current
       : Math.max(
           0,
-          items.findIndex((e) => e.matches('.hot,[aria-pressed=true]')),
+          items.findIndex((e) => e.matches('.hot,.tile[aria-pressed=true]')),
         )
   const item = items[index]
   if (panel === 'choose' && item.matches('.tile')) {
@@ -537,7 +544,7 @@ function padMenu(button: boolean[]) {
     }
     if (button[0]) {
       item.click()
-      ui.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+      ui.querySelector<HTMLButtonElement>('.tile[aria-pressed=true]')?.focus()
       return
     }
   }

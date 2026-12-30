@@ -85,7 +85,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     '</b></div>'
   if (panel === 'garage')
     return card(
-      title('Garage') +
+      title('Customize') +
         '<div class="sample" style="--filter:' +
         filters[save.paint] +
         '"><i></i><b>' +
@@ -176,7 +176,8 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         ),
     )
   if (panel === 'choose') {
-    const i = Math.min(selected, save.unlocked - 1),
+    const i = selected,
+      chapter = Math.floor(i / 5),
       l = levels[i]
     return (
       '<section id="missions"><header>' +
@@ -184,9 +185,20 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       '<h1>Missions</h1>' +
       (save.run ? btn('classic', 'New run') : '') +
       '</header><div class="index">' +
-      levels
+      '<nav class="chapters">' +
+      ['Cutting mat', 'Ceramics bench', 'Drafting table']
         .map(
-          (level, j) =>
+          (label, n) =>
+            `<button data-action="chapter-${n}" aria-pressed="${n === chapter}" aria-label="${label}">${num(n * 5 + 1)}–${num(n * 5 + 5)}</button>`,
+        )
+        .join('') +
+      '</nav><strong>' +
+      ['Cutting mat', 'Ceramics bench', 'Drafting table'][chapter] +
+      '</strong>' +
+      levels
+        .flatMap((level, j) => (Math.floor(j / 5) === chapter ? [{ level, j }] : []))
+        .map(
+          ({ level, j }) =>
             '<button class="tile" data-action="pick-' +
             j +
             '" ' +
@@ -206,7 +218,9 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       '" src="./plates/spawn' +
       i +
       '.webp"><footer>' +
-      hot('stage-' + i, 'Practice ' + num(i + 1)) +
+      (i < save.unlocked
+        ? hot('stage-' + i, 'Practice ' + num(i + 1))
+        : '<button disabled>Locked</button>') +
       '</footer></div></section>'
     )
   }
@@ -236,7 +250,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       btn('choose', 'Missions') +
       btn('settings', 'Settings') +
       '</nav>' +
-      btn('garage', 'Garage', 'garage') +
+      btn('garage', 'Customize', 'garage') +
       '</div>'
     )
   }
