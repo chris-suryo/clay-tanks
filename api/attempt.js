@@ -1,4 +1,4 @@
-import { put, get, list, head } from '@vercel/blob'
+import { put, get, list, head, BlobNotFoundError } from '@vercel/blob'
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 const fields = [
@@ -67,7 +67,7 @@ export default async function attempt(req, res) {
     try {
       await head('paired/' + device + '.json')
     } catch (e) {
-      if (e.name === 'BlobNotFoundError') return end(403)
+      if (e instanceof BlobNotFoundError) return end(403)
       throw e
     }
     if (accessOnly) return end(204)

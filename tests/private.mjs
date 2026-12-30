@@ -1,3 +1,4 @@
+class BlobNotFoundError extends Error {}
 // node --experimental-test-module-mocks tests/private.mjs
 import { mock } from 'node:test'
 import assert from 'node:assert/strict'
@@ -5,6 +6,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 const db = new Map()
 mock.module('@vercel/blob', {
   namedExports: {
+    BlobNotFoundError,
     put: async (p, v, o) => {
       assert.equal(o.access, 'private')
       if (db.has(p)) throw Error()
@@ -12,7 +14,7 @@ mock.module('@vercel/blob', {
     },
     get: async (p) => ({ stream: db.get(p) }),
     head: async (p) => {
-      if (!db.has(p)) throw Object.assign(Error(), { name: 'BlobNotFoundError' })
+      if (!db.has(p)) throw new BlobNotFoundError()
     },
     list: async ({ prefix }) => ({
       blobs: [...db.keys()].filter((p) => p.startsWith(prefix)).map((pathname) => ({ pathname })),
