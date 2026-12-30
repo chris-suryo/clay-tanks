@@ -1,8 +1,10 @@
+import { cleanName, readStats, checkpointFree, type RunStats } from './records'
 import { encounters } from './guide'
 import { sanitized, type Habits } from './tactics'
 import { levels, type Enemy } from './levels'
 type Counts = Partial<Record<Enemy, number>>
 export type Run = {
+  stats?: RunStats
   habits?: Habits
   stage: number
   lives: number
@@ -67,6 +69,7 @@ function readRun(r: Run): Run | null {
     )
   const ids = (a: number[]) => (Array.isArray(a) ? a.filter(Number.isInteger) : [])
   return {
+    stats: readStats(r.stats) ?? undefined,
     habits: sanitized(r.habits),
     stage: r.stage,
     lives: r.lives,
@@ -80,6 +83,8 @@ function readRun(r: Run): Run | null {
 export type Save = {
   run: Run | null
   encountered: Enemy[]
+  nickname: string
+  records: RunStats[]
   paint: number
   hat: number
   pilot: boolean
@@ -101,6 +106,8 @@ export type Save = {
 export const initial: Save = {
   run: null,
   encountered: [],
+  nickname: 'PLAYER',
+  records: [],
   paint: 0,
   hat: 0,
   pilot: false,
@@ -174,12 +181,15 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
           run.broken.map((n) => (n <= 0 ? n : n <= 3 ? 1 : n <= 14 ? n - 2 : n === 15 ? 12 : n - 3)),
         ),
       ]
+    const records: RunStats[] = Array.isArray(v.records) ? v.records.map(readStats).filter((r: RunStats | null): r is RunStats => !!r).slice(0,100) : []
     const volume = (x: unknown, fallback: number) =>
       typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : fallback
     return {
       run: run && run.stage < unlocked ? run : null,
       encountered: encounters(v.encountered),
-      paint: [1, 2, 3].includes(v.paint) ? v.paint : 0,
+      nickname: cleanName(typeof v.nickname === 'string' ? v.nickname : 'PLAYER'),
+      records,
+      paint: [1, 2, 3].includes(v.paint) || (v.paint === 4 && checkpointFree(records)) ? v.paint : 0,
       hat:
         Number.isInteger(v.hat) &&
         v.hat > 0 &&

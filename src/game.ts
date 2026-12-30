@@ -1,3 +1,5 @@
+import { newStats, saveRecord, type RunStats } from './records'
+import { devMode } from './save'
 import { Wheel } from './wheel'
 import { Freight } from './railway'
 import { blank, sanitized, Squad, safe } from './tactics'
@@ -183,6 +185,7 @@ export class Game {
     public save: Save = { ...initial },
     public write: () => void = () => {},
   ) {}
+  runStats: RunStats | null = null
   discovered: Enemy[] = []
   discoveryStage = -1
   paired = false
@@ -199,6 +202,8 @@ export class Game {
     this.lives = 3
     this.stage = stage
     if (mode === 'classic') {
+      if (!devMode && this.save.run?.stats) this.save.records = saveRecord(this.save.records, {...this.save.run.stats, ended: true, outcome: this.save.run.stats.ended ? this.save.run.stats.outcome : 'abandoned'})
+      this.runStats = !devMode ? newStats(this.save.nickname, stage === 0) : null
       this.save.run = null
       this.record(stage)
       this.write()
@@ -209,6 +214,7 @@ export class Game {
     const keep = !this.level.waves && retry && this.active.some((t) => t.id)
     const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
     this.save.run = {
+      stats: this.runStats ? {...this.runStats} : undefined,
       habits: { ...this.habits },
       stage,
       lives: this.lives,
@@ -225,6 +231,14 @@ export class Game {
     const r = this.save.run
     if (!r) return
     this.mode = 'classic'
+    this.runStats = !devMode ? (r.stats ? {...r.stats} : newStats(this.save.nickname, false)) : null
+    if (this.runStats?.active) { this.runStats.history = false; this.runStats.active = false }
+    if (!r.lives && this.runStats) {
+      this.runStats.checkpoints++
+      this.runStats.ended = false
+      this.runStats.outcome = 'ongoing'
+      this.save.records = saveRecord(this.save.records, this.runStats)
+    }
     this.habits = r.lives ? sanitized(r.habits) : blank()
     this.stage = r.lives ? r.stage : Math.floor(r.stage / 5) * 5
     this.lives = r.lives || 3
@@ -622,6 +636,18 @@ export class Game {
   }
   step(input: Input) {
     if (this.phase !== 'play' || this.paused) return
+    if (this.mode === 'classic' && this.runStats) {
+      if (!this.runStats.active) {
+        this.runStats.active = true
+        if (this.save.run) this.save.run.stats = {...this.runStats}
+        this.write()
+      }
+      this.runStats.ticks++
+      if (this.runStats.ticks % 120 === 0 && this.save.run) {
+        this.save.run.stats = {...this.runStats}
+        this.write()
+      }
+    }
     const found = this.active.filter((t) => t.id && !this.save.encountered.includes(t.kind as Enemy))
     if (found.length) {
       for (const t of found) {
@@ -768,6 +794,13 @@ export class Game {
           }
       }
       if (this.mode === 'classic') {
+        if (this.runStats) {
+          this.runStats.active = false
+          this.runStats.deaths++
+          this.runStats.ended = this.lives === 1
+          if (this.runStats.ended) this.runStats.outcome = 'gameover'
+          this.save.records = saveRecord(this.save.records, this.runStats)
+        }
         this.lives--
         this.record(this.stage, true)
         this.write()
@@ -776,6 +809,14 @@ export class Game {
     } else if (this.active.length === 1) {
       this.phase = 'clear'
       if (this.mode === 'classic') {
+        if (this.runStats) {
+          this.runStats.active = false
+          this.runStats.progress = Math.max(this.runStats.progress, this.stage + 1)
+          this.runStats.complete = this.stage === levels.length - 1
+          this.runStats.ended = this.runStats.complete
+          if (this.runStats.complete) this.runStats.outcome = 'complete'
+          this.save.records = saveRecord(this.save.records, this.runStats)
+        }
         if (this.stage === 19) this.save.engineer = true
         if (this.stage === levels.length - 1) {
           this.phase = 'victory'

@@ -1708,3 +1708,14 @@ body {
 .guide-list { min-height: 0; width: 100%; flex: 1 1 auto; align-content: start; }
 .shade:has(.guide-list) { grid-template-rows: minmax(0, 1fr); }
 #field:has(.guide-list), .guide-list { touch-action: pan-y; }
+#home:has([data-action=records]) { gap: .18cqw; }
+#home:has([data-action=records]) button { height: 3.8cqw; font-size: 1.8cqw; }
+.shade:has(.records) { grid-template-rows: minmax(0, 1fr); }
+.card:has(.records) { width: min(72cqw, 850px); height: 88%; max-height: 88%; box-sizing: border-box; gap: .4cqw; }
+.card:has(.records) > h1, .card:has(.records) > button { flex: none; }
+.card:has(.records) > button { min-height: 44px; }
+.records { overflow-y: auto; min-height: 0; width: 100%; flex: 1 1 auto; text-align: left; font-size: max(1.1cqw, 13px); }
+.records p { margin: .4cqw 0; font-size: inherit; }
+.records input { max-width: 12em; font-size: inherit; margin-left: .8em; }
+.record-list > div { display: flex; justify-content: space-between; gap: 1em; padding: .3em; border-bottom: 1px solid #cda982; }
+#field:has(.records), .records { touch-action: pan-y; }

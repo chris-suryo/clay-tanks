@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict'
+Object.defineProperty(globalThis,'location',{value:{search:'?dev=1'}})
+const {Game,idle}=await import('../src/game.ts')
+const {initial,devMode}=await import('../src/save.ts')
+assert.equal(devMode,true)
+const save={...initial,unlocked:25}, g=new Game(save)
+g.start('classic');g.next();for(const tank of g.active)if(tank.id)g.kill(tank);g.step(idle())
+assert.equal(g.phase,'clear')
+assert.equal(save.records.length,0)
+assert.equal(g.runStats,null)
+console.log('Developer Classic does not create records')

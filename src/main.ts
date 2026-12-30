@@ -1,3 +1,4 @@
+import { cleanName, checkpointFree } from './records'
 import { devMode } from './save'
 import { sin } from './lens'
 import { Pad } from './pad'
@@ -235,6 +236,9 @@ function action(a: string) {
       if (!devMode) clearLog()
       game.paired = false
       break
+    case 'records':
+      panel = 'records'
+      break
     case 'guide':
       panel = 'guide'
       break
@@ -242,7 +246,7 @@ function action(a: string) {
       panel = 'garage'
       break
     case 'paint':
-      settings.paint = (settings.paint + 1) % 4
+      settings.paint = (settings.paint + 1) % (checkpointFree(settings.records) ? 5 : 4)
       save()
       break
     case 'hat': {
@@ -433,6 +437,10 @@ ui.addEventListener('input', (e) => {
   if (t.id === 'sfx' || t.id === 'musicVolume') {
     settings[t.id] = t.valueAsNumber
     sound.mix()
+    save()
+  }
+  if (t.id === 'nickname') {
+    settings.nickname = cleanName(t.value)
     save()
   }
   if (t.id === 'shake') {

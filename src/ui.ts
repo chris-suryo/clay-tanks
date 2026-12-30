@@ -1,3 +1,4 @@
+import { ranking, checkpointFree } from './records'
 import { guide } from './guide'
 import { hatPiece, devMode } from './save'
 import { standardPad } from './pad'
@@ -9,7 +10,7 @@ declare const __VERSION__: string
 declare const __BUILD_ID__: string
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
-  'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
+  'records' | 'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
@@ -40,8 +41,8 @@ export const hats = [
   'Engineer',
   'Glazed crown',
 ]
-export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac']
-export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)']
+export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac', 'Gold']
+export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)', 'hue-rotate(190deg) saturate(.85) brightness(1.15)']
 const btn = (action: string, text: string, cls = '') =>
   '<button class="' + cls + '" data-action="' + action + '">' + text + '</button>'
 const hot = (action: string, text: string) => btn(action, text, 'hot')
@@ -105,6 +106,21 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
     Object.values(g.tally).reduce((x, y) => x + y, 0) +
     '</b></div>'
   const nextHat = hats.findIndex((_, i) => !available(save).includes(i))
+  if (panel === 'records') {
+    const runs = ranking(save.records)
+    const complete = runs.filter((r) => r.complete)
+    const fastest = [...complete].sort((a,b) => a.ticks-b.ticks)[0]
+    const clock = (ticks: number) => Math.floor(ticks / 7200) + ':' + String(Math.floor(ticks / 120) % 60).padStart(2,'0')
+    return card(title('Records') +
+      '<div class="records"><label for="nickname">Initials or name</label><input id="nickname" maxlength="12" autocomplete="off" value="' + save.nickname + '">' +
+      '<p>Ranked by missions cleared, then fewest deaths.</p><div class="record-list">' +
+      (runs.length ? runs.slice(0,10).map((r,i) => '<div><b>' + (i+1) + ' · ' + r.name + '</b><span>' + r.progress + '/25 · ' + r.deaths + (r.deaths === 1 ? ' death' : ' deaths') + ' · ' + r.checkpoints + ' checkpoints · ' + clock(r.ticks) + ' · ' + ({ongoing:'ongoing',gameover:'game over',abandoned:'ended',complete:'complete'}[r.outcome]) + '</span></div>').join('') : '<p>No complete-history runs yet.</p>') +
+      '</div><p>Fastest clear · ' + (fastest ? fastest.name + ' · ' + clock(fastest.ticks) : '—') + '</p>' +
+      '<p>Perfect · ' + (complete.some(r=>r.deaths===0) ? 'Earned' : '—') + ' &nbsp; · &nbsp; Checkpoint-free · ' + (complete.some(r=>r.checkpoints===0) ? 'Earned' : '—') + '</p>' +
+      (save.run && !save.run.stats?.history ? '<p>Current campaign has incomplete history. Start a new Classic run to qualify.</p>' : '') +
+      (save.records.some(r => !r.history) ? '<p>Some older runs have incomplete history and are excluded.</p>' : '') +
+      '<p>Time is active play, rounded down to seconds. Local to this device · Classic only</p></div>' + hot('back','Back'))
+  }
   if (panel === 'guide')
     return card(
       title('Field Guide') +
@@ -308,6 +324,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       btn('choose', 'Missions') +
       btn('settings', 'Settings') +
       btn('guide', 'Field Guide') +
+      btn('records', 'Records') +
       '</nav>' +
       btn('garage', 'Customize', 'garage') +
       '</div>'
@@ -383,6 +400,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
         totals +
         note('You cleared all 25 missions!') +
+        (g.runStats?.history && g.runStats.complete && g.runStats.checkpoints === 0 ? note('Checkpoint-free · Gold paint unlocked!') : '') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''

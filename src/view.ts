@@ -374,7 +374,7 @@ export class View {
         model(
           this.dynamic,
           t.kind,
-          t.id ? undefined : ['#126ee8', '#e84990', '#13b7be', '#a276eb'][game.save.paint],
+          t.id ? undefined : ['#126ee8', '#e84990', '#13b7be', '#a276eb', '#d9a02c'][game.save.paint],
         ),
       )
     for (const t of game.tanks) {
