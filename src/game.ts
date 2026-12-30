@@ -183,6 +183,8 @@ export class Game {
     public save: Save = { ...initial },
     public write: () => void = () => {},
   ) {}
+  discovered: Enemy[] = []
+  discoveryStage = -1
   paired = false
   get practiceLimit() {
     return this.paired ? levels.length : this.save.unlocked
@@ -190,6 +192,7 @@ export class Game {
   start(mode: 'practice' | 'classic', stage = 0) {
     if (!levels[stage] || stage >= (mode === 'practice' ? this.practiceLimit : this.save.unlocked))
       return
+    this.discoveryStage = -1
     this.tally = {}
     this.habits = blank()
     this.mode = mode
@@ -244,6 +247,10 @@ export class Game {
     }
   }
   load(carry = false) {
+    if (this.discoveryStage !== this.stage) {
+      this.discoveryStage = this.stage
+      this.discovered = []
+    }
     this.detail = { phases: [0, 0, 0], inCover: 0, near: 0, boss: 0, byType: {} }
     this.health = 3
     this.armor = 0
@@ -615,6 +622,17 @@ export class Game {
   }
   step(input: Input) {
     if (this.phase !== 'play' || this.paused) return
+    const found = this.active.filter((t) => t.id && !this.save.encountered.includes(t.kind as Enemy))
+    if (found.length) {
+      for (const t of found) {
+        const kind = t.kind as Enemy
+        if (!this.save.encountered.includes(kind)) {
+          this.save.encountered = [...this.save.encountered, kind]
+          this.discovered.push(kind)
+        }
+      }
+      this.write()
+    }
     const p = this.player
     for (const w of this.wheels) w.advance(this.active, this.shots, this.mines, this.walls)
     if (this.grace > 0) {

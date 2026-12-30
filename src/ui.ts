@@ -1,3 +1,4 @@
+import { guide } from './guide'
 import { hatPiece, devMode } from './save'
 import { standardPad } from './pad'
 import { table, sharing, privateLab, hosted } from './lab'
@@ -8,7 +9,7 @@ declare const __VERSION__: string
 declare const __BUILD_ID__: string
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
-  'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
+  'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
@@ -104,6 +105,15 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
     Object.values(g.tally).reduce((x, y) => x + y, 0) +
     '</b></div>'
   const nextHat = hats.findIndex((_, i) => !available(save).includes(i))
+  if (panel === 'guide')
+    return card(
+      title('Field Guide') +
+        '<div class="guide-list">' + guide.map((entry) =>
+          save.encountered.includes(entry.id)
+            ? '<article><img src="./plates/' + entry.id + '.webp" alt=""><div><strong>' + entry.name + '</strong><p>' + entry.role + '</p></div></article>'
+            : '<article class="locked"><span>?</span><div><strong>Unknown tank</strong><p>Encounter to unlock</p></div></article>',
+        ).join('') + '</div>' + hot('back', 'Back'),
+    )
   if (panel === 'garage')
     return card(
       title('Customize') +
@@ -297,6 +307,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         : hot('classic', 'Classic')) +
       btn('choose', 'Missions') +
       btn('settings', 'Settings') +
+      btn('guide', 'Field Guide') +
       '</nav>' +
       btn('garage', 'Customize', 'garage') +
       '</div>'
@@ -343,6 +354,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
     return card(
       stage +
         title('Mission clear!') +
+        (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
         (classic ? totals : '') +
         (g.bonus
           ? '<div class="life-award" role="status">' +
@@ -368,6 +380,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
   if (g.phase === 'victory')
     return card(
       title('All clear!') +
+        (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
         totals +
         note('You cleared all 25 missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),

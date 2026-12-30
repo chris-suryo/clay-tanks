@@ -42,3 +42,9 @@ Initial mechanical triage only. All 25 stage starts checked for pellet line of s
 - 03 and 10 gained only 16 and 14 grid cells when cracked cover was removed. Check whether the opening is actually tank-width and worth spending a mine. Compare with 08, where one initial open sightline and seven opponents yielded a 22-second scripted route.
 - 23 starts with both opponents exposed. A precise script cleared in 3.65 seconds, but only 7 of 14 initial simulated attempts won. Check the opening before changing Guard behavior. Contrast 25 with no open starting sightline and a 23.72-second winning script.
 - Still pending: visual and traversal pass, test new encounter ideas separately, Field Guide, records, presentation and audio work. No v1.5 player-facing changes released.
+
+## v1.4.4 Field Guide
+
+Encountered active enemy types are saved locally when play starts or a later wave appears. Older saves begin with no discoveries because encounter history was not retained. Practice contributes discoveries to the same local guide, while Developer Mode uses its isolated save. Entries use existing tank art and describe existing behavior. Mission completion notes new discoveries; a reload mid-mission keeps unlocks but does not restore the temporary notification. No enemy behavior or Classic rewards changed. Rollback is 710a24db50847a78ac4a2c654fed16bd745202d2.
+
+Validation: build, 57 automated tests, browser desktop and emulated phone guide discovery/reload and touch scrolling. Actual iPhone and Xbox untested. Arcade records, rotating models and additional tier marks remain future work.

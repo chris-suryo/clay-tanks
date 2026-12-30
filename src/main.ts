@@ -235,6 +235,9 @@ function action(a: string) {
       if (!devMode) clearLog()
       game.paired = false
       break
+    case 'guide':
+      panel = 'guide'
+      break
     case 'garage':
       panel = 'garage'
       break

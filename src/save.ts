@@ -1,3 +1,4 @@
+import { encounters } from './guide'
 import { sanitized, type Habits } from './tactics'
 import { levels, type Enemy } from './levels'
 type Counts = Partial<Record<Enemy, number>>
@@ -78,6 +79,7 @@ function readRun(r: Run): Run | null {
 }
 export type Save = {
   run: Run | null
+  encountered: Enemy[]
   paint: number
   hat: number
   pilot: boolean
@@ -98,6 +100,7 @@ export type Save = {
 }
 export const initial: Save = {
   run: null,
+  encountered: [],
   paint: 0,
   hat: 0,
   pilot: false,
@@ -175,6 +178,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : fallback
     return {
       run: run && run.stage < unlocked ? run : null,
+      encountered: encounters(v.encountered),
       paint: [1, 2, 3].includes(v.paint) ? v.paint : 0,
       hat:
         Number.isInteger(v.hat) &&
