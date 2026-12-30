@@ -444,3 +444,34 @@ levels.push(
     ],
   },
 )
+
+// Isolated practice prototype. Keep the 15-mission campaign and saves intact.
+export const siding: Level = {
+  name: 'Siding',
+  biome: 'garden',
+  hint: '',
+  start: [3, 13],
+  foes: [
+    ['brown', 11, 2],
+    ['red', 21, 4],
+    ['amber', 28, 6],
+    ['plum', 26, 15],
+  ],
+  blocks: [
+    [6, 9, 1.25, 6],
+    [3, 8, 4.25, 1],
+    [10, 10, 4, 1.25],
+    [13, 11.25, 1, 1, 1],
+    [17, 5, 5, 1.25],
+    [22, 2, 1, 4.25],
+    [24, 7.25, 2, 1],
+    [18, 14, 3, 1.25],
+    [5, 1, 2, 1.25],
+  ],
+}
+if (
+  typeof location !== 'undefined' &&
+  (location.pathname.endsWith('/art.html') ||
+    new URLSearchParams(location.search).get('practice') === '16')
+)
+  levels.push(siding)

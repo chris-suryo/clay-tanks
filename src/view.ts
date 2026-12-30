@@ -1,3 +1,4 @@
+import { railway } from './railway'
 import { ruler } from './ruler'
 const itemIndex = { heart: 10, shield: 11, fire: 12, bank: 13 }
 import { filters } from './ui'
@@ -169,10 +170,7 @@ export class View {
     const big = f.type === 'boom' || f.type === 'blast' || f.type === 'crack'
     if (f.type === 'place' || f.type === 'beep') return
     const fire = f.type === 'fire'
-    this.shake = Math.max(
-      this.shake,
-      big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055,
-    )
+    this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
     this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
     const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
     if (big) {
@@ -247,9 +245,7 @@ export class View {
       // Smoke changes shape in discrete frames, separate from smooth vehicle motion.
       const time = q.smoke ? Math.ceil(q.life * 18) / 18 : q.life
       q.obj.scale.setScalar(
-        q.size *
-          clamp(time / (q.total * 0.59), 0.01, 1) *
-          (q.smoke ? 1 + (q.total - time) * 1.63 : 1),
+        q.size * clamp(time / (q.total * 0.59), 0.01, 1) * (q.smoke ? 1 + (q.total - time) * 1.63 : 1),
       )
     }
     this.particles = this.particles.filter((q) => q.life > 0)
@@ -460,14 +456,7 @@ export class View {
       c.fill()
       c.translate(a.x, a.y)
       c.rotate(rotation)
-      stamp(
-        'extras',
-        s.owner ? 10 : 9,
-        0,
-        0,
-        Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy),
-        1,
-      )
+      stamp('extras', s.owner ? 10 : 9, 0, 0, Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy), 1)
       c.restore()
     }
     for (const q of this.particles) {
@@ -486,6 +475,14 @@ export class View {
       w = this.fx.width,
       h = this.fx.height
     c.clearRect(0, 0, w, h)
+    if (game.freight) {
+      const a = this.screen({ x: 0, y: 0 }, 0)
+      c.save()
+      c.translate(a.x, a.y)
+      c.scale(p, p * sin)
+      railway(c, game.freight)
+      c.restore()
+    }
     for (const wall of game.walls)
       if (wall.rail) {
         const at = this.screen(wall, 0.72)
@@ -535,7 +532,8 @@ export class View {
       c.rect(0, 0, edge.x + 0.07 * p, edge.y)
       c.rect(w - edge.x - 0.07 * p, 0, edge.x + 0.07 * p, edge.y)
       for (const wall of game.walls) {
-        if (wall.rail || wall.pit || wall.soft || wall.gone) continue
+        if (game.freight?.boxes.includes(wall) || wall.rail || wall.pit || wall.soft || wall.gone)
+          continue
         // A tank touching the front face must remain above the whole lip.
         // Clip the upper band only around vehicles behind this wall.
         const a = this.screen(wall, 1.1)
@@ -554,6 +552,14 @@ export class View {
       }
       c.clip()
       c.drawImage(cover, 0, 0, w, this.fx.height)
+      c.restore()
+    }
+    if (game.freight) {
+      const a = this.screen({ x: 0, y: 0 }, 0)
+      c.save()
+      c.translate(a.x, a.y)
+      c.scale(p, p * sin)
+      railway(c, game.freight, true)
       c.restore()
     }
     if (this.fast)

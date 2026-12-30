@@ -200,18 +200,7 @@ export function flora(parent: T.Object3D, biome: Biome, seed: number) {
     }
   }
   function rock(x: number, z: number, s: number) {
-    ball(
-      parent,
-      biome === 'sand' ? '#974c39' : '#817568',
-      x,
-      0.14,
-      z,
-      s,
-      s * 0.87,
-      s * 0.98,
-      16,
-      0.043,
-    )
+    ball(parent, biome === 'sand' ? '#974c39' : '#817568', x, 0.14, z, s, s * 0.87, s * 0.98, 16, 0.043)
     shadow(parent, x, z, s * 3, s * 3)
   }
   return { tree, flower, sprig, moss, rock }
@@ -304,6 +293,10 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   for (let z = -2; z < 20; z += pitch) line(15, z, mat ? 38 : 31.4, mat ? 0.017 : 0.049)
   const tool = group(base, 31.85, 0, 9 + (index % 3))
   tool.rotation.y = mat ? 0.105 : -0.06
+  if (index === 15) {
+    tool.position.z = 3.5
+    tool.scale.z = 0.59
+  }
   const rod = (color: string, z: number, radius: number, len: number, y = 0.37) => {
     pipe(tool, color, 0, y, z, radius, len).rotation.x = Math.PI / 2
   }

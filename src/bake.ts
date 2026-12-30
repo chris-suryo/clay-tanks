@@ -64,7 +64,7 @@ async function bake(index: number, w = 1920) {
   game.load()
   const key = lights(scene, true, index >= 0 && ['rain', 'snow'].includes(game.level.biome))
   if (index < 0) workshop(scene)
-  else stage(scene, game.level, game.walls, index).forEach(({ g }) => (g.visible = false))
+  else stage(scene, game.level, game.walls.filter(w=>!game.freight?.boxes.includes(w)), index).forEach(({ g }) => (g.visible = false))
   const plate = canvas(w, h),
     ctx = plate.getContext('2d')!
   r.setSize(w, h, false)

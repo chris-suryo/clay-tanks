@@ -156,10 +156,7 @@ function updateHUD() {
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
-      e.classList.toggle(
-        'empty',
-        i < 5 ? i >= n : i >= 7 - game.mines.filter((m) => !m.enemy).length,
-      ),
+      e.classList.toggle('empty', i < 5 ? i >= n : i >= 7 - game.mines.filter((m) => !m.enemy).length),
     )
   const power = el('power')
   const text =
@@ -187,6 +184,10 @@ function pause() {
   refresh()
 }
 function action(a: string) {
+  if (levels.length === 16 && (a === 'choose' || a === 'menu')) {
+    location.assign('./')
+    return
+  }
   if (a !== 'pause') sound.resume()
   if (a !== 'next') sound.play('press')
   if (a !== 'screen') auto = count = 0
@@ -525,9 +526,9 @@ function padMenu(button: boolean[]) {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
     return
   }
-  const items = Array.from(
-    ui.querySelectorAll<HTMLElement>('button:enabled,input[type=range]'),
-  ).filter((e) => e.offsetWidth)
+  const items = Array.from(ui.querySelectorAll<HTMLElement>('button:enabled,input[type=range]')).filter(
+    (e) => e.offsetWidth,
+  )
   if (!items.length) return
   const current = items.indexOf(document.activeElement as HTMLElement)
   const index =
@@ -655,7 +656,10 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 resize()
-if (new URLSearchParams(location.search).get('practice') === '15') {
+if (levels.length === 16) {
+  settings.unlocked = 16
+  game.start('practice', 15)
+} else if (new URLSearchParams(location.search).get('practice') === '15') {
   settings.unlocked = 15
   game.start('practice', 14)
 } else if (

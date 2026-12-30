@@ -1,3 +1,4 @@
+import { Freight } from './railway'
 import { blank, sanitized, Squad, safe } from './tactics'
 import { levels, W, H, type Enemy } from './levels'
 import {
@@ -116,6 +117,7 @@ export class Game {
   taken = false
   stage = 0
   lives = 3
+  freight?: Freight
   tick = 0
   elapsed = 0
   bonus = false
@@ -156,8 +158,7 @@ export class Game {
   }
   record(stage: number, retry = false) {
     const keep = retry && this.active.some((t) => t.id)
-    const checkpoint =
-      !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
+    const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
     this.save.run = {
       habits: { ...this.habits },
       stage,
@@ -223,6 +224,9 @@ export class Game {
           gone: false,
         })),
       ]
+    this.walls = this.walls.filter((w) => !this.freight?.boxes.includes(w))
+    this.freight = level.name === 'Siding' ? new Freight() : undefined
+    if (this.freight) this.walls.push(...this.freight.boxes)
     this.walls = this.walls.filter((w) => !w.rail)
     for (const [x, y, w, h, dx, dy, period] of level.rulers ?? [])
       this.walls.push({
@@ -482,6 +486,7 @@ export class Game {
     if (this.phase !== 'play' || this.paused) return
     const p = this.player
     this.elapsed += STEP
+    this.freight?.advance(this.active)
     this.mineCool -= STEP
     for (const wall of this.walls) {
       const rail = wall.rail
