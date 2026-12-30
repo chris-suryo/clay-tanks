@@ -50,7 +50,7 @@ test('freight keeps tanks inside portals, separated and clear of loading bays', 
 import { levels } from '../src/levels'
 import { load, available } from '../src/save'
 test('all railway paths clear terrain and change branches only offscreen', () => {
-  for (const l of levels.slice(15)) {
+  for (const l of levels.slice(15,20)) {
     const f = new Freight(l.line)
     let switches = 0
     for (let k = 0; k < 3700; k++) {

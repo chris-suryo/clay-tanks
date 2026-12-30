@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const tapes = JSON.parse(readFileSync('tests/fixtures/classic.json', 'utf8'))
-assert.equal(tapes.length, 20)
+assert.equal(tapes.length, 25)
 const server = await preview({ preview: { host: '127.0.0.1', port: 5527 } })
 const executablePath =
   process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
@@ -96,7 +96,7 @@ try {
   await p.reload()
   await tap('Missions')
   const unlocked = new Set()
-  for (let j = 0; j < 4; j++) {
+  for (let j = 0; j < 5; j++) {
     await p.locator('[data-action=chapter-' + j + ']').click()
     assert.equal(await p.locator('.tile:enabled').count(), 5)
     for (const id of await p
@@ -104,7 +104,7 @@ try {
       .evaluateAll((xs) => xs.map((x) => x.dataset.action)))
       unlocked.add(id)
   }
-  assert.equal(unlocked.size, 20)
+  assert.equal(unlocked.size, 25)
   await p.waitForFunction(
     () => [...document.querySelectorAll('.print img')].every((i) => i.naturalWidth > 0),
     null,
@@ -112,7 +112,7 @@ try {
   )
   await screen('unlocked')
   assert.deepEqual(errors, [])
-  console.log('Classic cleared. All twenty rooms unlocked after reload.')
+  console.log('Classic cleared. All 25 rooms unlocked after reload.')
 } catch (e) {
   console.error(errors)
   await screen('failure')

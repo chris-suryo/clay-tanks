@@ -10,7 +10,7 @@ const tapes = JSON.parse(readFileSync('tests/fixtures/classic.json', 'utf8')) as
   ticks: number
   actions: number[][]
 }[]
-test('reload twice at all 20 Classic briefings without duplicating hearts, score or hats', () => {
+test('reload twice at all 25 Classic briefings without duplicating hearts, score or hats', () => {
   let g = new Game()
   g.start('classic')
   const tilt = (Math.PI * 65) / 180
@@ -68,7 +68,7 @@ test('reload twice at all 20 Classic briefings without duplicating hearts, score
     )
     assert.ok(g.lives <= 5)
   }
-  assert.equal(earned(reload(g).save), 11)
+  assert.equal(earned(reload(g).save), 12)
   assert.equal(reload(g).save.run, null)
 })
 test('seeded hostile input: 160 movement/fire/mine runs with pause, retry and finite collision checks', () => {

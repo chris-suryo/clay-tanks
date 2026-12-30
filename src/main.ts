@@ -277,7 +277,7 @@ function action(a: string) {
       }
       if (game.phase === 'clear' && game.mode === 'classic') {
         const crossing =
-          (game.stage === 4 || game.stage === 9 || game.stage === 14) &&
+          (game.stage === 4 || game.stage === 9 || game.stage === 14 || game.stage === 19) &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
         const old = bg.src
         game.next()
@@ -670,7 +670,7 @@ function frame(now: number) {
 resize()
 if (devMode) {
   settings.unlocked = levels.length
-  selected = 15
+  selected = 20
   panel = 'choose'
 } else if (new URLSearchParams(location.search).get('practice') === '16') {
   settings.unlocked = 16

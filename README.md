@@ -1,12 +1,12 @@
-# Clay Tanks · Model Railway
+# Clay Tanks · Pottery Studio
 
-Run `npm ci && npm run build && npm run preview` with Node 22.12+ or 24. Open the printed URL. Append `?chapter=3` for a separate save slot that starts at mission 11 on first visit. Return to the base URL to play the full twenty missions. Saves are local to the browser and origin.
+Run `npm ci && npm run build && npm run preview` with Node 22.12+ or 24. Open the printed URL. Append `?chapter=3` for a separate save slot that starts at mission 11 on first visit. Return to the base URL to play the full 25 missions. Saves are local to the browser and origin.
 
-The workshop now extends from the cutting mat through ceramics to the drafting table and model railway. Moving brass rulers block tanks and reflect shots. They stop against obstacles. Clear stages 5, 10 and 15 to earn a life and bank a checkpoint. Practice leaves Classic progress alone.
+The workshop now extends from the cutting mat through ceramics to the drafting table, model railway and pottery studio. Moving brass rulers block tanks and reflect shots. They stop against obstacles. Clear stages 5, 10, 15 and 20 to earn a life and bank a checkpoint. Practice leaves Classic progress alone.
 
-Open `?dev=1` for all 20 Practice arenas with separate progress. Playtest history and sync consent remain browser-wide. Clearing Classic 20 earns the striped Engineer cap. A completed 15-mission save opens Practice 16.
+Open `?dev=1` for all 25 Practice arenas with separate progress. Playtest history and sync consent remain browser-wide. Clearing Classic 20 earns the striped Engineer cap. An existing Engineer save opens Practice 21. Clear Classic 25 for the glazed crown. Approved paired playtest browsers can practice all missions from the normal menu without granting Classic rewards.
 
-Run `node tests/dev.mjs` after building to verify the dev link and save isolation. Generate railway art with `node tests/bake.mjs cap extras 15 16 17 18 19` then `node tests/spawns.mjs 15`.
+Run `node tests/dev.mjs` after building to verify the dev link and save isolation. Generate railway and pottery art with `node tests/bake.mjs cap crown extras 15 16 17 18 19 20 21 22 23 24` then `node tests/spawns.mjs 15`.
 
 | Action | Standard Xbox layout | Keyboard / mouse |
 | --- | --- | --- |

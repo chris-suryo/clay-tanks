@@ -27,7 +27,7 @@ const admin = (process.env.CLAY_REVIEW = secret()),
   device = secret()
 process.env.BLOB_READ_WRITE_TOKEN = 'stub'
 const row = {
-  stage: 20,
+  stage: 25,
   id: randomUUID(),
   ticks: 100,
   mode: 'practice',
@@ -46,24 +46,26 @@ const call = (token, method = 'POST', body = row) =>
     {
       body,
       method,
-      query: body===null?{access:'practice'}:{},
+      query: body === null ? { access: 'practice' } : {},
       headers: { origin: 'https://clay-tanks.vercel.app', authorization: 'Bearer ' + token },
     },
     { setHeader() {}, status: (n) => ({ end: () => n }), json: (x) => x },
   )
 assert.equal(await call(''), 401)
 assert.equal(await call(device), 403)
-assert.equal(await call(device,'POST',null),403)
+assert.equal(await call(device, 'POST', null), 403)
 assert.equal(
   await call(admin, 'PUT', {
     approve: createHash('sha256').update(device).digest('hex').slice(0, 24),
   }),
   204,
 )
+assert.equal(await call(device, 'POST', { ...row, kills: 8 }), 400)
+assert.equal(await call(device, 'POST', { ...row, stage: 26 }), 400)
 assert.equal(await call(device, 'POST', { ...row, name: 'x' }), 400)
-assert.equal(await call(device,'POST',null),204)
+assert.equal(await call(device, 'POST', null), 204)
 assert.equal(await call(device), 204)
-assert.equal(await call(device,'POST',null),204)
+assert.equal(await call(device, 'POST', null), 204)
 assert.equal(await call(device), 204)
 assert.equal(await call(device, 'GET'), 403)
 assert.equal((await call(admin, 'GET')).rows.length, 1)

@@ -11,7 +11,7 @@ try {
   const p = await b.newPage({ viewport: { width: 1024, height: 576 } })
   await p.goto(server.resolvedUrls.local[0] + '?qa=1')
   await p.waitForSelector('#home')
-  for (let n = Number(process.argv[2] || 0); n < 20; n++) {
+  for (let n = Number(process.argv[2] || 0); n < 25; n++) {
     await p.evaluate((n) => qa.stage(n), n)
     await p.waitForFunction(() => qa.state().ready)
     const data = await p.evaluate(async () => {

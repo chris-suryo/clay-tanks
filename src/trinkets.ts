@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ball, bar, pipe, group, lights, disposeTree, reseed } from './clay'
+import { ball, bar, torus, pipe, group, lights, disposeTree, reseed } from './clay'
 
 // Small original sculptures photographed from the same angle as the tanks.
 export function trinket(r: T.WebGLRenderer, id: number) {
@@ -84,6 +84,21 @@ export function trinket(r: T.WebGLRenderer, id: number) {
       blob(red, x, 0.67, z, 0.09)
     }
     blob(red, 0, 0.26, 0.46, 0.105)
+  }
+  if (id === 15) {
+    const glaze = '#158a92'
+    pipe(g, glaze, 0, 0.25, 0, 0.49, 0.36, 0.41)
+    for (const y of [0.08, 0.39])
+      torus(g, sun, 0, y, 0, y < 0.2 ? 0.42 : 0.49, 0.045).rotation.x = Math.PI / 2
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7,
+        x = 0.43 * Math.sin(a),
+        z = 0.43 * Math.cos(a)
+      blob(glaze, x, 0.48, z, 0.147, 0.235, 0.147)
+      blob(sun, x, 0.705, z, 0.078)
+      blob('#fff1bc', x * 1.16, 0.26, z * 1.16, 0.059)
+    }
+    blob('#14335c', 0, 0.436, 0, 0.35, 0.07, 0.35)
   }
   if (id === 14) {
     blob('#20334e', 0, 0.12, 0.39, 0.54, 0.09, 0.31)

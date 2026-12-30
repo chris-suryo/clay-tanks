@@ -1,3 +1,4 @@
+import { Wheel } from './wheel'
 import { Freight } from './railway'
 import { blank, sanitized, Squad, safe } from './tactics'
 import { levels, W, H, type Enemy } from './levels'
@@ -117,6 +118,28 @@ export class Game {
   taken = false
   stage = 0
   lives = 3
+  wheels: Wheel[] = []
+  wave = 0
+  grace = 0
+  get waveEnd() {
+    return this.level.waves?.[this.wave] ?? this.tanks.length - 1
+  }
+  setWave(dead: number[]) {
+    this.wave = 0
+    while (
+      this.level.waves &&
+      this.wave < this.level.waves.length - 1 &&
+      dead.includes(this.waveEnd) &&
+      this.tanks.slice(1, this.waveEnd + 1).every((t) => dead.includes(t.id))
+    )
+      this.wave++
+    for (const t of this.tanks) if (t.id) t.alive = t.id <= this.waveEnd && !dead.includes(t.id)
+    if (this.level.waves)
+      for (const w of this.wheels) {
+        w.clock = this.wave * 540
+        w.set((this.wave * Math.PI) / 2)
+      }
+  }
   freight?: Freight
   tick = 0
   elapsed = 0
@@ -170,7 +193,9 @@ export class Game {
       lives: this.lives,
       tally: { ...this.tally },
       checkpoint,
-      dead: keep ? this.tanks.filter((t) => t.id && !t.alive).map((t) => t.id) : [],
+      dead: keep
+        ? this.tanks.filter((t) => t.id && t.id <= this.waveEnd && !t.alive).map((t) => t.id)
+        : [],
       broken: keep ? this.walls.flatMap((w, i) => (w.gone ? [i] : [])) : [],
       taken: keep && this.taken,
     }
@@ -186,7 +211,7 @@ export class Game {
     this.load()
     if (r.lives) {
       if (this.tanks.some((t) => t.id && !r.dead.includes(t.id))) {
-        for (const t of this.tanks) if (t.id && r.dead.includes(t.id)) t.alive = false
+        this.setWave(r.dead)
         this.squad = new Squad(this.player)
         this.stats = metrics()
         this.player.aim = this.player.body = angle(this.player, this.active[1])
@@ -201,8 +226,11 @@ export class Game {
     }
   }
   load(carry = false) {
-    const old = this.tanks,
-      level = this.level
+    this.grace = 0
+    const dead = carry
+      ? this.tanks.filter((t) => t.id <= this.waveEnd && !t.alive && t.id).map((t) => t.id)
+      : []
+    const level = this.level
     this.shield = false
     this.ammo = 0
     this.power = ''
@@ -232,6 +260,9 @@ export class Game {
     this.walls = this.walls.filter((w) => !this.freight?.boxes.includes(w))
     this.freight = level.line ? new Freight(level.line) : undefined
     if (this.freight) this.walls.push(...this.freight.boxes)
+    this.walls = this.walls.filter((w) => !this.wheels.some((a) => a.blocks.includes(w)))
+    this.wheels = (level.wheels ?? []).map((args) => new Wheel(...args))
+    for (const wheel of this.wheels) this.walls.push(...wheel.blocks)
     this.walls = this.walls.filter((w) => !w.rail)
     for (const [x, y, w, h, dx, dy, period] of level.rulers ?? [])
       this.walls.push({
@@ -248,10 +279,11 @@ export class Game {
       tank('blue', 0, x, y, 0),
       ...level.foes.map(([kind, a, b], i) => {
         const t = tank(kind, i + 1, a, b, Math.atan2(y - b, x - a))
-        if (carry) t.alive = old[i + 1].alive
+
         return t
       }),
     ]
+    this.setWave(dead)
     this.squad = new Squad(this.player)
     this.stats = metrics()
     this.player.aim = this.player.body = angle(this.player, this.active[1])
@@ -490,6 +522,12 @@ export class Game {
   step(input: Input) {
     if (this.phase !== 'play' || this.paused) return
     const p = this.player
+    for (const w of this.wheels) w.advance(this.active, this.shots, this.mines)
+    if (this.grace > 0) {
+      this.grace--
+      this.tick++
+      return
+    }
     this.elapsed += STEP
     this.freight?.advance(this.active, this.walls)
     this.mineCool -= STEP
@@ -568,6 +606,23 @@ export class Game {
     this.shots = this.shots.filter((s) => !s.gone)
     this.mines = this.mines.filter((m) => !m.gone)
     this.tick++
+    if (!this.active.some((t) => t.id) && this.waveEnd < this.tanks.length - 1) {
+      const previous = this.waveEnd
+      this.wave++
+      this.shots = []
+      this.mines = []
+      p.x = this.level.start[0]
+      p.y = this.level.start[1]
+      p.cool = 0
+      for (const t of this.tanks.slice(previous + 1, this.waveEnd + 1)) {
+        t.alive = true
+        t.cool = 0.95
+      }
+      for (const w of this.wheels) w.clock = Math.max(w.clock, Math.floor(w.clock / 540) * 540 + 390)
+      this.grace = 150
+      this.squad = new Squad(p)
+      if (p.alive) return
+    }
     if (!p.alive) {
       if (this.mode === 'classic') {
         this.lives--
@@ -578,10 +633,11 @@ export class Game {
     } else if (this.active.length === 1) {
       this.phase = 'clear'
       if (this.mode === 'classic') {
+        if (this.stage === 19) this.save.engineer = true
         if (this.stage === levels.length - 1) {
           this.phase = 'victory'
           this.save.won = true
-          this.save.engineer = true
+          this.save.crown = true
           this.save.run = null
         } else {
           this.save.unlocked = Math.max(this.save.unlocked, this.stage + 2)

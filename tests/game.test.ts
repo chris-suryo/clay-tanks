@@ -218,8 +218,11 @@ test('classic progression, five-stage life budget, finale and win flag', () => {
   const g = play()
   for (let i = 0; i < levels.length; i++) {
     assert.equal(g.stage, i)
-    for (const t of g.tanks.slice(1)) g.kill(t)
-    g.step(idle())
+    for (let wave = 0; wave < (g.level.waves?.length ?? 1); wave++) {
+      while (g.grace) g.step(idle())
+      for (const t of g.tanks.slice(1)) g.kill(t)
+      g.step(idle())
+    }
     assert.equal(g.lives, i >= 9 ? 5 : i >= 4 ? 4 : 3)
     if (i < levels.length - 1) {
       g.next()
@@ -334,8 +337,7 @@ test('hint history round-trips and old saves load safely', () => {
   assert.equal(old.unlocked, 5)
   assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
 })
-test('no field powerups in the campaign', () =>
-  assert.ok(levels.every((l) => !l.pickup)))
+test('no field powerups in the campaign', () => assert.ok(levels.every((l) => !l.pickup)))
 test('every enemy appears and has the specified shot', () => {
   const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
   assert.equal(kinds.size, 8)
@@ -423,8 +425,11 @@ test('player-triggered enemy mines are credited to the player', () => {
 })
 test('all paint stays open, hats follow milestones, victory retires the save', () => {
   const g = play(levels.length - 1)
-  for (const t of g.active.slice(1)) g.kill(t)
-  g.step(idle())
+  for (let i = 0; i < 3; i++) {
+    while (g.grace) g.step(idle())
+    for (const t of g.active.slice(1)) g.kill(t)
+    g.step(idle())
+  }
   assert.equal(g.save.run, null)
   const read = (won: boolean) =>
     load({ getItem: () => JSON.stringify({ paint: 3, hat: 9, won, unlocked: 10 }) })

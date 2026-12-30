@@ -476,6 +476,51 @@ export class View {
       w = this.fx.width,
       h = this.fx.height
     c.clearRect(0, 0, w, h)
+    for (const wheel of game.wheels) {
+      const lit = wheel.clock % 540 >= 330
+      for (const b of wheel.blocks) {
+        const a = this.screen(b, 0)
+        c.save()
+        c.translate(a.x, a.y)
+        c.scale(p, p * sin)
+        const pad = (y: number, color: string) => {
+          c.fillStyle = color
+          c.beginPath()
+          c.roundRect(-0.01, y, 1.17, 1.17, 0.19)
+          c.fill()
+        }
+        c.shadowColor = '#3c1e16a8'
+        c.shadowBlur = p * 0.25
+        c.shadowOffsetY = p * 0.14
+        pad(0, '#163556')
+        c.shadowColor = 'transparent'
+        const glaze = c.createLinearGradient(0, -0.37, 0.4, 0.8)
+        glaze.addColorStop(0, '#618dc6')
+        glaze.addColorStop(0.4, '#315c9e')
+        glaze.addColorStop(1, '#24467c')
+        c.fillStyle = glaze
+        c.beginPath()
+        c.roundRect(-0.01, -0.38, 1.17, 1.17, 0.19)
+        c.fill()
+        c.translate(0.575, 0.19)
+        c.rotate(wheel.angle)
+        c.fillStyle = lit ? '#ffca49' : '#ffebbf'
+        c.beginPath()
+        c.moveTo(-0.21, -0.11)
+        c.lineTo(0.21, -0.11)
+        c.lineTo(0, 0.15)
+        c.fill()
+        c.restore()
+      }
+    }
+    if (game.grace > 0) {
+      c.save()
+      c.textAlign = 'center'
+      c.font = '400 ' + p + 'px Block'
+      c.fillStyle = '#182841'
+      c.fillText(game.wave === 2 ? 'FINAL DUEL' : 'WAVE 2', w / 2, h * 0.2)
+      c.restore()
+    }
     if (game.freight) {
       const a = this.screen({ x: 0, y: 0 }, 0)
       c.save()
@@ -533,8 +578,7 @@ export class View {
       c.rect(0, 0, edge.x + 0.07 * p, edge.y)
       c.rect(w - edge.x - 0.07 * p, 0, edge.x + 0.07 * p, edge.y)
       for (const wall of game.walls) {
-        if (game.freight?.boxes.includes(wall) || wall.rail || wall.pit || wall.soft || wall.gone)
-          continue
+        if (wall.freight || wall.rail || wall.pit || wall.soft || wall.gone) continue
         // A tank touching the front face must remain above the whole lip.
         // Clip the upper band only around vehicles behind this wall.
         const a = this.screen(wall, 1.1)

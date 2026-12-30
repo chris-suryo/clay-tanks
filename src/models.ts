@@ -266,13 +266,14 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     r = random(147 + index * 33)
   reseed(index * 723)
   const base = group(scene, -15, 0, -8.5)
-  const draft = index >= 10,
+  const pottery = index >= 20,
+    draft = index >= 10 && !pottery,
     mat = index < 5 || draft
   bar(base, '#a76638', 15, -0.59, 8.5, 44, 1, 28, 0.2, 0.005)
   const floor = piece(
     base,
     new T.PlaneGeometry(mat ? 38 : 31.4, 23, 120, 80).rotateX(-Math.PI / 2),
-    draft ? '#24537a' : mat ? '#205e50' : '#d78b63',
+    pottery ? '#c48261' : draft ? '#24537a' : mat ? '#205e50' : '#d78b63',
     15,
     -0.015,
     8.5,
@@ -300,7 +301,41 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   const rod = (color: string, z: number, radius: number, len: number, y = 0.37) => {
     pipe(tool, color, 0, y, z, radius, len).rotation.x = Math.PI / 2
   }
-  if (draft) {
+  if (pottery) {
+    tool.position.z = 11
+    tool.scale.z = 0.83
+    rod('#ac613a', 0, 0.23, 12)
+    rod('#e9c491', 0, 0.58, 7, 0.62)
+    for (let k = 0; k < 4; k++) {
+      const z = 2.3 + k * 3.65 + r() * 0.6,
+        x = -1.92
+      const glaze = ['#31528a', '#e5bb88', '#4f9794', '#31528a'][k]
+      pipe(base, glaze, x, 0.43, z, 0.79, 0.67, 0.53)
+      torus(base, '#edc474', x, 0.76, z, 0.73, 0.073).rotation.x = Math.PI / 2
+      pipe(base, '#593835', x, 0.776, z, 0.63, 0.017)
+      pipe(base, k % 2 ? '#a76248' : '#183967', x, 0.8, z, 0.53, 0.017)
+    }
+    for (const [x, z] of level.wheels ?? []) {
+      pipe(base, '#774230', x, 0.018, z, 3.25, 0.045)
+      pipe(base, '#e7b587', x, 0.055, z, 3.16, 0.05)
+      pipe(base, '#cf8f63', x, 0.09, z, 2.94, 0.04)
+      for (const radius of [1, 1.9, 2.67, 3.04])
+        torus(base, radius > 2.9 ? '#285078' : '#ae6949', x, 0.112, z, radius, 0.035).rotation.x =
+          Math.PI / 2
+      for (let j = 0; j < 12; j++)
+        bar(
+          base,
+          '#fff0c6',
+          x + 3 * Math.cos((j * Math.PI) / 6),
+          0.136,
+          z + 3 * Math.sin((j * Math.PI) / 6),
+          0.22,
+          0.04,
+          0.08,
+          0.015,
+        ).rotation.y = (-j * Math.PI) / 6
+    }
+  } else if (draft) {
     rod('#ecae37', 0, 0.39, 13)
     rod('#b4aca1', 6.94, 0.4, 0.9)
     rod('#f08972', 7.73, 0.39, 0.72)
@@ -396,7 +431,7 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
           0.08,
           0.096,
         )
-    } else if (!w.soft && !w.rail) brick(base, w, biome)
+    } else if (!w.soft && !w.rail && !w.freight) brick(base, w, biome)
   }
   function rim(x: number, z: number, w: number, d: number) {
     const b = bar(

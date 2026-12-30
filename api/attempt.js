@@ -21,14 +21,14 @@ export function valid(r) {
     /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.id) &&
     Number.isInteger(r.stage) &&
     r.stage >= 1 &&
-    r.stage <= 20 &&
+    r.stage <= 25 &&
     ['classic', 'practice'].includes(r.mode) &&
     ['hit', 'over', 'clear', 'victory'].includes(r.result) &&
     fields.every((k) => Number.isSafeInteger(r[k]) && r[k] >= 0 && r[k] <= 1e7) &&
     r.ticks > 0 &&
     r.stationary <= r.ticks &&
     r.bankHits <= r.kills &&
-    r.kills + r.self + r.friendly <= 9
+    r.kills + r.self + r.friendly <= (r.stage === 25 ? 7 : 9)
   )
 }
 const options = { access: 'private', addRandomSuffix: false, contentType: 'application/json' }
@@ -59,8 +59,7 @@ export default async function attempt(req, res) {
       )
       return res.json({ rows, cursor: page.cursor })
     }
-    if (req.method !== 'POST' || req.headers.origin !== 'https://clay-tanks.vercel.app')
-      return end(403)
+    if (req.method !== 'POST' || req.headers.origin !== 'https://clay-tanks.vercel.app') return end(403)
     const accessOnly = req.query.access === 'practice' && !req.body
     if (!accessOnly && !valid(req.body)) return end(400)
     const device = digest(token).toString('hex').slice(0, 24)

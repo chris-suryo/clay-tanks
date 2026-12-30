@@ -29,6 +29,7 @@ export const hats = [
   'Duck',
   'Crown',
   'Engineer',
+  'Glazed crown',
 ]
 export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac']
 export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)']
@@ -53,7 +54,9 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
           ? 'Ceramics bench'
           : g.stage < 15
             ? 'Drafting table'
-            : 'Model railway'
+            : g.stage < 20
+              ? 'Model railway'
+              : 'Pottery studio'
       : 'Practice') +
     ' &nbsp;·&nbsp; Stage ' +
     num(g.stage + 1) +
@@ -190,14 +193,14 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       (save.run ? btn('classic', 'New run') : '') +
       '</header><div class="index">' +
       '<nav class="chapters">' +
-      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway']
+      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway', 'Pottery studio']
         .map(
           (label, n) =>
             `<button data-action="chapter-${n}" aria-pressed="${n === chapter}" aria-label="${label}">${num(n * 5 + 1)}–${num(n * 5 + 5)}</button>`,
         )
         .join('') +
       '</nav><strong>' +
-      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway'][chapter] +
+      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway', 'Pottery studio'][chapter] +
       '</strong>' +
       levels
         .flatMap((level, j) => (Math.floor(j / 5) === chapter ? [{ level, j }] : []))
@@ -276,8 +279,11 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         note(
           g.active.length -
             1 +
+            g.tanks.length -
+            1 -
+            g.waveEnd +
             ' ' +
-            (g.active.length === 2 ? 'enemy' : 'enemies') +
+            (g.active.length === 2 && g.waveEnd === g.tanks.length - 1 ? 'enemy' : 'enemies') +
             (classic ? ' · ' + g.lives + ' lives' : ''),
         ) +
         (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls() : '') +
@@ -317,7 +323,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     return card(
       title('All clear!') +
         totals +
-        note('You cleared all twenty missions!') +
+        note('You cleared all 25 missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''

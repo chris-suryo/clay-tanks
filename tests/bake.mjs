@@ -42,8 +42,13 @@ try {
       'public/plates/piece14.webp',
       Buffer.from(await page.evaluate(() => window.trinket(14)), 'base64'),
     )
+  if (process.argv.includes('crown'))
+    await writeFile(
+      'public/plates/piece15.webp',
+      Buffer.from(await page.evaluate(() => window.trinket(15)), 'base64'),
+    )
   if (!process.argv.slice(2).length || process.argv.includes('trinkets'))
-    for (let j = 1; j <= 14; j++)
+    for (let j = 1; j <= 15; j++)
       await writeFile(
         'public/plates/piece' + j + '.webp',
         Buffer.from(await page.evaluate((i) => window.trinket(i), j), 'base64'),
@@ -57,7 +62,7 @@ try {
       await writeFile('public/plates/' + kind + '.webp', Buffer.from(img, 'base64'))
       console.log(kind)
     }
-  for (const i of list.length ? list : Array.from({ length: 20 }, (_, i) => i)) {
+  for (const i of list.length ? list : Array.from({ length: 25 }, (_, i) => i)) {
     if (isNaN(i)) continue
     const t = Date.now()
     const img = await page.evaluate((i) => window.bake(i), i)

@@ -11,10 +11,20 @@ export type Run = {
   broken: number[]
   taken: boolean
 }
-export const milestones = [0, 1, 0, 3, 4, 5, 6, 7, 8, 10, 20]
+export const milestones = [0, 1, 0, 3, 4, 5, 6, 7, 8, 10, 20, 25]
 export function available(save: Save) {
   return milestones.flatMap((n, i) =>
-    n === 20 ? (save.engineer ? [i] : []) : n < save.unlocked || save.won ? [i] : [],
+    n === 25
+      ? save.crown
+        ? [i]
+        : []
+      : n === 20
+        ? save.engineer
+          ? [i]
+          : []
+        : n < save.unlocked || save.won
+          ? [i]
+          : [],
   )
 }
 export function earned(save: Save) {
@@ -66,6 +76,7 @@ export type Save = {
   musicVolume: number
   musicOff: boolean
   track: 'march' | 'pulse'
+  crown?: boolean
   engineer?: boolean
   won: boolean
 }
@@ -83,13 +94,14 @@ export const initial: Save = {
   musicVolume: 48,
   musicOff: false,
   track: 'march',
+  crown: false,
   engineer: false,
   won: false,
 }
 export const devMode =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('dev') === '1'
 export function hatPiece(id: number) {
-  return id === 10 ? 14 : id
+  return id === 11 ? 15 : id === 10 ? 14 : id
 }
 export const key = devMode
   ? 'clay-tanks.dev.1'
@@ -112,7 +124,15 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
     if (v.won === true && unlocked === 5 && v.track === undefined) unlocked = 6
     if (v.won === true && unlocked === 10) unlocked = 11
     if (v.won === true && unlocked === 15) unlocked = 16
-    const engineer = v.engineer === true && unlocked === 20 && v.won === true
+    if (v.won === true && unlocked === 20 && v.engineer === true) unlocked = 21
+    const engineer = v.engineer === true && unlocked >= 21
+    const crown = engineer && v.crown === true && unlocked === 25
+    if (run?.stage === 17 && !v.slab)
+      run.broken = [
+        ...new Set(
+          run.broken.map((n) => (n <= 0 ? n : n <= 3 ? 1 : n <= 14 ? n - 2 : n === 15 ? 12 : n - 3)),
+        ),
+      ]
     const volume = (x: unknown, fallback: number) =>
       typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : fallback
     return {
@@ -122,7 +142,11 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
         Number.isInteger(v.hat) &&
         v.hat > 0 &&
         v.hat < milestones.length &&
-        (v.hat === 10 ? engineer : v.won === true || milestones[v.hat] < unlocked)
+        (v.hat === 11
+          ? crown
+          : v.hat === 10
+            ? engineer
+            : v.won === true || milestones[v.hat] < unlocked)
           ? v.hat
           : 0,
       pilot: v.pilot === true,
@@ -135,6 +159,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       musicVolume: volume(v.musicVolume, initial.musicVolume),
       musicOff: v.musicOff === true || (v.musicOff === undefined && v.muted === true),
       track: v.track === 'pulse' ? 'pulse' : 'march',
+      crown,
       engineer,
       won: v.won === true,
     }
@@ -144,7 +169,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
 }
 export function persist(save: Save, storage?: Pick<Storage, 'setItem'>) {
   try {
-    ;(storage ?? localStorage).setItem(key, JSON.stringify(save))
+    ;(storage ?? localStorage).setItem(key, JSON.stringify({ ...save, slab: true }))
     return true
   } catch {
     return false

@@ -21,18 +21,18 @@ try {
   await page.goto(url + '?dev=1')
   await page.waitForSelector('.tile')
   await page.evaluate(() => localStorage.setItem('clay-tanks.five.v1', JSON.stringify({ unlocked: 3 })))
-  for (const n of [0, 1, 2, 3]) {
+  for (const n of [0, 1, 2, 3, 4]) {
     await page.locator('[data-action=chapter-' + n + ']').tap()
     assert.equal(await page.locator('.tile:enabled').count(), 5)
   }
-  await page.locator('[data-action=pick-19]').tap()
+  await page.locator('[data-action=pick-24]').tap()
   await page.locator('.print img').evaluate((i) => i.decode())
-  await page.screenshot({ path: 'captures/dev20.png' })
-  await page.locator('[data-action=stage-19]').tap()
+  await page.screenshot({ path: 'captures/dev25.png' })
+  await page.locator('[data-action=stage-24]').tap()
   await page.getByRole('button', { name: 'Start', exact: true }).tap()
   await page.waitForTimeout(2800)
-  await page.screenshot({ path: 'captures/play20.png' })
-  assert.match(await page.innerText('#hud'), /20/)
+  await page.screenshot({ path: 'captures/play25.png' })
+  assert.match(await page.innerText('#hud'), /25/)
   assert.equal(
     await page.evaluate(() => JSON.parse(localStorage.getItem('clay-tanks.five.v1')).unlocked),
     3,
@@ -41,7 +41,7 @@ try {
   await page.getByRole('button', { name: 'Missions', exact: true }).tap()
   assert.equal(await page.locator('.tile:enabled').count(), 3)
   assert.deepEqual(errors, [])
-  console.log('PASS: dev chapters, touch start 20, return to ordinary save')
+  console.log('PASS: dev chapters, touch start 25, return to ordinary save')
 } finally {
   await b.close()
   srv?.httpServer.close()

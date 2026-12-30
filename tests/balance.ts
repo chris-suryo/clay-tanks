@@ -102,8 +102,9 @@ function trial(stage: number, pattern: number) {
       if (heading !== undefined) {
         if (trace(p, Math.cos(heading), Math.sin(heading), g.walls, 0.76, 0.62).hit)
           heading += sign * 1.57
-        i.x = Math.round(Math.cos(heading))
-        i.y = Math.round(Math.sin(heading))
+        // Keyboard axes and JSON both represent a released direction as positive zero.
+        i.x = Math.round(Math.cos(heading)) || 0
+        i.y = Math.round(Math.sin(heading)) || 0
       }
       if (!target && tries++ % 6 === 5) i.mine = true
     }
