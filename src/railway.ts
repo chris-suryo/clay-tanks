@@ -3,6 +3,7 @@ import { distWall, R, d, move, type Wall, type Point } from './physics'
 // Sample by distance so couplers hold their spacing through the reverse curve.
 
 type Line = NonNullable<import('./levels').Level['line']>
+export const junctionSwitch = { x: 3.4, y: 6.6, radius: 0.55 }
 function route(line: Line, branch = 1) {
   const ease = (u: number) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, u)))) / 2
   function height(x: number) {
@@ -37,6 +38,17 @@ export class Freight {
   pos = 950
   routes: ReturnType<typeof route>[]
   branch = 0
+  queuedBranch?: number
+  get routeChoice() {
+    return this.pos <= 1120 ? this.branch : (this.queuedBranch ?? (this.branch + 1) % this.routes.length)
+  }
+  switchRoute() {
+    if (this.line !== 'junction') return
+    // Include the leading collision box: all train samples must still be on
+    // the shared straight when switching the approaching train.
+    if (this.pos <= 1120) this.branch = 1 - this.branch
+    else this.queuedBranch = 1 - this.routeChoice
+  }
   get path() {
     return this.routes[this.branch]
   }
@@ -52,7 +64,9 @@ export class Freight {
   }))
   constructor(public line: Line = 'siding') {
     this.routes = [route(line)]
-    if (line === 'junction') this.routes.push(route(line, -1))
+    if (line === 'junction') {
+      this.routes.push(route(line, -1))
+    }
 
     this.advance([], [], 0)
   }
@@ -60,7 +74,8 @@ export class Freight {
     let next = this.pos + step
     if (next > 3200) {
       next = 560
-      this.branch = (this.branch + 1) % this.routes.length
+      this.branch = this.queuedBranch ?? (this.branch + 1) % this.routes.length
+      this.queuedBranch = undefined
     }
     const path = this.path
     const sample = (n: number) => {
@@ -175,18 +190,25 @@ export function railway(
     }
   } else if (!portals) {
     if (train.routes.length > 1) {
-      slab(8.4, 6.45, 1.38, 1.12, '#322c24')
+      const { x, y } = junctionSwitch
+      slab(x - 0.7, y - 0.55, 1.4, 1.1, '#322c24', 0.2)
+      slab(x - 0.57, y - 0.44, 1.14, 0.88, '#dca251', 0.18)
+      slab(x - 0.45, y - 0.33, 0.9, 0.66, '#263e39', 0.13)
       c.save()
-      c.translate(9.1, 7)
-      c.rotate(train.branch ? -0.65 : 0.65)
-      slab(-0.53, -0.09, 0.91, 0.18, '#ffcd64')
-      c.fillStyle = '#ffcd64'
+      c.translate(x, y)
+      c.rotate(train.routeChoice ? -0.65 : 0.65)
+      slab(-0.35, -0.06, 0.58, 0.12, '#fff2bc')
+      c.fillStyle = '#fff2bc'
       c.beginPath()
-      c.moveTo(0.56, 0)
-      c.lineTo(0.1, -0.32)
-      c.lineTo(0.1, 0.32)
+      c.moveTo(0.43, 0)
+      c.lineTo(0.15, -0.22)
+      c.lineTo(0.15, 0.22)
       c.fill()
       c.restore()
+      c.fillStyle = '#fff2bc'
+      c.font = 'bold 0.22px sans-serif'
+      c.textAlign = 'center'
+      c.fillText(train.pos <= 1120 ? 'TRAIN' : 'NEXT', x, y + 0.34)
     }
     train.cars.forEach(({ x, y, a }, i) => {
       c.save()

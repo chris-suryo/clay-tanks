@@ -552,7 +552,7 @@ levels.push(
     name: 'Junction',
     line: 'junction',
     biome: 'garden',
-    hint: '',
+    hint: 'Shoot the arrow before the fork, or set the next train.',
     start: [2, 3],
     foes: [
       ['red', 4, 14],

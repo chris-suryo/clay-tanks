@@ -2,7 +2,7 @@
   "name": "clay-tanks",
   "private": true,
   "type": "module",
-  "version": "1.4.9",
+  "version": "1.4.10",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",

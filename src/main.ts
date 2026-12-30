@@ -823,6 +823,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
         fired: game.stats.shots,
         shots: game.shots,
         mines: game.mines,
+        freight: game.freight ? { branch: game.freight.branch, choice: game.freight.routeChoice, pos: game.freight.pos } : null,
         ready,
         delay,
       }),

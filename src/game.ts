@@ -1,7 +1,7 @@
 import { newStats, saveRecord, type RunStats } from './records'
 import { devMode } from './save'
 import { Wheel } from './wheel'
-import { Freight } from './railway'
+import { Freight, junctionSwitch } from './railway'
 import { blank, sanitized, Squad, safe } from './tactics'
 import { levels, W, H, type Enemy } from './levels'
 import {
@@ -456,6 +456,11 @@ export class Game {
         this.kill(t, s.owner, false, s.bounces === 0)
         return
       }
+    if (s.owner === 0 && s.armed && this.freight?.line === 'junction' && d(s, junctionSwitch) < junctionSwitch.radius + S) {
+      this.freight.switchRoute()
+      s.gone = true
+      this.emit('pop', s)
+    }
   }
   kill(t: Tank, owner = -1, mine = false, bank = false) {
     if (!t.alive) return

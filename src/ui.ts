@@ -357,6 +357,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         ) +
         (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls(save.twin) : '') +
         (g.stage === 2 && !(save.learned & 4) ? note('Mines break cracked clay.') : '') +
+        (g.stage === 18 && !(save.learned & (1 << 18)) ? note(g.level.hint) : '') +
         row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
     )
   const hearts = note(g.lives === 1 ? 'One life left' : g.lives + ' lives left')
