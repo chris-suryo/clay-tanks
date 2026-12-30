@@ -225,7 +225,7 @@ export class Game {
         })),
       ]
     this.walls = this.walls.filter((w) => !this.freight?.boxes.includes(w))
-    this.freight = level.name === 'Siding' ? new Freight() : undefined
+    this.freight = level.line ? new Freight(level.line) : undefined
     if (this.freight) this.walls.push(...this.freight.boxes)
     this.walls = this.walls.filter((w) => !w.rail)
     for (const [x, y, w, h, dx, dy, period] of level.rulers ?? [])
@@ -576,6 +576,7 @@ export class Game {
         if (this.stage === levels.length - 1) {
           this.phase = 'victory'
           this.save.won = true
+          this.save.engineer = true
           this.save.run = null
         } else {
           this.save.unlocked = Math.max(this.save.unlocked, this.stage + 2)

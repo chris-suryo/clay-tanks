@@ -293,9 +293,9 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   for (let z = -2; z < 20; z += pitch) line(15, z, mat ? 38 : 31.4, mat ? 0.017 : 0.049)
   const tool = group(base, 31.85, 0, 9 + (index % 3))
   tool.rotation.y = mat ? 0.105 : -0.06
-  if (index === 15) {
-    tool.position.z = 3.5
-    tool.scale.z = 0.59
+  if (index >= 15) {
+    tool.position.z = index === 17 ? 12.4 : index === 18 ? 8.5 : 3.5
+    tool.scale.z = index === 18 ? 0.36 : index === 16 ? 0.39 : 0.59
   }
   const rod = (color: string, z: number, radius: number, len: number, y = 0.37) => {
     pipe(tool, color, 0, y, z, radius, len).rotation.x = Math.PI / 2
@@ -306,7 +306,7 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     rod('#f08972', 7.73, 0.39, 0.72)
     for (let i = 0; i < 14; i++) rod('#e1bb83', -6.5 - i * 0.1, 0.38 - i * 0.024, 0.115)
     rod('#2c3139', -7.98, 0.08, 0.36)
-    const eraser = group(base, -1.92, 0, 5 + (index % 4))
+    const eraser = group(base, -1.92, 0, index >= 16 ? 1 : 5 + (index % 4))
     eraser.rotation.y = 0.12
     bar(eraser, '#fff4df', 0, 0.25, 0, 1.42, 0.55, 4, 0.18, 0.01)
     bar(eraser, '#dc5545', 0, 0.28, 0.2, 1.49, 0.61, 2.26, 0.08, 0.01)

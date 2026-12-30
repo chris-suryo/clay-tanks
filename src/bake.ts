@@ -105,7 +105,7 @@ async function bake(index: number, w = 1920) {
     ctx.save()
     ctx.translate(w / 2 - 15 * px, h / 2 - 8.5 * px * sin)
     ctx.scale(px, px * sin)
-    railway(ctx, null)
+    railway(ctx, game.freight, 'floor')
     ctx.restore()
   }
   key.shadow.dispose()

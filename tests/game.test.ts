@@ -1,18 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, idle, STEP, type Input, type Shot } from '../src/game'
-import {
-  barrelReach,
-  R,
-  S,
-  trace,
-  move,
-  d,
-  distWall,
-  visible,
-  angle,
-  type Wall,
-} from '../src/physics'
+import { barrelReach, R, S, trace, move, d, distWall, visible, angle, type Wall } from '../src/physics'
 import { H, W, levels } from '../src/levels'
 import { initial, load, persist } from '../src/save'
 const box = (x = 4, y = 4, w = 2, h = 2, soft = false): Wall => ({ x, y, w, h, soft, gone: false })
@@ -96,7 +85,9 @@ test('all spawns have clearance and arenas stay in bounds', () => {
       for (const w of g.walls) assert.ok(distWall(t, w) >= R, g.level.name + ' ' + t.kind)
       for (const o of g.tanks) if (o !== t) assert.ok(d(o, t) > 2 * R)
     }
-    for (const w of g.walls) assert.ok(w.x + w.w <= W && w.h + w.y <= H && w.x >= 0 && w.y >= 0)
+    for (const w of g.walls)
+      if (!g.freight?.boxes.includes(w))
+        assert.ok(w.x + w.w <= W && w.h + w.y <= H && w.x >= 0 && w.y >= 0)
   }
 })
 test('muzzle sweep respects a nearby wall and a returning pellet can hit blue', () => {
@@ -343,7 +334,7 @@ test('hint history round-trips and old saves load safely', () => {
   assert.equal(old.unlocked, 5)
   assert.equal(load({ getItem: () => '{"learned":13}' }).learned, 13)
 })
-test('no field powerups in the fifteen-room experiment', () =>
+test('no field powerups in the campaign', () =>
   assert.ok(levels.every((l) => !l.pickup)))
 test('every enemy appears and has the specified shot', () => {
   const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
@@ -354,10 +345,7 @@ test('every enemy appears and has the specified shot', () => {
     const t = g.tanks[1]
     Object.assign(t, { kind, x: 10, y: 6, aim: 0 })
     g.shoot(t)
-    assert.equal(
-      g.shots[0].bounces,
-      ['ivory', 'brown'].includes(kind) ? 0 : kind === 'plum' ? 2 : 1,
-    )
+    assert.equal(g.shots[0].bounces, ['ivory', 'brown'].includes(kind) ? 0 : kind === 'plum' ? 2 : 1)
     assert.equal(g.shots[0].hot, ['coal', 'ivory'].includes(kind))
   }
 })

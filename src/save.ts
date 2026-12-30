@@ -11,9 +11,11 @@ export type Run = {
   broken: number[]
   taken: boolean
 }
-export const milestones = [0, 1, 0, 3, 4, 5, 6, 7, 8, 10]
+export const milestones = [0, 1, 0, 3, 4, 5, 6, 7, 8, 10, 20]
 export function available(save: Save) {
-  return milestones.flatMap((n, i) => (n < save.unlocked || save.won ? [i] : []))
+  return milestones.flatMap((n, i) =>
+    n === 20 ? (save.engineer ? [i] : []) : n < save.unlocked || save.won ? [i] : [],
+  )
 }
 export function earned(save: Save) {
   return available(save).length
@@ -64,6 +66,7 @@ export type Save = {
   musicVolume: number
   musicOff: boolean
   track: 'march' | 'pulse'
+  engineer?: boolean
   won: boolean
 }
 export const initial: Save = {
@@ -80,19 +83,26 @@ export const initial: Save = {
   musicVolume: 48,
   musicOff: false,
   track: 'march',
+  engineer: false,
   won: false,
 }
-export const key =
-  'clay-tanks.five.v1' +
-  (typeof location !== 'undefined' &&
-  ['15', '16'].includes(new URLSearchParams(location.search).get('practice') || '')
-    ? new URLSearchParams(location.search).get('practice') === '16'
-      ? '.siding'
-      : '.finale'
-    : '') +
-  (typeof location !== 'undefined' && new URLSearchParams(location.search).get('chapter') === '3'
-    ? '.drafting'
-    : '')
+export const devMode =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).get('dev') === '1'
+export function hatPiece(id: number) {
+  return id === 10 ? 14 : id
+}
+export const key = devMode
+  ? 'clay-tanks.dev.1'
+  : 'clay-tanks.five.v1' +
+    (typeof location !== 'undefined' &&
+    ['15', '16'].includes(new URLSearchParams(location.search).get('practice') || '')
+      ? new URLSearchParams(location.search).get('practice') === '16'
+        ? '.siding'
+        : '.finale'
+      : '') +
+    (typeof location !== 'undefined' && new URLSearchParams(location.search).get('chapter') === '3'
+      ? '.drafting'
+      : '')
 export function load(storage?: Pick<Storage, 'getItem'>): Save {
   try {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
@@ -101,6 +111,8 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
     // Same-origin five-mission winners keep their hats and unlock the new checkpoint.
     if (v.won === true && unlocked === 5 && v.track === undefined) unlocked = 6
     if (v.won === true && unlocked === 10) unlocked = 11
+    if (v.won === true && unlocked === 15) unlocked = 16
+    const engineer = v.engineer === true && unlocked === 20 && v.won === true
     const volume = (x: unknown, fallback: number) =>
       typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : fallback
     return {
@@ -110,7 +122,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
         Number.isInteger(v.hat) &&
         v.hat > 0 &&
         v.hat < milestones.length &&
-        (v.won === true || milestones[v.hat] < unlocked)
+        (v.hat === 10 ? engineer : v.won === true || milestones[v.hat] < unlocked)
           ? v.hat
           : 0,
       pilot: v.pilot === true,
@@ -123,6 +135,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       musicVolume: volume(v.musicVolume, initial.musicVolume),
       musicOff: v.musicOff === true || (v.musicOff === undefined && v.muted === true),
       track: v.track === 'pulse' ? 'pulse' : 'march',
+      engineer,
       won: v.won === true,
     }
   } catch {

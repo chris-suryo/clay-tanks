@@ -1,3 +1,4 @@
+import { devMode } from './save'
 import { Pad } from './pad'
 import { clearLog, share, download, log, pairing } from './lab'
 import './style.css'
@@ -184,10 +185,6 @@ function pause() {
   refresh()
 }
 function action(a: string) {
-  if (levels.length === 16 && (a === 'choose' || a === 'menu')) {
-    location.assign('./')
-    return
-  }
   if (a !== 'pause') sound.resume()
   if (a !== 'next') sound.play('press')
   if (a !== 'screen') auto = count = 0
@@ -267,7 +264,7 @@ function action(a: string) {
       }
       if (game.phase === 'clear' && game.mode === 'classic') {
         const crossing =
-          (game.stage === 4 || game.stage === 9) &&
+          (game.stage === 4 || game.stage === 9 || game.stage === 14) &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
         const old = bg.src
         game.next()
@@ -348,6 +345,7 @@ function action(a: string) {
     case 'confirmReset':
       clearLog()
       Object.assign(settings, initial)
+      if (devMode) settings.unlocked = levels.length
       sound.select()
       save()
       resize()
@@ -656,7 +654,11 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 resize()
-if (levels.length === 16) {
+if (devMode) {
+  settings.unlocked = levels.length
+  selected = 15
+  panel = 'choose'
+} else if (new URLSearchParams(location.search).get('practice') === '16') {
   settings.unlocked = 16
   game.start('practice', 15)
 } else if (new URLSearchParams(location.search).get('practice') === '15') {

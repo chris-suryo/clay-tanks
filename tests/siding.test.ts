@@ -23,7 +23,7 @@ test('rolling cover blocks pellets and pushes an occupant without stopping', () 
     f.advance([t])
     assert.ok(f.boxes.every((w) => distWall(t, w) >= R - 1e-8))
   }
-  assert.equal(f.pos, 1330)
+  assert.equal(f.pos, 1235)
   assert.ok(t.x > 7 && Math.abs(t.y - 5) > 1.4)
 })
 test('freight keeps tanks inside portals, separated and clear of loading bays', () => {
@@ -46,4 +46,35 @@ test('freight keeps tanks inside portals, separated and clear of loading bays', 
       assert.ok(tanks.every((o) => o === t || Math.hypot(o.x - t.x, o.y - t.y) >= 2 * R - 1e-8))
     }
   }
+})
+import { levels } from '../src/levels'
+import { load, available } from '../src/save'
+test('all railway paths clear terrain and change branches only offscreen', () => {
+  for (const l of levels.slice(15)) {
+    const f = new Freight(l.line)
+    let switches = 0
+    for (let k = 0; k < 3700; k++) {
+      const previous = f.branch
+      f.advance([])
+      assert.equal(f.cars.length, 5)
+      if (f.branch !== previous) {
+        switches++
+        assert.ok(f.cars.every((p) => p.x < -1.4))
+      }
+      for (const b of f.boxes) {
+        assert.ok(b.y > 0 && b.y + b.h < 17)
+        for (const [x, y, w, h] of l.blocks)
+          assert.ok(b.x + b.w < x || b.x > x + w || b.y + b.h < y || b.y > y + h, l.name)
+      }
+    }
+    assert.equal(switches, l.line === 'junction' ? 2 : 0)
+  }
+})
+test('old victory opens the railway but reserves the engineer cap for the new finale', () => {
+  const read = (unlocked: number, engineer = false) =>
+    load({ getItem: () => JSON.stringify({ won: true, unlocked, engineer, hat: 10 }) })
+  assert.equal(read(15).unlocked, 16)
+  assert.equal(read(20).hat, 0)
+  assert.ok(!available(read(15)).includes(10))
+  assert.equal(read(20, true).hat, 10)
 })

@@ -1,3 +1,4 @@
+import { hatPiece, devMode } from './save'
 import { standardPad } from './pad'
 import { table, sharing, privateLab, hosted } from './lab'
 import { type Game } from './game'
@@ -27,6 +28,7 @@ export const hats = [
   'Party',
   'Duck',
   'Crown',
+  'Engineer',
 ]
 export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac']
 export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)']
@@ -49,7 +51,9 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         ? 'Cutting mat'
         : g.stage < 10
           ? 'Ceramics bench'
-          : 'Drafting table'
+          : g.stage < 15
+            ? 'Drafting table'
+            : 'Model railway'
       : 'Practice') +
     ' &nbsp;·&nbsp; Stage ' +
     num(g.stage + 1) +
@@ -90,7 +94,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         '<div class="sample" style="--filter:' +
         filters[save.paint] +
         '"><i></i><b>' +
-        (save.hat ? '<img src="./plates/piece' + save.hat + '.webp" alt="">' : '') +
+        (save.hat ? '<img src="./plates/piece' + hatPiece(save.hat) + '.webp" alt="">' : '') +
         '</b></div>' +
         btn('paint', 'Paint · ' + finishes[save.paint]) +
         btn('hat', 'Topper · ' + hats[save.hat]) +
@@ -173,10 +177,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             ? 'Continue from the start of this attempt.'
             : 'Your current checkpoint will be lost.',
         ) +
-        row(
-          back,
-          hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart'),
-        ),
+        row(back, hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart')),
     )
   if (panel === 'choose') {
     const i = selected,
@@ -185,18 +186,18 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     return (
       '<section id="missions"><header>' +
       back +
-      '<h1>Missions</h1>' +
+      (devMode ? '<h1>Dev · Missions</h1>' : '<h1>Missions</h1>') +
       (save.run ? btn('classic', 'New run') : '') +
       '</header><div class="index">' +
       '<nav class="chapters">' +
-      ['Cutting mat', 'Ceramics bench', 'Drafting table']
+      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway']
         .map(
           (label, n) =>
             `<button data-action="chapter-${n}" aria-pressed="${n === chapter}" aria-label="${label}">${num(n * 5 + 1)}–${num(n * 5 + 5)}</button>`,
         )
         .join('') +
       '</nav><strong>' +
-      ['Cutting mat', 'Ceramics bench', 'Drafting table'][chapter] +
+      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway'][chapter] +
       '</strong>' +
       levels
         .flatMap((level, j) => (Math.floor(j / 5) === chapter ? [{ level, j }] : []))
@@ -239,7 +240,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       kind +
       'head.webp" alt=""></div>' +
       (kind === 'blue' && save.hat
-        ? '<img class="topper" src="./plates/piece' + save.hat + '.webp" alt="">'
+        ? '<img class="topper" src="./plates/piece' + hatPiece(save.hat) + '.webp" alt="">'
         : '') +
       '</div>'
     return (
@@ -280,10 +281,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             (classic ? ' · ' + g.lives + ' lives' : ''),
         ) +
         (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls() : '') +
-        row(
-          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
-          hot('next', 'Start'),
-        ),
+        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
     )
   const hearts = note(g.lives === 1 ? 'One life left' : g.lives + ' lives left')
   if (g.phase === 'hit')
@@ -291,10 +289,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       stage +
         title('Squashed!') +
         (classic ? hearts : '') +
-        row(
-          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
-          hot('next', 'Retry'),
-        ),
+        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Retry')),
     )
   if (g.phase === 'clear')
     return card(
@@ -322,7 +317,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     return card(
       title('All clear!') +
         totals +
-        note('You cleared all fifteen missions!') +
+        note('You cleared all twenty missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''

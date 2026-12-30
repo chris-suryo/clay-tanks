@@ -21,7 +21,7 @@ export function valid(r) {
     /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.id) &&
     Number.isInteger(r.stage) &&
     r.stage >= 1 &&
-    r.stage <= 16 &&
+    r.stage <= 20 &&
     ['classic', 'practice'].includes(r.mode) &&
     ['hit', 'over', 'clear', 'victory'].includes(r.result) &&
     fields.every((k) => Number.isSafeInteger(r[k]) && r[k] >= 0 && r[k] <= 1e7) &&

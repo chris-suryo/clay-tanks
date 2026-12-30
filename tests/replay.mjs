@@ -8,11 +8,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const tapes = JSON.parse(readFileSync('tests/fixtures/classic.json', 'utf8'))
-assert.equal(tapes.length, 15)
+assert.equal(tapes.length, 20)
 const server = await preview({ preview: { host: '127.0.0.1', port: 5527 } })
 const executablePath =
   process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
-const browser = await chromium.launch({ executablePath, args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({
+  executablePath,
+  args: ['--enable-unsafe-swiftshader', '--disable-gpu', '--disable-accelerated-2d-canvas'],
+})
 const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' })
 p.setDefaultTimeout(12000)
 const errors = []
@@ -25,9 +28,7 @@ const tap = async (name) => p.getByRole('button', { name, exact: true }).click()
 const frame = async (ticks) => p.evaluate((n) => window.advance(n), ticks)
 const held = new Set()
 async function drive(x, y) {
-  const next = new Set(
-    [x < 0 ? 'a' : x > 0 ? 'd' : '', y < 0 ? 'w' : y > 0 ? 's' : ''].filter(Boolean),
-  )
+  const next = new Set([x < 0 ? 'a' : x > 0 ? 'd' : '', y < 0 ? 'w' : y > 0 ? 's' : ''].filter(Boolean))
   for (const key of held)
     if (!next.has(key)) {
       await p.keyboard.up(key)
@@ -95,7 +96,7 @@ try {
   await p.reload()
   await tap('Missions')
   const unlocked = new Set()
-  for (let j = 0; j < 3; j++) {
+  for (let j = 0; j < 4; j++) {
     await p.locator('[data-action=chapter-' + j + ']').click()
     assert.equal(await p.locator('.tile:enabled').count(), 5)
     for (const id of await p
@@ -103,7 +104,7 @@ try {
       .evaluateAll((xs) => xs.map((x) => x.dataset.action)))
       unlocked.add(id)
   }
-  assert.equal(unlocked.size, 15)
+  assert.equal(unlocked.size, 20)
   await p.waitForFunction(
     () => [...document.querySelectorAll('.print img')].every((i) => i.naturalWidth > 0),
     null,
@@ -111,7 +112,7 @@ try {
   )
   await screen('unlocked')
   assert.deepEqual(errors, [])
-  console.log('Classic cleared. All fifteen rooms unlocked after reload.')
+  console.log('Classic cleared. All twenty rooms unlocked after reload.')
 } catch (e) {
   console.error(errors)
   await screen('failure')

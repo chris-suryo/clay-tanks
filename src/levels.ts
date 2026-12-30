@@ -4,6 +4,7 @@ export const W = 30,
 export type Biome = 'garden' | 'rain' | 'snow' | 'sand'
 export type Enemy = 'brown' | 'gold' | 'ivory' | 'coal' | 'amber' | 'red' | 'mint' | 'plum'
 export interface Level {
+  line?: 'siding' | 'trestle' | 'yard' | 'junction' | 'terminal'
   rulers?: [number, number, number, number, number, number, number][]
   name: string
   biome: Biome
@@ -445,20 +446,20 @@ levels.push(
   },
 )
 
-// Isolated practice prototype. Keep the 15-mission campaign and saves intact.
 export const siding: Level = {
   name: 'Siding',
+  line: 'siding',
   biome: 'garden',
   hint: '',
-  start: [3, 13],
+  start: [3, 14],
   foes: [
     ['brown', 11, 2],
     ['red', 21, 4],
     ['amber', 28, 6],
-    ['plum', 26, 15],
+    ['plum', 16, 15],
   ],
   blocks: [
-    [6, 9, 1.25, 6],
+    [6, 9, 1.25, 4],
     [3, 8, 4.25, 1],
     [10, 10, 4, 1.25],
     [13, 11.25, 1, 1, 1],
@@ -469,9 +470,127 @@ export const siding: Level = {
     [5, 1, 2, 1.25],
   ],
 }
-if (
-  typeof location !== 'undefined' &&
-  (location.pathname.endsWith('/art.html') ||
-    new URLSearchParams(location.search).get('practice') === '16')
+levels.push(
+  siding,
+  {
+    name: 'Trestle',
+    line: 'trestle',
+    biome: 'garden',
+    hint: '',
+    start: [2, 12],
+    foes: [
+      ['red', 9, 3],
+      ['mint', 20, 13],
+      ['plum', 27, 4],
+      ['amber', 26, 14],
+      ['brown', 17, 2],
+    ],
+    pits: [
+      [12, 0, 3, 3],
+      [12, 6.5, 3, 4],
+      [12, 14, 3, 3],
+    ],
+    blocks: [
+      [5, 9, 1, 2],
+      [6, 10, 3, 1],
+      [8, 14, 2, 1],
+      [4, 2, 2, 1],
+      [17, 5, 4, 1],
+      [18, 11, 1, 4],
+      [23, 3, 1, 3],
+      [23, 11, 4, 1],
+    ],
+  },
+  {
+    name: 'Freight Yard',
+    line: 'yard',
+    biome: 'garden',
+    hint: '',
+    start: [2, 5],
+    foes: [
+      ['gold', 11, 2],
+      ['red', 10, 15],
+      ['plum', 19, 8],
+      ['mint', 27, 14],
+      ['ivory', 27, 2],
+      ['amber', 21, 13],
+    ],
+    blocks: [
+      [5, 0, 1, 3],
+      [5, 3, 1, 1, 1],
+      [5, 4, 1, 1, 1],
+      [5, 5, 1, 1, 1],
+      [5, 6, 1, 1],
+      [5, 7, 1, 1, 1],
+      [5, 8, 1, 1],
+      [9, 6, 4, 1],
+      [13, 6, 1, 1, 1],
+      [9, 7, 1, 1, 1],
+      [14, 13, 1, 4],
+      [17, 2, 1, 3],
+      [18, 4, 1, 1, 1],
+      [19, 3, 2, 1],
+      [21, 10, 1, 1, 1],
+      [22, 10, 1, 1, 1],
+      [23, 10, 4, 1],
+      [24, 11, 1, 3],
+    ],
+  },
+  {
+    name: 'Junction',
+    line: 'junction',
+    biome: 'garden',
+    hint: '',
+    start: [2, 3],
+    foes: [
+      ['red', 4, 14],
+      ['mint', 13, 3],
+      ['amber', 17, 14],
+      ['gold', 21, 9],
+      ['plum', 27, 8],
+      ['ivory', 27, 15],
+      ['brown', 26, 2],
+    ],
+    blocks: [
+      [5, 2, 1, 4],
+      [6, 5, 3, 1],
+      [4, 11, 4, 1],
+      [10, 13, 1, 4],
+      [14, 8, 3, 1],
+      [19, 7, 1, 3],
+      [23, 7, 1, 3],
+      [16, 0, 1, 3],
+      [24, 8, 1, 1, 1],
+    ],
+  },
+  {
+    name: 'Last Train',
+    line: 'terminal',
+    biome: 'garden',
+    hint: '',
+    start: [3, 8],
+    foes: [
+      ['coal', 26, 8],
+      ['gold', 14, 8],
+      ['ivory', 16, 15],
+      ['red', 8, 2],
+      ['mint', 22, 2],
+      ['plum', 28, 15],
+      ['amber', 9, 14],
+      ['red', 3, 15],
+    ],
+    blocks: [
+      [6, 11, 1, 2],
+      [7, 10, 3, 1],
+      [10, 8, 1, 1, 1],
+      [13, 11, 4, 1],
+      [18, 7, 1, 1, 1],
+      [19, 9, 3, 1],
+      [23, 11, 1, 2],
+      [11, 0, 1, 2],
+      [18, 0, 1, 2],
+      [24, 14, 1, 3],
+      [12, 6, 1, 1, 1],
+    ],
+  },
 )
-  levels.push(siding)

@@ -25,7 +25,7 @@ const admin = (process.env.CLAY_REVIEW = secret()),
   device = secret()
 process.env.BLOB_READ_WRITE_TOKEN = 'stub'
 const row = {
-  stage: 15,
+  stage: 20,
   id: randomUUID(),
   ticks: 100,
   mode: 'practice',

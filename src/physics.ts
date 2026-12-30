@@ -1,6 +1,7 @@
 import { W, H } from './levels'
 export type Point = { x: number; y: number }
 export interface Wall extends Point {
+  freight?: boolean
   rail?: {
     x: number
     y: number
@@ -141,7 +142,7 @@ export class Routes {
           p.x > W - R ||
           p.y < R ||
           p.y > H - R ||
-          walls.some((w) => !w.gone && distWall(p, w) < R)
+          walls.some((w) => !w.freight && !w.gone && distWall(p, w) < R)
             ? 0
             : 1
       costs[i] = this.clear[i] ? 32767 : -1

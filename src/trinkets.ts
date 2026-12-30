@@ -85,7 +85,17 @@ export function trinket(r: T.WebGLRenderer, id: number) {
     }
     blob(red, 0, 0.26, 0.46, 0.105)
   }
-  if (id >= 10) {
+  if (id === 14) {
+    blob('#20334e', 0, 0.12, 0.39, 0.54, 0.09, 0.31)
+    hat('#285383', 0.49, 0.32)
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.12
+      blob('#e7eddb', x, 0.502 - x * x * 0.22, 0, 0.022, 0.024, Math.sqrt(0.22 - x * x) * 0.92)
+    }
+    pipe(g, dark, 0, 0.18, 0, 0.502, 0.1)
+    blob(sun, 0, 0.28, 0.49, 0.104, 0.104, 0.05)
+  }
+  if (id >= 10 && id <= 13) {
     g.rotation.x = -0.91
     const shape = new T.Shape()
     if (id === 10) {

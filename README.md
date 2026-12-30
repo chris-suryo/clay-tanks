@@ -1,8 +1,12 @@
-# Clay Tanks · Alpha 3.2 · Drafting Table
+# Clay Tanks · Model Railway
 
-Run `npm ci && npm run build && npm run preview` with Node 22.12+ or 24. Open the printed URL. Append `?chapter=3` for a separate save slot that starts at mission 11 on first visit. Return to the base URL to play the full fifteen missions. Saves are local to the browser and origin.
+Run `npm ci && npm run build && npm run preview` with Node 22.12+ or 24. Open the printed URL. Append `?chapter=3` for a separate save slot that starts at mission 11 on first visit. Return to the base URL to play the full twenty missions. Saves are local to the browser and origin.
 
-The workshop now extends from the cutting mat through ceramics to the drafting table. Moving brass rulers block tanks and reflect shots. They stop against obstacles. Clear stages 5 and 10 to earn a life and bank a checkpoint. Practice leaves Classic progress alone.
+The workshop now extends from the cutting mat through ceramics to the drafting table and model railway. Moving brass rulers block tanks and reflect shots. They stop against obstacles. Clear stages 5, 10 and 15 to earn a life and bank a checkpoint. Practice leaves Classic progress alone.
+
+Open `?dev=1` for all 20 Practice arenas with separate progress. Playtest history and sync consent remain browser-wide. Clearing Classic 20 earns the striped Engineer cap. A completed 15-mission save opens Practice 16.
+
+Run `node tests/dev.mjs` after building to verify the dev link and save isolation. Generate railway art with `node tests/bake.mjs cap extras 15 16 17 18 19` then `node tests/spawns.mjs 15`.
 
 | Action | Standard Xbox layout | Keyboard / mouse |
 | --- | --- | --- |
@@ -19,7 +23,9 @@ Run `npm test`, then `node tests/replay.mjs` for a clean keyboard and mouse camp
 
 ## Private playtests
 
-Use `npm run lab` after building. Only the password-protected loopback host at http://127.0.0.1:4194 offers Settings → Playtest → Enable sync. Sign in as tester using the temporary password printed in your terminal. The dashboard is at /dashboard on that host. Future attempt statistics sync until you stop sync or clear the log. Stopping deletes pending attempts and leaves existing totals on the host. Public static deployments have browser-local history only. Use `?practice=15` for Master Plan with separate progress.
+On the production origin, Settings → Playtest → Enable sync queues future attempts locally. Only a device approved by the reviewer can upload. The server uses sensitive production variables CLAY_REVIEW and BLOB_READ_WRITE_TOKEN. Keep credentials outside the client and repository. Run `node --experimental-test-module-mocks tests/private.mjs` to test the API with mock storage.
+
+For local-only testing use `npm run lab` after building and visit http://127.0.0.1:4194. Sign in as tester using the temporary password printed in your terminal. The dashboard is at /dashboard on that host. Future attempt statistics sync until you stop sync or clear the log. Stopping deletes pending attempts and leaves existing totals on the host. Public static deployments have browser-local history only. Use `?practice=15` for Master Plan with separate progress.
 
 ## Earlier release notes · Alpha 2.2
 

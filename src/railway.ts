@@ -1,16 +1,48 @@
 import { W, H } from './levels'
 import { distWall, R, d, move, type Wall, type Point } from './physics'
 // Sample by distance so couplers hold their spacing through the reverse curve.
-const path = [{ x: -15, y: 5, a: 0 }]
-for (let i = 1; i < 3200; i++) {
-  const p = path[i - 1],
-    a = 0.56 * Math.sin(Math.PI * Math.max(0, Math.min(1, (p.x - 7) / 16))) ** 2
-  path.push({ x: p.x + 0.02 * Math.cos(a), y: p.y + 0.02 * Math.sin(a), a })
+
+type Line = NonNullable<import('./levels').Level['line']>
+function route(line: Line, branch = 1) {
+  const ease = (u: number) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, u)))) / 2
+  function height(x: number) {
+    switch (line) {
+      case 'trestle':
+        return 8.5 + 1.4 * Math.sin(((x - 13) * Math.PI) / 14)
+      case 'yard':
+        return 12 - 7 * ease((x - 7) / 17)
+      case 'junction':
+        return 8.5 + branch * 4.9 * ease((x - 8) / 14)
+      case 'terminal':
+        return 11.8 - 8.2 * ease((x < 15 ? x : 30 - x) / 15)
+      default:
+        return 5 + 4.7 * ease((x - 7) / 16)
+    }
+  }
+  const path = []
+  let x = -15,
+    sy = 5
+  for (let i = 0; i < 3400; i++) {
+    const a =
+      line === 'siding'
+        ? 0.56 * Math.sin(Math.PI * Math.max(0, Math.min(1, (x - 7) / 16))) ** 2
+        : Math.atan((height(x + 0.01) - height(x - 0.01)) / 0.02)
+    path.push({ x, y: line === 'siding' ? sy : height(x), a })
+    sy += 0.02 * Math.sin(a)
+    x += 0.02 * Math.cos(a)
+  }
+  return path
 }
 export class Freight {
   pos = 950
-  cars = [0, 1, 2, 3].map(() => path[0])
-  boxes: Wall[] = Array.from({ length: 8 }, () => ({
+  routes: ReturnType<typeof route>[]
+  branch = 0
+  get path() {
+    return this.routes[this.branch]
+  }
+  cars: ReturnType<typeof route> = []
+  boxes: Wall[] = Array.from({ length: 10 }, () => ({
+    freight: true,
     x: 0,
     y: 0,
     w: 1.32,
@@ -18,19 +50,33 @@ export class Freight {
     gone: false,
     soft: false,
   }))
-  constructor() {
+  constructor(public line: Line = 'siding') {
+    this.routes = [route(line)]
+    if (line === 'junction') this.routes.push(route(line, -1))
+
     this.advance([], [], 0)
   }
-  advance(tanks: Point[], walls: Wall[] = this.boxes, step = 2) {
+  advance(tanks: Point[], walls: Wall[] = this.boxes, step = 1.5) {
     let next = this.pos + step
-    if (next > 3000) next = 500
-    const centers = this.boxes.map((_, i) => path[next - 132 * Math.floor(i / 2) + (i % 2 ? -29 : 29)])
+    if (next > 3200) {
+      next = 560
+      this.branch = (this.branch + 1) % this.routes.length
+    }
+    const path = this.path
+    const sample = (n: number) => {
+      const p = path[Math.floor(n)],
+        q = path[Math.ceil(n)]
+      return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, a: p.a }
+    }
+    const centers = this.boxes.map((_, i) =>
+      sample(next - 132 * Math.floor(i / 2) + (i % 2 ? -29 : 29)),
+    )
     this.pos = next
     centers.forEach(({ x, y }, i) => {
       this.boxes[i].x = x - 0.66
       this.boxes[i].y = y - 0.66
     })
-    this.cars = this.cars.map((_, i) => path[next - 132 * i])
+    this.cars = Array.from({ length: 5 }, (_, i) => sample(next - 132 * i))
     // The nose deflects vehicles toward the nearer shoulder before they
     // can be carried into the portal. Side contact slides along the car.
     for (const t of tanks) {
@@ -72,7 +118,11 @@ export class Freight {
     }
   }
 }
-export function railway(c: CanvasRenderingContext2D, train: Freight | null, portals = false) {
+export function railway(
+  c: CanvasRenderingContext2D,
+  train: Freight,
+  portals: boolean | 'floor' = false,
+) {
   const slab = (x: number, y: number, w: number, h: number, color: string, r = 0.07) => {
     c.fillStyle = color
     c.beginPath()
@@ -80,34 +130,59 @@ export function railway(c: CanvasRenderingContext2D, train: Freight | null, port
     c.fill()
   }
   c.save()
-  if (!train) {
-    c.lineCap = 'round'
-    for (let i = 600; i < 2500; i += 26) {
-      const { x, y, a } = path[i]
-      c.save()
-      c.translate(x, y)
-      c.rotate(a)
-      slab(-0.11, -0.68, 0.24, 1.44, '#21100960')
-      slab(-0.12, -0.72, 0.22, 1.4, i % 3 ? '#975738' : '#804630')
-      c.restore()
-    }
-    for (const side of [-0.43, 0.43]) {
-      c.beginPath()
-      for (let i = 600; i < 2500; i += 4) {
-        const { x, y, a } = path[i]
-        c.lineTo(x - side * Math.sin(a), y + side * Math.cos(a))
+  if (portals === 'floor') {
+    if (train.line === 'trestle') {
+      for (const y of [3, 10.5]) {
+        slab(11.85, y, 3.3, 3.5, '#613b29')
+        for (let i = 0; i < 8; i++) {
+          slab(11.9 + i * 0.4, y, 0.37, 3.5, i % 2 ? '#cc9358' : '#d7a266')
+          for (const dy of [0.2, 3.3]) slab(12.04 + i * 0.4, y + dy, 0.09, 0.09, '#66432d')
+        }
       }
-      for (const [color, width] of [
-        ['#37271d', 0.17],
-        ['#ad8551', 0.115],
-        ['#ffe3a4', 0.045],
-      ] as const) {
-        c.strokeStyle = color
-        c.lineWidth = width
-        c.stroke()
+    }
+    for (const path of train.routes) {
+      c.lineCap = 'round'
+      for (let i = 600; i < 2500; i += 26) {
+        const { x, y, a } = path[i]
+        c.save()
+        c.translate(x, y)
+        c.rotate(a)
+        slab(-0.11, -0.68, 0.24, 1.44, '#21100960')
+        slab(-0.12, -0.72, 0.22, 1.4, i % 3 ? '#975738' : '#804630')
+        c.restore()
+      }
+      for (const side of [-0.43, 0.43]) {
+        c.beginPath()
+        for (let i = 600; i < 2500; i += 4) {
+          const { x, y, a } = path[i]
+          c.lineTo(x - side * Math.sin(a), y + side * Math.cos(a))
+        }
+        for (const [color, width] of [
+          ['#37271d', 0.17],
+          ['#ad8551', 0.115],
+          ['#ffe3a4', 0.045],
+        ] as const) {
+          c.strokeStyle = color
+          c.lineWidth = width
+          c.stroke()
+        }
       }
     }
   } else if (!portals) {
+    if (train.routes.length > 1) {
+      slab(8.4, 6.45, 1.38, 1.12, '#322c24')
+      c.save()
+      c.translate(9.1, 7)
+      c.rotate(train.branch ? -0.65 : 0.65)
+      slab(-0.53, -0.09, 0.91, 0.18, '#ffcd64')
+      c.fillStyle = '#ffcd64'
+      c.beginPath()
+      c.moveTo(0.56, 0)
+      c.lineTo(0.1, -0.32)
+      c.lineTo(0.1, 0.32)
+      c.fill()
+      c.restore()
+    }
     train.cars.forEach(({ x, y, a }, i) => {
       c.save()
       c.translate(x, y)
@@ -123,7 +198,7 @@ export function railway(c: CanvasRenderingContext2D, train: Freight | null, port
         slab(-1.08, -0.79, 2.16, 1.18, '#63341d')
         for (let j = 0; j < 3; j++) {
           const y = -0.77 + j * 0.38
-          slab(-1, y, 2, 0.36, ['#d16c40', '#f6ce89', '#64b9af'][i - 1], 0.16)
+          slab(-1, y, 2, 0.36, ['#d16c40', '#f6ce89', '#64b9af', '#aa789b'][i - 1], 0.16)
           slab(-0.84, y + 0.05, 1.62, 0.06, '#ffffff45')
         }
         for (const x of [-0.72, 0.62]) slab(x, -0.85, 0.1, 1.31, '#6b482b')
@@ -140,8 +215,8 @@ export function railway(c: CanvasRenderingContext2D, train: Freight | null, port
     })
   } else
     for (const [x, y] of [
-      [-0.26, 5],
-      [30.26, path.find((p) => p.x >= 30)!.y],
+      [-0.26, train.path.find((p) => p.x >= 0)!.y],
+      ...train.routes.map((path) => [30.26, path.find((p) => p.x >= 30)!.y]),
     ]) {
       slab(x - 0.65, y - 1.4, 1.3, 2.74, '#503222', 0.23)
       slab(x - 0.65, y - 1.65, 1.3, 2.7, '#bd6037', 0.23)

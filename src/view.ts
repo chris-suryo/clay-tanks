@@ -1,3 +1,4 @@
+import { hatPiece } from './save'
 import { railway } from './railway'
 import { ruler } from './ruler'
 const itemIndex = { heart: 10, shield: 11, fire: 12, bank: 13 }
@@ -52,7 +53,7 @@ export class View {
         ...new Set([
           'extras',
           'cover' + game.stage,
-          ...(game.save.hat ? ['piece' + game.save.hat] : []),
+          ...(game.save.hat ? ['piece' + hatPiece(game.save.hat)] : []),
           ...(game.level.pickup ? ['piece' + itemIndex[game.level.pickup[0]]] : []),
           ...game.tanks.map((t) => t.kind),
         ]),
@@ -605,7 +606,7 @@ export class View {
     }
     if (game.player.alive && game.save.hat) {
       const a = this.screen(game.player, 1.75)
-      const hat = this.sheets.get('piece' + game.save.hat)
+      const hat = this.sheets.get('piece' + hatPiece(game.save.hat))
       if (hat?.naturalWidth) {
         c.save()
         c.shadowColor = '#23150970'
