@@ -61,7 +61,8 @@ export default async function attempt(req, res) {
     }
     if (req.method !== 'POST' || req.headers.origin !== 'https://clay-tanks.vercel.app')
       return end(403)
-    if (!valid(req.body)) return end(400)
+    const accessOnly = req.query.access === 'practice' && !req.body
+    if (!accessOnly && !valid(req.body)) return end(400)
     const device = digest(token).toString('hex').slice(0, 24)
     try {
       await head('paired/' + device + '.json')
@@ -69,6 +70,7 @@ export default async function attempt(req, res) {
       if (e.name === 'BlobNotFoundError') return end(403)
       throw e
     }
+    if (accessOnly) return end(204)
     const path = 'attempts/' + req.body.id + '.json'
     try {
       await put(path, JSON.stringify(req.body), options)

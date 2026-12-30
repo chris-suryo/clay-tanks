@@ -78,3 +78,16 @@ test('old victory opens the railway but reserves the engineer cap for the new fi
   assert.ok(!available(read(15)).includes(10))
   assert.equal(read(20, true).hat, 10)
 })
+import { Game } from '../src/game'
+test('pairing grants practice only without changing saves or campaign rewards', () => {
+  const g = new Game()
+  const before = JSON.stringify(g.save)
+  g.paired = true
+  g.start('classic', levels.length - 1)
+  assert.equal(g.phase, 'menu')
+  g.start('practice', levels.length - 1)
+  assert.equal(g.stage, levels.length - 1)
+  assert.equal(JSON.stringify(g.save), before)
+  g.paired = false
+  assert.equal(g.practiceLimit, 1)
+})

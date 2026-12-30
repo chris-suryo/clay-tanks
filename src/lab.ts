@@ -34,6 +34,22 @@ export function historyRows(): Row[] {
 export const hosted = location.origin === 'https://clay-tanks.vercel.app'
 const deviceKey = 'clay.private.device'
 const hex = (a: Uint8Array) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('')
+export async function approvedPractice() {
+  if (!hosted || !enabled()) return false
+  try {
+    const token = localStorage.getItem(deviceKey)
+    if (!token) return false
+    const response = await fetch('/api/attempt?access=practice', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+      redirect: 'error',
+      referrerPolicy: 'origin',
+    })
+    return response.status === 204 && enabled() && token === localStorage.getItem(deviceKey)
+  } catch {
+    return false
+  }
+}
 export function pairing() {
   if (!hosted || !enabled()) return
   const token = localStorage.getItem(deviceKey)
@@ -44,8 +60,7 @@ export function pairing() {
   })
 }
 export const privateLab =
-  hosted ||
-  (!!document.querySelector('meta[name="private-lab"]') && location.hostname === '127.0.0.1')
+  hosted || (!!document.querySelector('meta[name="private-lab"]') && location.hostname === '127.0.0.1')
 const consent = 'clay.private.optin.v1'
 const prefix = 'clay.private.pending.'
 function enabled() {

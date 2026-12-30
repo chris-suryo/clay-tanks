@@ -1,6 +1,6 @@
 import { devMode } from './save'
 import { Pad } from './pad'
-import { clearLog, share, download, log, pairing } from './lab'
+import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
@@ -118,6 +118,16 @@ async function plate(id: number, serial: number) {
   if (id >= 0 && id + 1 < levels.length) new Image().src = './plates/' + (id + 1) + '.webp'
 }
 let selected = 0
+async function checkAccess() {
+  const allowed = await approvedPractice()
+  if (allowed === game.paired) return
+  game.paired = allowed
+  if (panel === 'choose') refresh()
+}
+window.addEventListener('storage', (e) => {
+  if (!e.key || e.key.startsWith('clay.private.optin')) void checkAccess()
+})
+void checkAccess()
 function refresh() {
   resetInput()
   const menu = game.phase === 'menu',
@@ -197,12 +207,14 @@ function action(a: string) {
       return
     case 'share':
       share()
+      void checkAccess()
       break
     case 'export':
       download()
       return
     case 'erase':
       clearLog()
+      game.paired = false
       break
     case 'garage':
       panel = 'garage'
@@ -236,7 +248,8 @@ function action(a: string) {
       game.start('classic')
       break
     case 'choose':
-      selected = settings.unlocked - 1
+      if (!game.paired) void checkAccess()
+      selected = game.practiceLimit - 1
       game.menu()
       panel = 'choose'
       break
@@ -344,6 +357,7 @@ function action(a: string) {
       return
     case 'confirmReset':
       clearLog()
+      game.paired = false
       Object.assign(settings, initial)
       if (devMode) settings.unlocked = levels.length
       sound.select()
@@ -356,7 +370,7 @@ function action(a: string) {
     default:
       if (a.startsWith('chapter-')) {
         const first = Number(a.slice(8)) * 5
-        selected = Math.max(first, Math.min(first + 4, settings.unlocked - 1))
+        selected = Math.max(first, Math.min(first + 4, game.practiceLimit - 1))
         refresh()
         if (pad.active) ui.querySelector<HTMLButtonElement>('[data-action="' + a + '"]')?.focus()
         return

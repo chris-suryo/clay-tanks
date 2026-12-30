@@ -206,14 +206,14 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             '<button class="tile" data-action="pick-' +
             j +
             '" ' +
-            (j >= save.unlocked ? 'disabled' : '') +
+            (j >= g.practiceLimit ? 'disabled' : '') +
             ' aria-pressed="' +
             (j === i) +
             '">' +
             num(j + 1) +
             '　' +
             level.name +
-            (j >= save.unlocked ? lock : '') +
+            (j >= g.practiceLimit ? lock : '') +
             '</button>',
         )
         .join('') +
@@ -222,7 +222,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       '" src="./plates/spawn' +
       i +
       '.webp"><footer>' +
-      (i < save.unlocked
+      (i < g.practiceLimit
         ? hot('stage-' + i, 'Practice ' + num(i + 1))
         : '<button disabled>Locked</button>') +
       '</footer></div></section>'

@@ -142,8 +142,13 @@ export class Game {
     public save: Save = { ...initial },
     public write: () => void = () => {},
   ) {}
+  paired = false
+  get practiceLimit() {
+    return this.paired ? levels.length : this.save.unlocked
+  }
   start(mode: 'practice' | 'classic', stage = 0) {
-    if (!levels[stage] || stage >= this.save.unlocked) return
+    if (!levels[stage] || stage >= (mode === 'practice' ? this.practiceLimit : this.save.unlocked))
+      return
     this.tally = {}
     this.habits = blank()
     this.mode = mode
