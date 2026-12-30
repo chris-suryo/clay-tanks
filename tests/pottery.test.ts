@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { Game, idle } from '../src/game'
 import { available, initial, load } from '../src/save'
 import { Wheel } from '../src/wheel'
-import { distWall, R } from '../src/physics'
+import { distWall, R, d, move } from '../src/physics'
+import { levels } from '../src/levels'
 test('pottery blocks carry parked tanks and finish the quarter turn', () => {
   const w = new Wheel(15, 8.5, 0),
     tank = { x: 15, y: 9.5 }
@@ -14,6 +15,29 @@ test('pottery blocks carry parked tanks and finish the quarter turn', () => {
   assert.ok(Math.abs(tank.x - 14) < 0.001)
   for (let k = 0; k < 151; k++) w.advance([], [], [])
   assert.equal(w.angle, Math.PI / 2)
+})
+test('Spin Cycle rim carries tanks past nearby cover without snapping or turning their aim', () => {
+  const level = levels[23]
+  for (const [x, y] of [[12, 3.2], [13.1, 4.3], [13.1, 7.6]]) {
+    const wheels = level.wheels!.map(([x, y, delay]) => new Wheel(x, y, delay))
+    const walls = [
+      ...level.blocks.map(([x, y, w, h]) => ({x, y, w, h, soft: false, gone: false})),
+      ...wheels.flatMap(w => w.blocks),
+    ]
+    const tank = {x, y, aim: 0.73}
+    for (let tick = 0; tick < 850; tick++) {
+      const before = {...tank}
+      for (const wheel of wheels) wheel.advance([tank], [], [], walls)
+      assert.ok(d(before, tank) < 0.3, `position jump at ${x},${y} tick ${tick}`)
+      assert.ok(walls.every(w => distWall(tank, w) >= R - 0.0001))
+      assert.equal(tank.aim, 0.73)
+    }
+    assert.ok(Array.from({length: 16}, (_, i) => {
+      const copy = {...tank}, a = i * Math.PI / 8
+      move(copy, Math.cos(a) * 0.2, Math.sin(a) * 0.2, walls, [copy])
+      return d(copy, tank)
+    }).some(distance => distance > 0.04))
+  }
 })
 test('Freight Yard slabs fracture once and retain old damaged-save openings', () => {
   const g = new Game({ ...initial, unlocked: 18 })
