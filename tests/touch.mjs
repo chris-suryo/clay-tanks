@@ -43,7 +43,8 @@ try {
   await tap('next')
   await tap('next')
   await tap('skip')
-  const l = { id: 1, x: 105, y: 281 },
+  const rect = await p.locator('#stick').boundingBox()
+  const l = { id: 1, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
     r = { id: 2, x: 638, y: 190 }
   await touch('touchStart', l)
   await touch('touchStart', l, r)

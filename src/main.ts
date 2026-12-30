@@ -1,4 +1,5 @@
 import { devMode } from './save'
+import { sin } from './lens'
 import { Pad } from './pad'
 import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
 import './style.css'
@@ -62,6 +63,11 @@ const touch = new TouchControls(
   field,
   playing,
   () => {
+    if (settings.twin) {
+      pointer = undefined
+      sound.wake()
+      return
+    }
     const aim = touch.aim((x, y) => view.world(x, y))
     if (aim) pendingTouch = aim
     pointer = undefined
@@ -148,6 +154,7 @@ function refresh() {
   lastPhase = game.phase
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
+  field.classList.toggle('twin', settings.twin)
   ui.innerHTML = overlay(game, panel, selected, tab)
   if (panel === 'lab') pairing()
   ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
@@ -166,6 +173,7 @@ function updateHUD() {
   const remote = document.getElementById('remote')
   if (remote) remote.hidden = !game.mines.some((m) => !m.enemy && m.ttl <= 3.35)
   const n = 5 - game.shots.filter((s) => !s.owner).length
+  if (coarse.matches) status.classList.toggle('recharging', n === 0 || game.player.cool > 0)
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
@@ -336,6 +344,10 @@ function action(a: string) {
       panel = 'main'
       game.restart()
       break
+    case 'touch-mode':
+      settings.twin = !settings.twin
+      save()
+      break
     case 'track':
       settings.track = settings.track === 'march' ? 'pulse' : 'march'
       settings.musicOff = false
@@ -423,11 +435,58 @@ ui.addEventListener('input', (e) => {
     save()
   }
 })
-window.addEventListener('resize', resize)
-matchMedia('(orientation:portrait)').addEventListener('change', () => {
-  if (coarse.matches) blur()
-  resize()
-})
+// iOS may issue orientation, layout and visual viewport changes on different frames.
+let settle = 0,
+  pendingLayout = false,
+  measured = ''
+const portrait = matchMedia('(orientation: portrait)')
+function measure() {
+  pendingLayout = false
+  const vv = window.visualViewport
+  if (vv && Math.abs(vv.scale - 1) > 0.02) return // preserve intentional pinch zoom
+  const width = Math.min(innerWidth, vv?.width ?? innerWidth),
+    height = Math.min(innerHeight, vv?.height ?? innerHeight)
+  const root = document.documentElement
+  root.style.setProperty('--vw', width + 'px')
+  root.style.setProperty('--vh', height + 'px')
+  const vertical = portrait.matches || height > width
+  root.classList.toggle('vertical', vertical)
+  field.inert = vertical
+  if (vertical && (playing() || count)) blur()
+  if (scrollX || scrollY) window.scrollTo(0, 0)
+  const size = field.clientWidth + 'x' + field.clientHeight + '@' + devicePixelRatio
+  if (size !== measured && !vertical) {
+    measured = size
+    resize()
+  }
+}
+function layout() {
+  if (!coarse.matches) {
+    resize()
+    return
+  }
+  if (!pendingLayout) {
+    pendingLayout = true
+    requestAnimationFrame(measure)
+  }
+  clearTimeout(settle)
+  settle = window.setTimeout(measure, 320)
+}
+window.addEventListener('resize', layout)
+if (coarse.matches) {
+  measure()
+  window.visualViewport?.addEventListener('resize', layout)
+  window.addEventListener('pageshow', layout)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) layout()
+  })
+  const rotate = () => {
+    blur()
+    layout()
+  }
+  portrait.addEventListener('change', rotate)
+  window.addEventListener('orientationchange', rotate)
+}
 document.addEventListener('fullscreenchange', () => {
   resize()
   if (panel === 'settings') refresh()
@@ -648,13 +707,22 @@ function frame(now: number) {
       input.x = touch.left.dx
       input.y = touch.left.dy
     }
-    const touchAim = touch.aim((x, y) => view.world(x, y))
+    const stick = settings.twin && touch.right?.active ? touch.right : undefined
+    const touchAim = settings.twin
+      ? stick
+        ? { x: game.player.x + stick.dx, y: game.player.y + stick.dy / sin }
+        : undefined
+      : touch.aim((x, y) => view.world(x, y))
     if (touchAim) input.aim = touchAim
     else if (pointer) input.aim = view.world(pointer.x, pointer.y)
-    view.stickAim = !!(pad.active && !pointer && !touchAim)
+    view.stickAim = !!stick || !!(pad.active && !pointer && !touchAim)
     if (controller.fire) input.fire = true
     acc += dt
     while (acc >= STEP && playing()) {
+      if (stick) {
+        input.aim = { x: game.player.x + stick.dx, y: game.player.y + stick.dy / sin }
+        input.fire = true
+      }
       if (pendingTouch) input.aim = pendingTouch
       if (input.fire || input.x || input.y || input.mine)
         game.device = pendingTouch || touch.left || touchAim ? 'touch' : pad.active ? 'pad' : 'keys'

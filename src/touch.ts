@@ -23,11 +23,12 @@ export class TouchControls {
         e.preventDefault()
         const rect = document.getElementById('stick')!.getBoundingClientRect()
         const axis =
+          !this.left &&
           Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) <
-          Math.max(70, innerHeight * 0.21)
+            Math.max(48, rect.width / 2 + 12)
             ? 'left'
             : 'right'
-        if (this[axis]) return
+        if (this[axis] || this.match(e)) return
         const node = document.getElementById(axis === 'left' ? 'stick' : 'sight')!
         const stick = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, dy: 0, active: false, node }
         this[axis] = stick
@@ -70,7 +71,7 @@ export class TouchControls {
     const x = (stick.dx = e.clientX - stick.x),
       y = (stick.dy = e.clientY - stick.y)
     const len = Math.hypot(x, y)
-    stick.active = len > 9
+    stick.active = len > (stick === this.right ? 14 : 9)
     const k = Math.min(1, 27 / Math.max(1, len))
     stick.node.firstElementChild!.setAttribute(
       'style',

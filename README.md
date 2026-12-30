@@ -21,7 +21,11 @@ Pair the controller first, click the page to enable sound and press a controller
 
 Run `npm test`, then `node tests/replay.mjs` for a clean keyboard and mouse campaign and `node tests/drafting.mjs` for simulated standard controller and touch inputs. Use `node tests/workbench.mjs` for touch and checkpoint coverage. Browser tests use Chromium. Run `npm run balance -- --record` only when intentionally updating the replay fixture. Rebuild changed stage art with `node tests/bake.mjs 10 11 12 13 14` and previews with `node tests/spawns.mjs 10`. See CREDITS.md for asset provenance.
 
-Each press attempts one shot. The usual 205 ms cooldown and five-shot cap apply. Display → Performance uses the baked renderer and Quality uses WebGL. Preferences keep their original storage keys.
+Tap to fire is the default. Under Settings → Controls, choose Twin stick to steer with your left thumb and drag with your right thumb in the firing direction. Center or lift your right thumb to stop. An amber line under the ammunition shows when the cannon is cooling down or all five shots are in flight. Rotate to landscape to play.
+
+Version numbers come from package.json. Bump the patch for fixes or the minor for significant additions, updating the lockfile with npm version --no-git-tag-version. Settings also shows the short deployment commit. Run node tests/mobile.mjs after building for simultaneous steering, cooldown, both firing modes, reload and orientation checks.
+
+In tap mode each press attempts one shot. The usual 205 ms cooldown and five-shot cap apply. Display → Performance uses the baked renderer and Quality uses WebGL. Preferences keep their original storage keys.
 
 The railway and kiln have distinct surfaces. Mission 25 restarts both waves and the three-hit duel after a loss. Each color shares a behavior profile across chapters. For balance sampling, run `npx --no-install tsx tests/profiles.ts 12`. Each line reports stage, profile, attempts, clears, hits, timeouts, shots, ticks, stationary ticks, duel entries and damage. These are synthetic players with imperfect reactions and aim but full map knowledge.
 

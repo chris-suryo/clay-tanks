@@ -38,7 +38,10 @@ try {
   const key = 'clay-tanks.five.v1'
   const read = () => p.evaluate((k) => localStorage.getItem(k), key)
   await hit('settings')
-  assert.match(await p.locator('.prefs header small').innerText(), /^Alpha 4 · ([a-f0-9]{8}|4\.0\.1)$/)
+  assert.match(
+    await p.locator('.prefs header small').innerText(),
+    /^v\d+\.\d+\.\d+ \(Alpha\) · ([a-f0-9]{8}|local)$/,
+  )
   await hit('tab-display')
   await hit('quality')
   const quality = await p.evaluate(() => qa.state().save.quality)

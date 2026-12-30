@@ -4,6 +4,7 @@ import { table, sharing, privateLab, hosted } from './lab'
 import { type Game } from './game'
 import { available, milestones } from './save'
 import { levels } from './levels'
+declare const __VERSION__: string
 declare const __BUILD_ID__: string
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
@@ -12,11 +13,17 @@ const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
   '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
-const controls = () =>
+const controls = (twin: boolean) =>
   standardPad()
     ? '<div class="controls"><span>Drive / aim</span><span>Left / right stick</span><span>Fire</span><span>RT</span><span>Mine / pop</span><span>LB / RB</span><span>Pause</span><span>Menu</span></div>'
     : matchMedia('(pointer: coarse)').matches
-      ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Aim</span><span>Drag after firing</span><span>Drop mine</span><span>Mine · Pop to trigger</span></div>'
+      ? '<div class="controls"><span>Move</span><span>Drag the left stick</span><span>Fire</span><span>' +
+        (twin ? 'Drag and hold to aim & fire' : 'Tap the target') +
+        '</span><span>' +
+        (twin ? 'Stop' : 'Aim') +
+        '</span><span>' +
+        (twin ? 'Release or return to center' : 'Drag after firing') +
+        '</span><span>Drop mine</span><span>Mine · Pop to trigger</span></div>'
       : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + click or F</span><span>Drop mine</span><span><kbd>Space</kbd> · <kbd>E</kbd> to trigger</span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
 export const hats = [
   'None',
@@ -143,7 +150,11 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
           btn('track', save.track === 'march' ? 'Tin Parade ↔' : 'Night Shift ↔') +
           '</div>'
         : tab === 'controls'
-          ? controls()
+          ? (matchMedia('(pointer:coarse)').matches
+              ? '<div class="option">Touch' +
+                btn('touch-mode', save.twin ? 'Twin stick' : 'Tap to fire') +
+                '</div>'
+              : '') + controls(save.twin)
           : tab === 'display'
             ? '<div class="option"><span>Graphics<small>' +
               (save.quality === 'fine' ? 'More visual detail' : 'Smoother frame rate') +
@@ -173,7 +184,11 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
     return card(
       '<div class="prefs"><header>' +
         title('Settings') +
-        '<small>Alpha 4 · ' + __BUILD_ID__ + '</small>' +
+        '<small>v' +
+        __VERSION__ +
+        ' (Alpha) · ' +
+        __BUILD_ID__ +
+        '</small>' +
         hot('back', 'Done') +
         '</header><nav>' +
         ['Audio', 'Controls', 'Display', 'Advanced']
@@ -312,7 +327,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
             (g.active.length === 2 && g.waveEnd === g.tanks.length - 1 ? 'enemy' : 'enemies') +
             (classic ? ' · ' + g.lives + ' lives' : ''),
         ) +
-        (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls() : '') +
+        (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls(save.twin) : '') +
         row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
     )
   const hearts = note(g.lives === 1 ? 'One life left' : g.lives + ' lives left')

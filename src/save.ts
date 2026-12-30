@@ -84,6 +84,7 @@ export type Save = {
   learned: number
   unlocked: number
   shake: number
+  twin: boolean
   quality: 'fine' | 'fast'
   muted: boolean
   sfx: number
@@ -102,6 +103,7 @@ export const initial: Save = {
   learned: 0,
   unlocked: 1,
   shake: 70,
+  twin: false,
   quality: 'fine',
   muted: false,
   sfx: 75,
@@ -188,6 +190,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       learned: Number.isInteger(v.learned) ? v.learned & ((1 << levels.length) - 1) : 0,
       unlocked,
       shake: Number.isFinite(v.shake) ? Math.max(0, Math.min(100, v.shake)) : initial.shake,
+      twin: v.twin === true,
       quality: v.quality === 'fast' || v.quality === 'fine' ? v.quality : initial.quality,
       muted: v.muted === true,
       sfx: volume(v.sfx, initial.sfx),

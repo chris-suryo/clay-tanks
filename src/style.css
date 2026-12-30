@@ -427,12 +427,12 @@ button {
     height: 100dvh;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);
-    touch-action: none;
+    touch-action: auto;
   }
   #field {
     width: min(
-      calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),
-      calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9)
+      calc(var(--vw, 100vw) - env(safe-area-inset-left) - env(safe-area-inset-right)),
+      calc((var(--vh, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9)
     );
   }
   #field.playing {
@@ -460,7 +460,7 @@ button {
   }
   #stick {
     left: max(6.8vw, calc(env(safe-area-inset-left) + 38px));
-    top: calc(82dvh - env(safe-area-inset-bottom));
+    top: calc(var(--vh, 100dvh) * 0.82 - env(safe-area-inset-bottom));
     opacity: 0.64;
   }
   #sight span {
@@ -517,6 +517,9 @@ button {
   }
 }
 @media (pointer: coarse) and (orientation: portrait) {
+  #field {
+    visibility: hidden;
+  }
   #rotate {
     display: grid;
     position: fixed;
@@ -1495,7 +1498,10 @@ body {
     overflow: visible;
   }
   #hud {
-    --room: max(0px, (100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 100cqw)/2);
+    --room: max(
+      0px,
+      (var(--vw, 100vw) - env(safe-area-inset-left) - env(safe-area-inset-right) - 100cqw)/2
+    );
     left: calc(-1 * var(--room));
     width: calc(100% + 2 * var(--room));
   }
@@ -1566,5 +1572,87 @@ body {
   }
   #missions .index strong {
     margin: 0.18cqw 0;
+  }
+}
+@media (pointer: coarse) {
+  body {
+    width: var(--vw, 100vw);
+    height: var(--vh, 100dvh);
+    overflow: clip;
+  }
+  html.vertical #field {
+    visibility: hidden;
+  }
+  html.vertical #rotate {
+    display: grid;
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+  }
+  #field:not(.playing) {
+    touch-action: manipulation;
+  }
+  body:has(#field.playing) {
+    touch-action: none;
+  }
+  #rotate {
+    background:
+      radial-gradient(ellipse at 50% 35%, transparent, #081b16a8),
+      linear-gradient(#c9efd21a 1px, transparent 1px) 50% 50%/9vw 9vw,
+      linear-gradient(90deg, #c9efd21a 1px, transparent 1px) 50% 50%/9vw 9vw,
+      #205342;
+    align-content: center;
+    justify-items: center;
+    gap: min(4vh, 6vw);
+    color: #fff1cc;
+    text-align: center;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .rotate-title {
+    font: 400 min(14vw, 10vh)/0.95 Block;
+    text-shadow: 0 0.07em #102336;
+  }
+  .rotate-title span {
+    display: block;
+    color: #ffad45;
+  }
+  .rotate-tank {
+    width: min(61vw, 35vh);
+    aspect-ratio: 1;
+    position: relative;
+    transform: rotate(-26deg);
+    filter: drop-shadow(0 1.3vh 0.65vh #09231999);
+  }
+  .rotate-tank img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .rotate-tank img + img {
+    transform: rotate(15deg);
+  }
+  #rotate svg {
+    width: min(20vw, 12vh);
+  }
+  #rotate strong {
+    font: 800 min(6vw, 4vh) Outfit;
+  }
+  #hud.recharging .ammo {
+    box-shadow:
+      inset 0 -4px #bf5726,
+      0 2px var(--ink);
+  }
+  body:has(#field.playing.twin) #sight:not(.drag) {
+    display: grid;
+    left: 76%;
+    top: calc(var(--vh, 100dvh) * 0.8 - env(safe-area-inset-bottom));
+    opacity: 0.48;
+  }
+  .prefs .controls {
+    font-size: clamp(12px, 2cqw, 20px);
+  }
+  .prefs header small {
+    font-size: clamp(10px, 1.6cqw, 16px);
   }
 }
