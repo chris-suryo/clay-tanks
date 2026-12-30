@@ -54,3 +54,9 @@ Validation: build, 57 automated tests, browser desktop and emulated phone guide 
 Fresh Classic runs track cleared stage, deaths, checkpoint restarts and active simulation ticks. Records rank complete-history runs by stage and fewest deaths, and show fastest clear, perfect and checkpoint-free awards. A checkpoint-free complete-history win unlocks gold paint. Practice and Developer Mode do not create records. Older saves and runs resumed after reloading during active play are ineligible because missing events or time cannot be reconstructed; resuming a saved briefing or checkpoint retains eligibility. Time counts active simulation and is displayed rounded down. A run's name is captured at its start. Records are local to the browser, capped at 100 while preserving fastest and a checkpoint-free win.
 
 Validation: production build, 61 tests before the final focused additions, six focused records tests after changes, Developer Classic isolation, and desktop/phone-emulated browser records flow. Browser screenshots use QA outcome hooks and are not human wins. Physical iPhone and Xbox remain untested. Rollback 0c6969d9054010c96ae2ae7d3870187220b7ea93.
+
+## v1.4.6 railway and kiln scenery
+
+Rounded layered clay portals, varied cargo and a small animated smoke puff; junction rails share the common approach and sleepers are not duplicated. Two railway signals are replaced by workshop supplies, and two kiln heaters by cooling supplies. Stage plates and mission previews 16–25 were rebuilt. The preview baking script now skips zero-sized canvases. Train path, collision and gameplay geometry remain unchanged.
+
+Validation: production build, six railway simulation tests, staged browser screenshots for Missions 16, 19 and 21, and close train/tank render checks in Performance and Quality. Screenshots were captured with local QA staging and software rendering, not physical devices. Previous production 456acd19aabda662f97c58851af83ff0927c13ef.

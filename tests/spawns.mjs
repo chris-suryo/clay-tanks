@@ -23,7 +23,7 @@ try {
       await bg.decode()
       c.drawImage(bg, 0, 0, 1024, 576)
       for (const layer of document.querySelectorAll('#world canvas:not([hidden])'))
-        c.drawImage(layer, 0, 0, 1024, 576)
+        if (layer.width && layer.height) c.drawImage(layer, 0, 0, 1024, 576)
       return a.toDataURL('image/webp', 0.9).split(',')[1]
     })
     await writeFile('public/plates/spawn' + n + '.webp', Buffer.from(data, 'base64'))

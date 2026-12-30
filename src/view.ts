@@ -511,6 +511,7 @@ export class View {
       c.globalCompositeOperation = 'screen'
       for (const x of [-1.74, 31.74])
         for (const z of [3, 13.9]) {
+          if ((x < 0) !== (z < 8)) continue
           const a = this.screen({ x, y: z }, 0.9)
           const g = c.createRadialGradient(a.x, a.y, 0, a.x, a.y, p * 4.6)
           g.addColorStop(0, '#ff9f3ff0')

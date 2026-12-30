@@ -140,9 +140,14 @@ export function railway(
         }
       }
     }
-    for (const path of train.routes) {
+    for (const [routeIndex, path] of train.routes.entries()) {
+      // The branches share the approach. Draw that section once, then let the
+      // second set of rails grow out of the first without stacked sleepers.
+      const separation = (i: number) => Math.hypot(path[i].x - train.routes[0][i].x, path[i].y - train.routes[0][i].y)
+      const split = routeIndex ? Math.max(600, path.findIndex((_, i) => i >= 600 && separation(i) > 0.16) - 6) : 600
       c.lineCap = 'round'
       for (let i = 600; i < 2500; i += 26) {
+        if (routeIndex && separation(i) < 1.5) continue
         const { x, y, a } = path[i]
         c.save()
         c.translate(x, y)
@@ -153,7 +158,7 @@ export function railway(
       }
       for (const side of [-0.43, 0.43]) {
         c.beginPath()
-        for (let i = 600; i < 2500; i += 4) {
+        for (let i = split; i < 2500; i += 4) {
           const { x, y, a } = path[i]
           c.lineTo(x - side * Math.sin(a), y + side * Math.cos(a))
         }
@@ -195,11 +200,29 @@ export function railway(
       slab(-1.21, -0.74, 2.42, 1.47, body, 0.16)
       slab(-1.21, -0.91, 2.42, 1.42, i ? '#da8b44' : '#377169', 0.16)
       if (i) {
-        slab(-1.08, -0.79, 2.16, 1.18, '#63341d')
-        for (let j = 0; j < 3; j++) {
-          const y = -0.77 + j * 0.38
-          slab(-1, y, 2, 0.36, ['#d16c40', '#f6ce89', '#64b9af', '#aa789b'][i - 1], 0.16)
-          slab(-0.84, y + 0.05, 1.62, 0.06, '#ffffff45')
+        // A different handmade load in each wagon: logs, clay, a wrapped
+        // parcel and little pots. Every load stays inside the car footprint.
+        slab(-1.08, -0.79, 2.16, 1.18, '#633e30')
+        if (i === 1) {
+          for (let j = 0; j < 3; j++) {
+            const y = -0.75 + j * 0.36
+            slab(-1, y, 2, 0.32, ['#c47c50', '#e0a471', '#a85e42'][j], 0.16)
+            slab(-0.84, y + 0.055, 1.62, 0.035, '#ffe1a455')
+          }
+        } else if (i === 2) {
+          for (const [x, y, color] of [[-0.95,-0.72,'#d65f3b'],[-0.05,-0.67,'#e1a16c'],[-0.78,-0.16,'#bd6c49'],[0.14,-0.15,'#ebbd80']] as const)
+            slab(x, y, 0.82, 0.47, color, 0.18)
+        } else if (i === 3) {
+          slab(-0.92, -0.7, 1.84, 0.95, '#d3b98b', 0.16)
+          slab(-0.13, -0.7, 0.16, 0.95, '#8c6848')
+          slab(-0.92, -0.28, 1.84, 0.13, '#8c6848')
+          slab(-0.74, -0.58, 0.4, 0.25, '#eee1bf', 0.04)
+        } else {
+          for (const x of [-0.73, 0, 0.73]) {
+            slab(x - 0.27, -0.66, 0.54, 0.73, '#7ea6a1', 0.22)
+            slab(x - 0.2, -0.66, 0.4, 0.19, '#d5b77d', 0.09)
+            slab(x - 0.13, -0.61, 0.26, 0.08, '#527a77', 0.04)
+          }
         }
         for (const x of [-0.72, 0.62]) slab(x, -0.85, 0.1, 1.31, '#6b482b')
       } else {
@@ -210,6 +233,13 @@ export function railway(
         slab(0.3, -0.66, 0.56, 0.56, '#121c21', 0.28)
         slab(0.38, -0.58, 0.4, 0.4, '#526367', 0.2)
         slab(1.12, -0.51, 0.22, 0.37, '#ffe98e')
+        const puff = (train.pos % 145) / 145
+        c.globalAlpha = 0.32 * (1 - puff)
+        c.fillStyle = '#f7e4c6'
+        c.beginPath()
+        c.ellipse(0.56 - puff * 0.45, -0.64 - puff * 0.48, 0.13 + puff * 0.12, 0.10 + puff * 0.09, 0, 0, Math.PI * 2)
+        c.fill()
+        c.globalAlpha = 1
       }
       c.restore()
     })
@@ -218,16 +248,25 @@ export function railway(
       [-0.26, train.path.find((p) => p.x >= 0)!.y],
       ...train.routes.map((path) => [30.26, path.find((p) => p.x >= 30)!.y]),
     ]) {
-      // A small wooden tunnel mouth frames the moving train at the table edge.
-      slab(x - 0.84, y - 1.53, 1.68, 3.06, '#35251d', 0.22)
-      slab(x - 0.73, y - 1.43, 1.46, 2.86, '#c78b54', 0.18)
-      slab(x - 0.54, y - 1.12, 1.08, 2.24, '#342a24', 0.16)
-      slab(x - 0.48, y - 1.03, 0.96, 2.06, '#171e1c', 0.14)
-      slab(x - 0.78, y - 1.51, 1.56, 0.3, '#edc184', 0.08)
+      // Rounded clay arch, raised rim and a recessed opening. The aperture
+      // remains the same size and location as the underlying railway.
+      c.save()
+      c.translate(x, y)
+      c.shadowColor = '#20110d88'
+      c.shadowBlur = 0.22
+      c.shadowOffsetY = 0.19
+      slab(-0.88, -1.55, 1.76, 3.12, '#72422d', 0.33)
+      c.shadowColor = 'transparent'
+      slab(-0.8, -1.53, 1.6, 2.94, '#ce9a68', 0.29)
+      slab(-0.66, -1.35, 1.32, 2.55, '#e9c08a', 0.28)
+      slab(-0.52, -1.09, 1.04, 2.08, '#56372a', 0.26)
+      slab(-0.43, -0.97, 0.86, 1.83, '#252422', 0.23)
+      slab(-0.68, -1.44, 1.36, 0.17, '#f0cf9e', 0.08)
       for (const j of [-1, 1]) {
-        slab(x + j * 0.6 - 0.08, y - 1.17, 0.16, 2.38, '#edc184', 0.06)
-        for (const k of [-0.84, 0.84]) slab(x + j * 0.6 - 0.035, y + k, 0.07, 0.07, '#6a4931', 0.035)
+        slab(j * 0.65 - 0.055, -1.11, 0.11, 2.28, '#f3d2a0', 0.04)
+        for (const k of [-0.8, 0, 0.8]) slab(j * 0.65 - 0.025, k, 0.05, 0.18, '#986948', 0.025)
       }
+      c.restore()
     }
   c.restore()
 }

@@ -360,6 +360,19 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     }
     for (const x of [-1.74, 31.74])
       for (const z of [3, 13.9]) {
+        if ((x < 0) !== (z < 8)) {
+          // Off-board clay supplies and a cooling rack balance the kiln lights.
+          bar(base, '#4a3640', x, 0.18, z, 1.65, 0.36, 3.2, 0.14)
+          if (x < 0) {
+            for (let j = -1; j <= 1; j++) {
+              pipe(base, ['#bf7357', '#6e9293', '#d7b088'][j + 1], x, 0.55, z + j * 0.82, 0.32, 0.62, 0.18)
+              torus(base, '#e0b486', x, 0.88, z + j * 0.82, 0.24, 0.04).rotation.x = Math.PI / 2
+            }
+          } else {
+            for (let j = -2; j <= 2; j++) bar(base, j % 2 ? '#b98462' : '#d6a876', x, 0.46, z + j * 0.48, 1.35, 0.2, 0.38, 0.08)
+          }
+          continue
+        }
         bar(base, '#26202b', x, 0.29, z, 1.95, 0.62, 3.75, 0.23)
         bar(base, '#b26a2d', x, 0.62, z, 1.68, 0.24, 3.43, 0.11)
         bar(base, '#532431', x, 0.77, z, 1.48, 0.16, 3.23, 0.08)
@@ -421,6 +434,18 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   } else if (level.line) {
     for (const x of [-1.8, 31.8])
       for (const z of [1.4, 15.5]) {
+        if ((x < 0) !== (z < 8)) {
+          if (x < 0) {
+            // A little crate and rolled paper at the edge of the workbench.
+            bar(base, '#79513c', x, 0.32, z, 1.18, 0.64, 1.6, 0.12)
+            bar(base, '#d39b65', x, 0.66, z, 1.03, 0.12, 1.42, 0.06)
+            for (const offset of [-0.35, 0.35]) bar(base, '#976444', x + offset, 0.74, z, 0.1, 0.08, 1.3, 0.03)
+          } else {
+            bar(base, '#634232', x, 0.18, z, 1.2, 0.36, 2.1, 0.12)
+            for (const offset of [-0.55, 0, 0.55]) pipe(base, '#e0bf8f', x, 0.47, z + offset, 0.21, 0.35)
+          }
+          continue
+        }
         bar(base, '#452d2a', x, 0.22, z, 1.12, 0.44, 2.45, 0.16)
         for (const j of [-1, 0, 1]) {
           pipe(base, '#bd9052', x, 0.49, z + j * 0.72, 0.335, 0.15)
