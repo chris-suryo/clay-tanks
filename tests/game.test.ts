@@ -543,3 +543,19 @@ test('jammed ruler backs away without pushing a tank', () => {
   assert.ok(wall.y < 5.45)
   assert.equal(g.player.y, 11.5 + R)
 })
+test('chapter life confirmation is shown only when a life is awarded', () => {
+  for (const stage of [4, 9, 14, 19])
+    for (const lives of [3, 5]) {
+      const g = play(stage)
+      g.lives = lives
+      for (const t of g.tanks) if (t.id && t.alive) g.kill(t)
+      g.step(idle())
+      assert.equal(g.phase, 'clear')
+      assert.equal(g.lives, Math.min(5, lives + 1))
+      assert.equal(g.bonus, lives < 5)
+    }
+  const practice = play(4, 'practice')
+  for (const t of practice.tanks) if (t.id && t.alive) practice.kill(t)
+  practice.step(idle())
+  assert.equal(practice.bonus, false)
+})

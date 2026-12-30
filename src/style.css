@@ -1656,3 +1656,29 @@ body {
     font-size: clamp(10px, 1.6cqw, 16px);
   }
 }
+.life-award {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6cqw;
+  color: #a94020;
+  font: 400 2cqw Block;
+}
+.life-award .heart {
+  width: 2.1cqw;
+  height: 2.1cqw;
+  filter: drop-shadow(0 0.14cqw #ae5033);
+}
+.crossing {
+  background: repeating-linear-gradient(0deg, #875332, #bd8858 0.3cqw, #a76f47 5cqw, #73452e 5.1cqw);
+}
+.bridge {
+  background: linear-gradient(#285746, #38745c);
+  box-shadow: inset 0 0 2cqw #173f3399;
+}
+.bridge:before {
+  opacity: 0.75;
+}
+.bridge:after {
+  opacity: 0.8;
+}

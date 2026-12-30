@@ -218,9 +218,16 @@ export function railway(
       [-0.26, train.path.find((p) => p.x >= 0)!.y],
       ...train.routes.map((path) => [30.26, path.find((p) => p.x >= 30)!.y]),
     ]) {
-      slab(x - 0.65, y - 1.4, 1.3, 2.74, '#503222', 0.23)
-      slab(x - 0.65, y - 1.65, 1.3, 2.7, '#bd6037', 0.23)
-      for (const j of [-1, 0, 1]) slab(x - 0.54, y - 0.68 + j * 0.84, 1.08, 0.77, '#f8c88c', 0.12)
+      // A small wooden tunnel mouth frames the moving train at the table edge.
+      slab(x - 0.84, y - 1.53, 1.68, 3.06, '#35251d', 0.22)
+      slab(x - 0.73, y - 1.43, 1.46, 2.86, '#c78b54', 0.18)
+      slab(x - 0.54, y - 1.12, 1.08, 2.24, '#342a24', 0.16)
+      slab(x - 0.48, y - 1.03, 0.96, 2.06, '#171e1c', 0.14)
+      slab(x - 0.78, y - 1.51, 1.56, 0.3, '#edc184', 0.08)
+      for (const j of [-1, 1]) {
+        slab(x + j * 0.6 - 0.08, y - 1.17, 0.16, 2.38, '#edc184', 0.06)
+        for (const k of [-0.84, 0.84]) slab(x + j * 0.6 - 0.035, y + k, 0.07, 0.07, '#6a4931', 0.035)
+      }
     }
   c.restore()
 }

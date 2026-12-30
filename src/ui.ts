@@ -343,7 +343,11 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       stage +
         title('Mission clear!') +
         (classic ? totals : '') +
-        (g.bonus ? note('Extra life!') : '') +
+        (g.bonus
+          ? '<div class="life-award" role="status">' +
+            heart.replaceAll('red', 'bonusheart') +
+            '<strong>+1 LIFE</strong></div>'
+          : '') +
         row(
           btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
           hot('next', classic ? 'Next stage' : 'Replay'),

@@ -400,23 +400,6 @@ export class View {
     }
     const sheets = this.sheets
     c.imageSmoothingEnabled = true
-    for (const f of this.splats) {
-      const a = this.screen(f, 0)
-      c.fillStyle = f.kind ? paints[f.kind] : f.type === 'crack' ? '#b95b32' : '#cf8540'
-      for (let i = 0; i < 5; i++) {
-        c.beginPath()
-        c.ellipse(
-          a.x + Math.sin(i * 3.4) * p * 0.41,
-          a.y + Math.cos(i * 4.7) * p * 0.22,
-          0.34 * p,
-          0.185 * p,
-          i * 0.62,
-          0,
-          Math.PI * 2,
-        )
-        c.fill()
-      }
-    }
     for (const { w, fall } of this.panels) {
       const a = this.screen({ x: w.x + w.w * 0.5, y: w.y + w.h * 0.5 }, 0)
       stamp('extras', blockSlot(w.w, w.h), a.x, a.y, (1 - fall) ** 0.28, (1 - fall) ** 1.6)
@@ -550,6 +533,25 @@ export class View {
         c.restore()
       }
       c.restore()
+    }
+    if (this.fast) {
+      for (const f of this.splats) {
+        const a = this.screen(f, 0)
+        c.fillStyle = f.kind ? paints[f.kind] : f.type === 'crack' ? '#b95b32' : '#cf8540'
+        for (let i = 0; i < 5; i++) {
+          c.beginPath()
+          c.ellipse(
+            a.x + Math.sin(i * 3.4) * p * 0.41,
+            a.y + Math.cos(i * 4.7) * p * 0.22,
+            0.34 * p,
+            0.185 * p,
+            i * 0.62,
+            0,
+            Math.PI * 2,
+          )
+          c.fill()
+        }
+      }
     }
     if (game.freight) {
       const a = this.screen({ x: 0, y: 0 }, 0)
