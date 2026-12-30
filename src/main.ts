@@ -1,5 +1,5 @@
 import { Pad } from './pad'
-import { clearLog, share, download, log } from './lab'
+import { clearLog, share, download, log, pairing } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
@@ -136,6 +136,7 @@ function refresh() {
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
   ui.innerHTML = overlay(game, panel, selected)
+  if (panel === 'lab') pairing()
   ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   updateStart()
   status.innerHTML = playing() ? hud(game) : ''

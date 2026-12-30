@@ -1,5 +1,5 @@
 import { standardPad } from './pad'
-import { table, sharing, privateLab } from './lab'
+import { table, sharing, privateLab, hosted } from './lab'
 import { type Game } from './game'
 import { available, milestones } from './save'
 import { levels } from './levels'
@@ -102,9 +102,13 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       title('Playtest') +
         table() +
         note(
-          privateLab
-            ? 'Sync sends future attempt stats to this local host until you stop it.'
-            : 'Last 200 results are stored on this device.',
+          hosted
+            ? sharing
+              ? '<span id="pair">Pairing…</span>'
+              : 'Sync future gameplay stats to private storage after device approval.'
+            : privateLab
+              ? 'Sync sends future attempt stats to this local host until you stop it.'
+              : 'Last 200 results are stored on this device.',
         ) +
         row(
           privateLab ? btn('share', sharing ? 'Stop sync' : 'Enable sync') : '',

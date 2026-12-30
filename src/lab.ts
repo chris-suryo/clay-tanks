@@ -31,9 +31,21 @@ export function historyRows(): Row[] {
     return []
   }
 }
-// Only the authenticated loopback host advertises a collector.
+export const hosted = location.origin === 'https://clay-tanks.vercel.app'
+const deviceKey = 'clay.private.device'
+const hex = (a: Uint8Array) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('')
+export function pairing() {
+  if (!hosted || !enabled()) return
+  const token = localStorage.getItem(deviceKey)
+  if (!token) return
+  void crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then((hash) => {
+    const el = document.getElementById('pair')
+    if (el && enabled()) el.textContent = 'Pair device · ' + hex(new Uint8Array(hash)).slice(0, 24)
+  })
+}
 export const privateLab =
-  !!document.querySelector('meta[name="private-lab"]') && location.hostname === '127.0.0.1'
+  hosted ||
+  (!!document.querySelector('meta[name="private-lab"]') && location.hostname === '127.0.0.1')
 const consent = 'clay.private.optin.v1'
 const prefix = 'clay.private.pending.'
 function enabled() {
@@ -69,6 +81,8 @@ export function share() {
   if (sharing) return stop()
   try {
     for (const k of pending()) localStorage.removeItem(k)
+    if (hosted && !localStorage.getItem(deviceKey))
+      localStorage.setItem(deviceKey, hex(crypto.getRandomValues(new Uint8Array(32))))
     localStorage.setItem(consent, 'yes')
     sharing = enabled()
   } catch {
@@ -90,12 +104,16 @@ async function flush() {
         const response = await fetch('/api/attempt', {
           method: 'POST',
           body,
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(hosted ? { Authorization: 'Bearer ' + localStorage.getItem(deviceKey) } : {}),
+          },
           signal: controller.signal,
           redirect: 'error',
           referrerPolicy: 'origin',
           credentials: 'same-origin',
         })
+        if (response.status === 403) return
         if (![204, 400, 413].includes(response.status)) throw Error()
         localStorage.removeItem(k)
       } finally {
