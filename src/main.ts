@@ -1,7 +1,7 @@
 import { cleanName, checkpointFree } from './records'
 import { devMode } from './save'
 import { sin } from './lens'
-import { Pad } from './pad'
+import { Pad, MenuStick } from './pad'
 import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
@@ -12,6 +12,7 @@ import { filters, overlay, hud, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
 const pad = new Pad()
+const menuStick = new MenuStick()
 const el = (id: string) => document.getElementById(id)!
 const field = el('field'),
   ui = el('ui'),
@@ -506,6 +507,7 @@ document.addEventListener('fullscreenchange', () => {
   if (panel === 'settings') refresh()
 })
 function blur() {
+  menuStick.reset()
   sound.interrupt()
   auto = 0
   if (count) {
@@ -671,14 +673,20 @@ function frame(now: number) {
   const controller = pad.read()
   if (!document.hidden && document.hasFocus()) {
     if (controller.lost && playing()) pause()
-    else if (controller.pressed.some(Boolean)) {
+    else {
       if (playing()) {
+        menuStick.reset()
         if (controller.pressed[9]) pause()
         else {
           if (controller.pressed[4]) input.mine = true
           if (controller.pressed[5]) input.detonate = true
         }
-      } else padMenu(controller.pressed)
+      } else {
+        const menuButtons = controller.pressed.slice()
+        const direction = menuStick.read(controller.move?.x ?? 0, controller.move?.y ?? 0, now)
+        if (direction !== undefined && !controller.held.slice(12, 16).some(Boolean)) menuButtons[direction] = true
+        if (menuButtons.some(Boolean)) padMenu(menuButtons)
+      }
     }
   }
   sound.themeFor(game.phase === 'menu' ? -1 : game.stage, game.wave)
@@ -702,9 +710,11 @@ function frame(now: number) {
   if (!document.hidden && playing() && ready) {
     input.x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
     input.y = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
+    input.moveScale = 1
     if (controller.move) {
       input.x = controller.move.x
       input.y = controller.move.y
+      input.moveScale = Math.min(1, Math.hypot(input.x, input.y))
     }
     if (controller.aim) {
       pointer = undefined
@@ -720,6 +730,7 @@ function frame(now: number) {
     if (touch.left?.active) {
       input.x = touch.left.dx
       input.y = touch.left.dy
+      input.moveScale = 1
     }
     const stick = settings.twin && touch.right?.active ? touch.right : undefined
     const touchAim = settings.twin

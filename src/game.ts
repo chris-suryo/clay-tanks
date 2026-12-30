@@ -59,6 +59,7 @@ export type FX = Point & {
   dir?: number
 }
 export type Input = {
+  moveScale?: number
   detonate?: boolean
   x: number
   y: number
@@ -724,7 +725,7 @@ export class Game {
       t.recoil = Math.max(0, t.recoil - STEP * 6)
     }
     const prevDistance = p.distance
-    if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86)
+    if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86 * (input.moveScale ?? 1))
     this.stats.distance = p.distance
     if (p.distance === prevDistance) this.stats.stationary++
     if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
