@@ -80,6 +80,9 @@ export class View {
   mines = new Map<Mine, T.Group>()
   particles: Particle[] = []
   effects: Effect[] = []
+  // Keep rolling stock above floor marks and below both tank renderers.
+  private rolling = document.createElement('canvas')
+  private onRailway = false
   tracks = document.createElement('canvas')
   trackDistance: { x: number; y: number; angle: number }[] = []
   trackTick = 0
@@ -93,6 +96,7 @@ export class View {
     private fx: HTMLCanvasElement,
   ) {
     worldLayer.insertBefore(this.tracks, fx)
+    worldLayer.insertBefore(this.rolling, fx)
     const canvas = document.createElement('canvas')
     try {
       const context = canvas.getContext('webgl2', {
@@ -139,6 +143,8 @@ export class View {
   }
   scene(game: Game) {
     if (this.renderer) this.renderer.domElement.hidden = game.phase === 'menu' || this.fast
+    this.onRailway = !!game.freight
+    this.rolling.width = this.rolling.height = 0
     disposeTree(this.dynamic)
     this.trackDistance = []
     this.trackTick = 0
@@ -177,6 +183,8 @@ export class View {
     const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
     if (big && f.type !== 'blast') {
       this.splats.push(f)
+    }
+    if (big && f.type !== 'blast' && !this.onRailway) {
       const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
       for (let i = 0; i < 6; i++)
         ball(
@@ -462,6 +470,36 @@ export class View {
       c.restore()
     }
   }
+  private drawFloorProps(c: CanvasRenderingContext2D, game: Game) {
+    const p = this.px
+    if (this.fast || game.freight) {
+      for (const f of this.splats) {
+        const a = this.screen(f, 0)
+        c.fillStyle = f.kind ? paints[f.kind] : f.type === 'crack' ? '#b95b32' : '#cf8540'
+        for (let i = 0; i < 5; i++) {
+          c.beginPath()
+          c.ellipse(
+            a.x + Math.sin(i * 3.4) * p * 0.41,
+            a.y + Math.cos(i * 4.7) * p * 0.22,
+            0.34 * p,
+            0.185 * p,
+            i * 0.62,
+            0,
+            Math.PI * 2,
+          )
+          c.fill()
+        }
+      }
+    }
+    if (game.freight) {
+      const a = this.screen({ x: 0, y: 0 }, 0)
+      c.save()
+      c.translate(a.x, a.y)
+      c.scale(p, p * sin)
+      railway(c, game.freight)
+      c.restore()
+    }
+  }
   draw(game: Game, dt: number) {
     const c = this.fx.getContext('2d')!,
       p = this.px,
@@ -537,32 +575,17 @@ export class View {
       }
       c.restore()
     }
-    if (this.fast) {
-      for (const f of this.splats) {
-        const a = this.screen(f, 0)
-        c.fillStyle = f.kind ? paints[f.kind] : f.type === 'crack' ? '#b95b32' : '#cf8540'
-        for (let i = 0; i < 5; i++) {
-          c.beginPath()
-          c.ellipse(
-            a.x + Math.sin(i * 3.4) * p * 0.41,
-            a.y + Math.cos(i * 4.7) * p * 0.22,
-            0.34 * p,
-            0.185 * p,
-            i * 0.62,
-            0,
-            Math.PI * 2,
-          )
-          c.fill()
-        }
+    if (game.freight && !this.fast) {
+      if (this.rolling.width !== w || this.rolling.height !== h) {
+        this.rolling.width = w
+        this.rolling.height = h
       }
-    }
-    if (game.freight) {
-      const a = this.screen({ x: 0, y: 0 }, 0)
-      c.save()
-      c.translate(a.x, a.y)
-      c.scale(p, p * sin)
-      railway(c, game.freight)
-      c.restore()
+      const layer = this.rolling.getContext('2d')!
+      layer.clearRect(0, 0, w, h)
+      this.drawFloorProps(layer, game)
+    } else {
+      if (this.rolling.width) this.rolling.width = this.rolling.height = 0
+      this.drawFloorProps(c, game)
     }
     for (const wall of game.walls)
       if (wall.rail) {

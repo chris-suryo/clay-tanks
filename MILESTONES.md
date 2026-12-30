@@ -20,3 +20,15 @@ Future passes cover intentional level review and an arcade Field Guide and recor
 ## Matched regression check
 
 Compared production 45764754 with candidate b57c763 using the same seven player profiles, six seeds per profile, in isolated Practice simulations. Mission 4 had 14/42 clears on production and 10/42 on the candidate. Mission 25 had 1/42 on production and 2/42 on the candidate. These short simulated samples do not establish human difficulty. Reverting the mine radius and warning timing alone in a temporary candidate produced 9/42 on Mission 4 and 3/42 on Mission 25. The test pilots rarely use mines and do not deliberately open cracked walls, so this does not demonstrate a human-feasible route or isolate all changes. Existing Classic replay still fails at Mission 4. A replacement actual-input replay and a visual inspection of train overlap in both renderers remain required before release. No difficulty tuning has been applied from these results.
+
+## v1.4.3 follow-up
+
+The original tape remains in 45764754:tests/fixtures/classic.json. Mission 4 diverged at tick 36 when a shot opened the cracked slab on the old build. Now it stops at the slab. The new input sequence starts by moving right then down-right, using the lower approach. Its decisions are 225 ms apart. Masterpiece begins by moving up-right and uses 267 ms decisions. Both are scripted routes with precise aim, not human playtest measurements. The replay preserves the existing checks, no mission skips, no changes to enemy/boss parameters or shot cooldown.
+
+Quality mode previously drew the freight cars on top of the tank canvas. They now draw between floor marks and tanks, with a dedicated layer allocated at full resolution only for Quality freight scenes. Railway floor splats use the shared flat treatment. The train hitboxes, track, speed and movement rules are unchanged.
+
+- npm run build and npm test (55/55), node --experimental-test-module-mocks tests/private.mjs
+- node tests/rail-contact.mjs (near shoulder in both renderers), node tests/drafting.mjs (emulated pad and touch)
+- npm run replay checks full Classic with timed browser input and a fresh profile. Recheck real phone touch and Xbox hardware before claiming physical-device results.
+- Rollback target 45764754bed566414d712d31a4e7e6f04fc3340b. Do not include any private run files in git.
+- Browser gate passed through all 25, victory and 25 unlocked after reload. Scripted clears were 12.10 s at 4 and 23.72 s at 25.
