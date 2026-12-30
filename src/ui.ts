@@ -126,7 +126,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       title('Field Guide') +
         '<div class="guide-list">' + guide.map((entry) =>
           save.encountered.includes(entry.id)
-            ? '<article><img src="./plates/' + entry.id + '.webp" alt=""><div><strong>' + entry.name + '</strong><p>' + entry.role + '</p></div></article>'
+            ? '<article><span class="guide-tank" aria-hidden="true" style="--tank:url(/plates/' + entry.id + '.webp)"></span><div><strong>' + entry.name + '</strong> <span class="guide-role">' + entry.label + '</span>' + (entry.specialist ? ' <span class="guide-specialist">Specialist</span>' : '') + '<p>' + entry.role + '</p>' + (entry.mark ? '<p class="guide-mark">Look for: ' + entry.mark + '</p>' : '') + '</div></article>'
             : '<article class="locked"><span>?</span><div><strong>Unknown tank</strong><p>Encounter to unlock</p></div></article>',
         ).join('') + '</div>' + hot('back', 'Back'),
     )

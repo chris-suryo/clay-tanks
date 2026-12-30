@@ -1719,3 +1719,10 @@ body {
 .records input { max-width: 12em; font-size: inherit; margin-left: .8em; }
 .record-list > div { display: flex; justify-content: space-between; gap: 1em; padding: .3em; border-bottom: 1px solid #cda982; }
 #field:has(.records), .records { touch-action: pan-y; }
+.guide-role, .guide-specialist { display: inline-block; font-size: max(.8cqw, 11px); line-height: 1.2; padding: .16em .45em; border: 1px solid #816443; border-radius: .35em; background: #f7e6c6; color: #35281c; vertical-align: middle; }
+.guide-specialist { background: #243a38; border-color: #243a38; color: #fff7df; }
+.guide-list .guide-mark { color: #604632; font-size: max(.9cqw, 11px); }
+
+.guide-list .guide-tank { background-image: var(--tank), var(--tank); background-position: 0 28.57143%, 0 0; background-size: 1600% auto; background-repeat: no-repeat; }
+
+.guide-list { grid-auto-rows: max-content; }
