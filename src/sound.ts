@@ -53,16 +53,17 @@ export class Foley {
     g.cancelScheduledValues(t)
     g.setTargetAtTime(t < this.quietUntil ? level * 0.25 : level, t, 0.04)
     if (t < this.quietUntil) g.setTargetAtTime(level, this.quietUntil, 0.2)
+    const selected = s.trackOverride ? s.track : this.theme || s.track
     if (
       !this.enabled ||
       s.musicOff ||
       this.local ||
       !level ||
-      this.current === (this.theme || s.track) ||
-      this.failed === (this.theme || s.track)
+      this.current === selected ||
+      this.failed === selected
     )
       return
-    const name = (this.current = this.theme || s.track)
+    const name = (this.current = selected)
     if (!this.scoreCache.has(name)) this.scoreCache.set(name, this.read(name))
     this.scoreCache
       .get(name)!

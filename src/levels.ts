@@ -77,7 +77,7 @@ export const levels: Level[] = [
   {
     name: 'Cut Through',
     biome: 'rain',
-    hint: 'Break a shortcut or bank a shot down a lane.',
+    hint: 'Mines break cracked clay. Bank a shot down the lane.',
     start: [2, 12],
     foes: [
       ['amber', 21, 2],
@@ -204,7 +204,7 @@ export const levels: Level[] = [
   {
     name: 'Switchback',
     biome: 'snow',
-    hint: 'Punch a shortcut through the red seams.',
+    hint: 'Use a mine to open a shortcut.',
     start: [2, 12],
     foes: [
       ['gold', 2, 2],

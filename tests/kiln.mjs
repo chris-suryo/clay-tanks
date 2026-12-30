@@ -72,6 +72,13 @@ try {
   await p.screenshot({ path: 'captures/kiln-title.png' })
   await p.waitForTimeout(2050)
   await p.screenshot({ path: 'captures/kiln-fight.png' })
+  const loopCount = await p.evaluate(() => starts.filter(([, loop]) => loop).length)
+  await tap('pause')
+  await tap('settings')
+  await tap('track')
+  await p.waitForFunction((n) => starts.filter(([, loop]) => loop).length > n, loopCount)
+  await check('Selected track while in the kiln')
+
   assert.deepEqual(errors, [])
 } finally {
   await b.close()

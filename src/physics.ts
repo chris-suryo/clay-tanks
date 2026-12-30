@@ -2,6 +2,7 @@ import { W, H } from './levels'
 export type Point = { x: number; y: number }
 export interface Wall extends Point {
   freight?: boolean
+  round?: boolean
   rail?: {
     x: number
     y: number
@@ -46,22 +47,40 @@ export function trace(
   let t = limit,
     flipX = false,
     flipY = false,
-    wall: Wall | undefined
-  function contact(at: number, fx: boolean, fy: boolean, w?: Wall) {
+    wall: Wall | undefined,
+    normal: Point | undefined
+  function contact(at: number, fx: boolean, fy: boolean, w?: Wall, n?: Point) {
     if (at < -EPS || at > t + EPS) return
     if (at < t - EPS) {
       flipX = flipY = false
       wall = undefined
+      normal = undefined
     }
     t = Math.max(0, Math.min(t, at))
     flipX ||= fx
     flipY ||= fy
-    if (!wall || w?.soft) wall = w
+    if (!wall || w?.soft) {
+      wall = w
+      normal = n
+    }
   }
   if (Math.abs(dx) > EPS) contact(((dx > 0 ? W - r : r) - p.x) / dx, true, false)
   if (Math.abs(dy) > EPS) contact(((dy > 0 ? H - r : r) - p.y) / dy, false, true)
   for (const w of walls) {
     if (w.gone || (w.pit && !ground)) continue
+    if (w.round && !ground) {
+      const x = p.x - w.x - w.w * 0.5,
+        y = p.y - w.y - w.h * 0.5
+      const radius = w.w * 0.57 + r
+      const speed2 = dx * dx + dy * dy
+      const along = x * dx + y * dy
+      const disc = along * along - speed2 * (x * x + y * y - radius * radius)
+      if (speed2 > EPS && disc > EPS && along < 0) {
+        const at = (-along - Math.sqrt(disc)) / speed2
+        contact(at, true, true, w, { x: (x + dx * at) / radius, y: (y + dy * at) / radius })
+      }
+      continue
+    }
     const l = w.x - r - p.x,
       u = w.x + w.w + r - p.x,
       b = w.y - r - p.y,
@@ -91,7 +110,7 @@ export function trace(
     const entry = Math.max(tx, ty)
     if (Math.min(xx, yy) > entry + EPS) contact(entry, tx >= ty - EPS, ty >= tx - EPS, w)
   }
-  return { t, flipX, flipY, wall, hit: flipX || flipY }
+  return { t, flipX, flipY, wall, normal, hit: flipX || flipY }
 }
 export function visible(a: Point, b: Point, walls: Wall[], r = S, ground = false) {
   return !trace(a, b.x - a.x, b.y - a.y, walls, r, 1, ground).hit

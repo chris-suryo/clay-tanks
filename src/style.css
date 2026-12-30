@@ -1682,3 +1682,8 @@ body {
 .bridge:after {
   opacity: 0.8;
 }
+#hud.slots-full .ammo {
+  outline: 2px solid #dd6d34;
+  outline-offset: 1px;
+  background: #f9c29a;
+}

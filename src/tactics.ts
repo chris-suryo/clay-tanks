@@ -40,8 +40,16 @@ export function safe(g: Game, t: Tank, a: number, bounces: number) {
     }
     if (h.wall?.soft) break
     origin = { x: origin.x + dx * h.t, y: origin.y + dy * h.t }
-    if (h.flipX) dx = -dx
-    if (h.flipY) dy = -dy
+    if (h.normal) {
+      const dot = dx * h.normal.x + dy * h.normal.y
+      dx -= 2 * dot * h.normal.x
+      dy -= 2 * dot * h.normal.y
+      origin.x += dx * 1e-6
+      origin.y += dy * 1e-6
+    } else {
+      if (h.flipX) dx = -dx
+      if (h.flipY) dy = -dy
+    }
   }
   return true
 }

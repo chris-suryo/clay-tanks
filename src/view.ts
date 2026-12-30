@@ -7,7 +7,7 @@ import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
 import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
 import { brick, model, paints, pellet } from './models'
-import { type FX, type Game, type Mine, type Shot, type Tank } from './game'
+import { MINE_BLAST, type FX, type Game, type Mine, type Shot, type Tank } from './game'
 import { clamp, type Point, type Wall, trace, barrelReach } from './physics'
 import { width, height, sin, cos, aimPlane, camera } from './lens'
 const randomFX = random(11209)
@@ -175,7 +175,7 @@ export class View {
     this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
     this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
     const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
-    if (big) {
+    if (big && f.type !== 'blast') {
       this.splats.push(f)
       const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
       for (let i = 0; i < 6; i++)
@@ -193,13 +193,14 @@ export class View {
       shadow(splat, 0, 0, 1.99, 1.66, 0.35)
       batch(splat)
     }
-    const count = big ? (fast ? 10 : 19) : fire ? 3 : 2
+    const count = big ? (fast ? 12 : 19) : fire ? 3 : 2
     for (let i = 0; i < count; i++) {
       const smoke = i % 3 === 0 || fire
       const obj = group(this.dynamic, f.x - 15, fire ? 1 : 0.58, f.y - 8.5)
       const a = randomFX() * 6.28,
         v = smoke ? randomFX() * 1.85 + 0.5 : 1.56 + randomFX() * 3
-      const size = (smoke ? 0.174 : 0.093) * (randomFX() + 0.57) * (big ? 1.9 : 1)
+      const size =
+        (smoke ? 0.174 : 0.093) * (randomFX() + 0.57) * (f.type === 'boom' ? 2.7 : big ? 1.9 : 1)
       if (smoke) ball(obj, i % 2 ? '#ffeed3' : '#e8c9a7', 0, 0, 0, 0.98, 0.98, 1.02, 12, 0.052)
       else bar(obj, big ? paint : '#ffb72f', 0, 0, 0, 1.71, 1.48, 1.56, 0.52, 0.076, 2)
       const life = (big ? 0.54 : 0.16) * (randomFX() * 0.55 + 0.79)
@@ -253,13 +254,15 @@ export class View {
     this.particles = this.particles.filter((q) => q.life > 0)
   }
   ordnance(game: Game) {
+    const shots = new Set(game.shots)
+    const mines = new Set(game.mines)
     for (const [s, g] of this.shots)
-      if (s.gone) {
+      if (!shots.has(s)) {
         this.remove(g)
         this.shots.delete(s)
       }
     for (const [m, g] of this.mines)
-      if (m.gone) {
+      if (!mines.has(m)) {
         this.remove(g)
         this.mines.delete(m)
       }
@@ -579,7 +582,12 @@ export class View {
       const a = e.time / e.life,
         big = e.life > 0.25,
         center = this.screen(e, 0.98)
-      const r = (big ? 0.58 + a * 1.08 : 0.26 + a * 0.38) * p
+      const r =
+        (e.type === 'blast'
+          ? MINE_BLAST * (0.55 + 0.45 * a)
+          : big
+            ? 0.58 + a * 1.08
+            : 0.26 + a * 0.38) * p
       c.save()
       c.translate(center.x, center.y)
       c.globalAlpha = 1 - a

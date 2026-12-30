@@ -1,6 +1,8 @@
 import { devMode } from './save'
 import type { Game } from './game'
 import { levels } from './levels'
+declare const __VERSION__: string
+declare const __BUILD_ID__: string
 const key =
   'clay.five.history.1' +
   (new URLSearchParams(location.search).get('chapter') === '3' ? '.drafting' : '')
@@ -156,6 +158,7 @@ if (privateLab) {
 }
 export function log(g: Game, notice: (text: string) => void) {
   const row = {
+    build: __VERSION__ + '-' + __BUILD_ID__,
     detail: { ...g.detail, dev: devMode, device: g.device },
     stage: g.stage + 1,
     mode: g.mode,
@@ -191,7 +194,7 @@ export function log(g: Game, notice: (text: string) => void) {
       prefix + id,
       JSON.stringify({
         id,
-        ...(hosted ? { detail: row.detail } : {}),
+        ...(hosted ? { detail: row.detail, build: row.build } : {}),
         stage,
         mode,
         result,

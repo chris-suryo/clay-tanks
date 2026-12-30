@@ -91,6 +91,7 @@ export type Save = {
   musicVolume: number
   musicOff: boolean
   track: 'march' | 'pulse'
+  trackOverride?: boolean
   crown?: boolean
   engineer?: boolean
   won: boolean
@@ -197,6 +198,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
       musicVolume: volume(v.musicVolume, initial.musicVolume),
       musicOff: v.musicOff === true || (v.musicOff === undefined && v.muted === true),
       track: v.track === 'pulse' ? 'pulse' : 'march',
+      ...(v.trackOverride === true ? { trackOverride: true } : {}),
       crown,
       engineer,
       won: v.won === true,

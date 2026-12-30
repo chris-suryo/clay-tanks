@@ -57,9 +57,12 @@ export function valid(r) {
   return (
     !!r &&
     Object.keys(r)
-      .filter((k) => k !== 'detail')
+      .filter((k) => k !== 'detail' && k !== 'build')
       .sort()
       .join(',') === keys &&
+    (!('build' in r) ||
+      (typeof r.build === 'string' &&
+        /^\d{1,3}\.\d{1,3}\.\d{1,3}-(?:[a-f0-9]{8}|local)$/.test(r.build))) &&
     (!('detail' in r) || validDetail(r)) &&
     typeof r.id === 'string' &&
     /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.id) &&

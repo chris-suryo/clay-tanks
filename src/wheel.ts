@@ -11,6 +11,7 @@ export class Wheel {
     soft: false,
     gone: false,
     freight: true,
+    round: true,
   }))
   constructor(
     public x: number,

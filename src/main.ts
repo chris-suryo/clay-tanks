@@ -173,7 +173,8 @@ function updateHUD() {
   const remote = document.getElementById('remote')
   if (remote) remote.hidden = !game.mines.some((m) => !m.enemy && m.ttl <= 3.35)
   const n = 5 - game.shots.filter((s) => !s.owner).length
-  if (coarse.matches) status.classList.toggle('recharging', n === 0 || game.player.cool > 0)
+  status.classList.toggle('slots-full', n === 0)
+  if (coarse.matches) status.classList.toggle('recharging', game.player.cool > 0)
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
@@ -350,6 +351,7 @@ function action(a: string) {
       break
     case 'track':
       settings.track = settings.track === 'march' ? 'pulse' : 'march'
+      settings.trackOverride = true
       settings.musicOff = false
       sound.select()
       save()
@@ -383,6 +385,7 @@ function action(a: string) {
     case 'confirmReset':
       if (!devMode) clearLog()
       game.paired = false
+      delete settings.trackOverride
       Object.assign(settings, initial)
       if (devMode) settings.unlocked = levels.length
       sound.select()

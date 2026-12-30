@@ -19,6 +19,7 @@ import {
 } from './physics'
 import { type Save, initial } from './save'
 export const STEP = 1 / 120
+export const MINE_BLAST = 3.1
 export type Kind = 'blue' | Enemy
 export type Tank = Point & {
   commit?: number
@@ -388,7 +389,7 @@ export class Game {
       this.contacts(s)
       if (s.gone || !hit.hit) return
       if (hit.wall?.soft) {
-        this.breakWall(hit.wall)
+        this.emit('pop', s)
         s.gone = true
         return
       }
@@ -400,8 +401,14 @@ export class Game {
       s.bounces--
       s.armed = true
       this.emit('bounce', s)
-      if (hit.flipX) s.vx *= -1
-      if (hit.flipY) s.vy *= -1
+      if (hit.normal) {
+        const dot = s.vx * hit.normal.x + s.vy * hit.normal.y
+        s.vx -= 2 * dot * hit.normal.x
+        s.vy -= 2 * dot * hit.normal.y
+      } else {
+        if (hit.flipX) s.vx *= -1
+        if (hit.flipY) s.vy *= -1
+      }
       s.x += s.vx * 1e-6
       s.y += s.vy * 1e-6
       this.contacts(s)
@@ -470,10 +477,10 @@ export class Game {
   blast(m: Mine, initiator = m.owner ?? 0) {
     m.gone = true
     this.emit('blast', m)
-    for (const t of this.active) if (d(t, m) < 2.48) this.kill(t, initiator, true)
-    for (const w of this.walls) if (w.soft && !w.gone && distWall(m, w) < 2.25) this.breakWall(w)
-    for (const s of this.shots) if (d(s, m) < 2.25) s.gone = true
-    for (const n of this.mines) if (!n.gone && d(n, m) < 2.48) this.blast(n, initiator)
+    for (const t of this.active) if (d(t, m) < MINE_BLAST) this.kill(t, initiator, true)
+    for (const w of this.walls) if (w.soft && !w.gone && distWall(m, w) < MINE_BLAST) this.breakWall(w)
+    for (const s of this.shots) if (d(s, m) < MINE_BLAST) s.gone = true
+    for (const n of this.mines) if (!n.gone && d(n, m) < MINE_BLAST) this.blast(n, initiator)
   }
   lock(t: Tank) {
     return t.kind === 'blue' ? undefined : this.squad.aim(this, t, specs[t.kind].shot)
@@ -633,12 +640,25 @@ export class Game {
       const time = rail.time + STEP
       const k = 0.5 - 0.5 * Math.cos((time * Math.PI * 2) / rail.period)
       const next = { ...wall, x: rail.x + k * rail.dx, y: rail.y + k * rail.dy }
-      // Slip clutch. Don't crush tanks, bury mines or swallow a bouncing pellet.
+      const dx = next.x - wall.x,
+        dy = next.y - wall.y
+      const actors = this.active
+      const pushed = actors.filter((tank) => distWall(tank, next) < R)
+      const original = pushed.map((tank) => ({ tank, x: tank.x, y: tank.y }))
+      const geometry = this.walls.filter((other) => other !== wall)
+      for (const tank of pushed) move(tank, dx, dy, geometry, actors)
+      // Roll back the entire push when another object or a tank blocks the ruler.
       if (
-        this.tanks.some((t) => t.alive && distWall(t, next) < R) ||
+        actors.some((tank) => distWall(tank, next) < R - 0.00001) ||
+        pushed.some(
+          (tank) =>
+            geometry.some((other) => !other.gone && distWall(tank, other) < R - 0.00001) ||
+            actors.some((other) => other !== tank && d(other, tank) < 2 * R - 0.00001),
+        ) ||
         this.mines.some((m) => distWall(m, next) < 0.31) ||
         this.shots.some((s) => distWall(s, next) < S)
       ) {
+        for (const { tank, x, y } of original) Object.assign(tank, { x, y })
         rail.blocked = (rail.blocked ?? 0) + STEP
         if (rail.blocked >= 6) {
           // Reflect phase at the same position to back away from a jam.
@@ -694,10 +714,13 @@ export class Game {
         const prev = m.ttl
         m.ttl -= STEP
         const gold = m.enemy && this.tanks[m.owner ?? -1]?.kind === 'gold'
-        if (m.ttl < 2.84 && this.active.some((t) => d(m, t) < (gold && !t.id ? 2 : 1.45)))
-          m.ttl = Math.min(m.ttl, 0.42)
+        if (
+          m.ttl < 3.0 &&
+          this.active.some((t) => t.id !== (m.owner ?? 0) && d(m, t) < (gold && !t.id ? 2.5 : 2.05))
+        )
+          m.ttl = Math.min(m.ttl, 0.34)
         if (m.ttl <= 0) this.blast(m)
-        else if (m.ttl < 1.2 && Math.floor(prev * 5) !== Math.floor(m.ttl * 5)) this.emit('beep', m)
+        else if (m.ttl < 1.2 && Math.floor(prev * 9) !== Math.floor(m.ttl * 9)) this.emit('beep', m)
       }
     this.shots = this.shots.filter((s) => !s.gone)
     this.mines = this.mines.filter((m) => !m.gone)

@@ -129,7 +129,7 @@ test('mine fuse, proximity, chain reaction and breakable material', () => {
   advance(g, 0.01, { ...idle(), mine: true })
   advance(g, 0.68)
   assert.ok(g.player.alive)
-  advance(g, 0.64)
+  advance(g, 3.0)
   assert.equal(g.phase, 'hit')
   const h = play()
   h.walls = [box(5, 5, 1, 1, true), box(7, 4)]
@@ -144,7 +144,9 @@ test('mine fuse, proximity, chain reaction and breakable material', () => {
   i.walls = [box(8, 4, 1, 1, true)]
   const pellet = shot(7, 4.5, 8, 0)
   i.travel(pellet, 0.18)
-  assert.ok(pellet.gone && i.walls[0].gone)
+  assert.ok(pellet.gone && !i.walls[0].gone)
+  i.blast({ x: 5.1, y: 4.5, ttl: 0, gone: false })
+  assert.ok(i.walls[0].gone)
 })
 test('direct and bank hits are credited separately in an open practice lane', () => {
   const g = play()
@@ -516,12 +518,13 @@ test('remote pulse respects arming delay, mine ownership and clay cover', () => 
   assert.equal(g.mines.length, 1)
   assert.equal(g.mines[0].enemy, true)
 })
-test('sliding ruler stops at tank clearance, resumes after departure, blocks shots', () => {
+test('sliding ruler pushes a tank into open space and blocks shots', () => {
   const g = play(10)
   const rail = g.walls.find((w) => w.rail)!
   Object.assign(g.player, { x: 15.6, y: 7 + R })
   g.step(idle())
-  assert.equal(rail.y, 1)
+  assert.ok(rail.y > 1)
+  assert.ok(g.player.y > 7 + R)
   g.player.x = 2
   advance(g, 0.25)
   assert.ok(rail.y > 1)
@@ -538,6 +541,7 @@ test('jammed ruler backs away without pushing a tank', () => {
   wall.rail!.time = 2.5
   wall.y = 5.5
   Object.assign(g.player, { x: 15.6, y: 11.5 + R })
+  g.walls.push(box(12, 11.5 + 2 * R, 7, 1))
   for (const t of g.tanks) t.cool = 20
   advance(g, 6.15)
   assert.ok(wall.y < 5.45)
@@ -558,4 +562,14 @@ test('chapter life confirmation is shown only when a life is awarded', () => {
   for (const t of practice.tanks) if (t.id && t.alive) practice.kill(t)
   practice.step(idle())
   assert.equal(practice.bonus, false)
+})
+
+test('curved clay reflects off the local surface normal', () => {
+  const g = play()
+  g.walls = [{ ...box(8, 4, 0.72, 0.72), round: true }]
+  const pellet = shot(7, 4.05, 8, 0)
+  g.travel(pellet, 0.19)
+  assert.equal(pellet.bounces, 0)
+  assert.ok(pellet.vx < 0 && pellet.vy < 0)
+  assert.ok(Math.abs(Math.hypot(pellet.vx, pellet.vy) - 8) < 1e-8)
 })
