@@ -536,3 +536,14 @@ test('legacy ten-stage victory opens drafting chapter with crown', () => {
   assert.equal(save.unlocked, 11)
   assert.equal(save.hat, 9)
 })
+test('jammed ruler backs away without pushing a tank', () => {
+  const g = play(10),
+    wall = g.walls.find((w) => w.rail)!
+  wall.rail!.time = 2.5
+  wall.y = 5.5
+  Object.assign(g.player, { x: 15.6, y: 11.5 + R })
+  for (const t of g.tanks) t.cool = 20
+  advance(g, 6.15)
+  assert.ok(wall.y < 5.45)
+  assert.equal(g.player.y, 11.5 + R)
+})

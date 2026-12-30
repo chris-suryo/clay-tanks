@@ -5,8 +5,14 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 mkdirSync('captures', { recursive: true })
 const id = randomUUID()
+const httpCredentials = { username: 'tester', password: id }
 const host = spawn(process.execPath, ['lab.mjs'], {
-  env: { ...process.env, PORT: '5596', CLAY_DATA: 'captures/' + id + '.json', CLAY_ADMIN: id },
+  env: {
+    ...process.env,
+    PORT: '5596',
+    CLAY_DATA: 'captures/' + randomUUID() + '.json',
+    CLAY_ADMIN: id,
+  },
 })
 const url = 'http://127.0.0.1:5596'
 const b = await chromium.launch({
@@ -14,7 +20,7 @@ const b = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } })
+  const p = await b.newPage({ httpCredentials, viewport: { width: 1280, height: 720 } })
   const errors = [],
     posts = []
   p.on('pageerror', (e) => errors.push(e.message))
@@ -43,11 +49,47 @@ try {
   await click('back')
   await click('continue')
   await click('next')
-  const r = await p.waitForResponse((r) => r.url().endsWith('/api/attempt'))
+  await p.context().setOffline(true)
+  await p.waitForFunction(() => qa.state().phase === 'hit')
+  const pending = () =>
+    p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('clay.private.pending.')))
+  assert.equal((await pending()).length, 1)
+  const sent = p.waitForResponse((r) => r.url().endsWith('/api/attempt'))
+  await p.context().setOffline(false)
+  const r = await sent
   assert.equal(r.status(), 204)
-  assert.equal(posts.length, 1)
+  assert.equal(posts.length, 2)
+  assert.deepEqual(posts[0], posts[1])
   assert.equal(posts[0].result, 'hit')
-  assert.equal((await p.request.get(url + '/dashboard')).status(), 401)
+  assert.equal((await fetch(url + '/dashboard')).status, 401)
+  assert.equal((await fetch(url + '/api/attempt', { method: 'POST' })).status, 401)
+  const post = async (data, origin = url) =>
+    (
+      await fetch(url + '/api/attempt', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: origin,
+          Authorization: 'Basic ' + Buffer.from('tester:' + id).toString('base64'),
+        },
+        body: JSON.stringify(data),
+      })
+    ).status
+  assert.equal(await post(posts[0]), 204)
+  assert.equal(await post(posts[0], 'https://example.com'), 403)
+  for (const patch of [
+    { id: 'test' },
+    { stage: 0 },
+    { stage: 16 },
+    { ticks: -1 },
+    { stationary: 1e7 },
+    { mode: 'other' },
+    { name: 'unexpected' },
+    { shots: 1.1 },
+  ])
+    assert.equal(await post({ ...posts[0], ...patch }), 400)
+  assert.equal(await post({ text: 'x'.repeat(600) }), 413)
+  assert.equal((await pending()).length, 0)
   const admin = await b.newPage({ httpCredentials: { username: 'tester', password: id } })
   await admin.goto(url + '/dashboard')
   assert.equal(await admin.locator('tbody tr').first().locator('td').first().innerText(), '1')
@@ -55,10 +97,27 @@ try {
   await p.reload()
   await click('settings')
   await click('lab')
-  assert.equal(await p.locator('[data-action=share]').textContent(), 'Share results')
+  assert.equal(await p.locator('[data-action=share]').textContent(), 'Stop sync')
+  await click('settings')
+  await click('back')
+  await click('continue')
+  await click('next')
+  await p.context().setOffline(true)
+  await p.waitForFunction(() => qa.state().phase === 'over')
+  assert.equal((await pending()).length, 1)
+  await p.route('**/api/attempt', (route) => route.abort())
+  await p.context().setOffline(false)
+  await p.reload()
+  await click('settings')
+  await click('lab')
+  assert.equal((await pending()).length, 1)
+  await click('share')
+  assert.equal((await pending()).length, 0)
+  assert.equal(await p.locator('[data-action=share]').textContent(), 'Enable sync')
   await click('erase')
   assert.equal(await p.locator('tbody tr').first().locator('td').first().innerText(), '0')
   const m = await b.newPage({
+    httpCredentials,
     viewport: { width: 844, height: 390 },
     hasTouch: true,
     isMobile: true,
@@ -80,7 +139,7 @@ try {
   assert.equal(await m.evaluate(() => scrollY), 0)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS held arrow through countdown, automatic local history, export, no POST before consent, one shared hit, dashboard auth & counts, reload clears consent, erase, touch settings, shot gesture and pause.',
+    'PASS held arrow through countdown, automatic local history, export, no POST before consent, one shared hit, dashboard auth & counts, persistent consent and revocation, erase, touch settings, shot gesture and pause.',
   )
 } finally {
   await b.close()

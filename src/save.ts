@@ -81,6 +81,9 @@ export const initial: Save = {
 }
 export const key =
   'clay-tanks.five.v1' +
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).get('practice') === '15'
+    ? '.finale'
+    : '') +
   (typeof location !== 'undefined' && new URLSearchParams(location.search).get('chapter') === '3'
     ? '.drafting'
     : '')

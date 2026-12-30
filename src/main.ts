@@ -645,7 +645,14 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 resize()
-if (new URLSearchParams(location.search).get('chapter') === '3' && !settings.run && !settings.won) {
+if (new URLSearchParams(location.search).get('practice') === '15') {
+  settings.unlocked = 15
+  game.start('practice', 14)
+} else if (
+  new URLSearchParams(location.search).get('chapter') === '3' &&
+  !settings.run &&
+  !settings.won
+) {
   settings.unlocked = Math.max(settings.unlocked, 11)
   game.start('classic', 10)
 }

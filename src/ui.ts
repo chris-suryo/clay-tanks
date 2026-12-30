@@ -1,5 +1,5 @@
 import { standardPad } from './pad'
-import { table, sharing } from './lab'
+import { table, sharing, privateLab } from './lab'
 import { type Game } from './game'
 import { earned, milestones } from './save'
 import { levels } from './levels'
@@ -103,14 +103,12 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       title('Playtest') +
         table() +
         note(
-          location.hostname === '127.0.0.1'
-            ? 'Sharing sends future attempt counts to your local host until reload.'
+          privateLab
+            ? 'Sync sends future attempt stats to this local host until you stop it.'
             : 'Last 200 results are stored on this device.',
         ) +
         row(
-          location.hostname === '127.0.0.1'
-            ? btn('share', sharing ? 'Stop sharing' : 'Share results')
-            : '',
+          privateLab ? btn('share', sharing ? 'Stop sync' : 'Enable sync') : '',
           btn('export', 'Export'),
           btn('erase', 'Clear log'),
         ) +
@@ -166,11 +164,11 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     )
   if (panel === 'leave' || panel === 'restart')
     return card(
-      title(panel === 'leave' ? 'Leave Classic?' : 'Start over?') +
+      title(panel === 'leave' ? 'Leave Classic?' : 'Restart from Stage 01?') +
         note(
           panel === 'leave'
             ? 'Continue from the start of this attempt.'
-            : 'This run will end. Practice unlocks stay.',
+            : 'Your current checkpoint will be lost.',
         ) +
         row(
           back,
@@ -307,7 +305,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
     return card(
       title('All clear!') +
         totals +
-        note('You cleared all ten missions!') +
+        note('You cleared all fifteen missions!') +
         row(btn('menu', 'Main menu'), hot('next', 'Play again')),
     )
   return ''

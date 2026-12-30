@@ -494,8 +494,16 @@ export class Game {
         this.tanks.some((t) => t.alive && distWall(t, next) < R) ||
         this.mines.some((m) => distWall(m, next) < 0.31) ||
         this.shots.some((s) => distWall(s, next) < S)
-      )
+      ) {
+        rail.blocked = (rail.blocked ?? 0) + STEP
+        if (rail.blocked >= 6) {
+          // Reflect phase at the same position to back away from a jam.
+          rail.time = rail.period - (rail.time % rail.period)
+          rail.blocked = 0
+        }
         continue
+      }
+      rail.blocked = 0
       rail.time = time
       wall.x = next.x
       wall.y = next.y

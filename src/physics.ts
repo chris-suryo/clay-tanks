@@ -1,7 +1,15 @@
 import { W, H } from './levels'
 export type Point = { x: number; y: number }
 export interface Wall extends Point {
-  rail?: { x: number; y: number; dx: number; dy: number; period: number; time: number }
+  rail?: {
+    x: number
+    y: number
+    dx: number
+    dy: number
+    period: number
+    time: number
+    blocked?: number
+  }
   w: number
   h: number
   soft: boolean

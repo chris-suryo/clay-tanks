@@ -17,6 +17,10 @@ Pair the controller first, click the page to enable sound and press a controller
 
 Run `npm test`, then `node tests/replay.mjs` for a clean keyboard and mouse campaign and `node tests/drafting.mjs` for simulated standard controller and touch inputs. Use `node tests/workbench.mjs` for touch and checkpoint coverage. Browser tests use Chromium. Run `npm run balance -- --record` only when intentionally updating the replay fixture. Rebuild changed stage art with `node tests/bake.mjs 10 11 12 13 14` and previews with `node tests/spawns.mjs 10`. See CREDITS.md for asset provenance.
 
+## Private playtests
+
+Use `npm run lab` after building. Only the password-protected loopback host at http://127.0.0.1:4194 offers Settings → Playtest → Enable sync. Sign in as tester using the temporary password printed in your terminal. The dashboard is at /dashboard on that host. Future attempt statistics sync until you stop sync or clear the log. Stopping deletes pending attempts and leaves existing totals on the host. Public static deployments have browser-local history only. Use `?practice=15` for Master Plan with separate progress.
+
 ## Earlier release notes · Alpha 2.2
 
 Ten-mission preview from Alpha 2.1 plus mobile fix 531ad00. [Review the new arenas](review/arenas.jpg) and [audio controls](review/settings.png). Independent of the live 20-stage edition. No account, external analytics provider or hosted database required. See CREDITS.md for original asset sources. Earlier QA.md, BETA-AUDIT.md, STATUS.md and BACKLOG.md describe the previous game. Earlier smoke, flow, window, audit, fault, layout and stress scripts target its maps and saves. Use the commands below for this build.
