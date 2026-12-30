@@ -21,6 +21,8 @@ import { type Save, initial } from './save'
 export const STEP = 1 / 120
 export type Kind = 'blue' | Enemy
 export type Tank = Point & {
+  commit?: number
+  velocity?: number
   id: number
   kind: Kind
   alive: boolean
@@ -40,6 +42,7 @@ export type Shot = Point & {
   owner: number
   vx: number
   vy: number
+  near?: boolean
   hot?: boolean
   bounces: number
   gone: boolean
@@ -63,6 +66,11 @@ export type Input = {
 export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'victory'
 export const idle = (): Input => ({ x: 0, y: 0, aim: { x: 15, y: 4 }, fire: false, mine: false })
 const specs = {
+  viper: { speed: 4.25, shot: 8.6, delay: 1.74, wind: 0.42 },
+  oracle: { speed: 1.85, shot: 11.3, delay: 2.05, wind: 0.48 },
+  warden: { speed: 3.23, shot: 8.1, delay: 1.9, wind: 0.53 },
+  guard: { speed: 3.62, shot: 9.8, delay: 1.63, wind: 0.45 },
+  king: { speed: 3.89, shot: 10.1, delay: 1.52, wind: 0.46 },
   brown: { speed: 0, shot: 4, delay: 3.5, wind: 0.82 },
   gold: { speed: 2.65, shot: 5.9, delay: 3, wind: 0.65 },
   ivory: { speed: 0, shot: 10, delay: 3.5, wind: 0.9 },
@@ -82,7 +90,12 @@ function tank(kind: Kind, id: number, x: number, y: number, aim: number): Tank {
     aim,
     body: aim,
     wind: 0,
-    cool: id === 0 ? 0 : 1.05 + id * 0.36,
+    cool:
+      id === 0
+        ? 0
+        : ['viper', 'oracle', 'warden', 'guard', 'king'].includes(kind)
+          ? 0.72 + 0.13 * id
+          : 1.05 + id * 0.36,
     heading: aim,
     strafe: id % 2 ? 1 : -1,
     recoil: 0,
@@ -120,6 +133,10 @@ export class Game {
   lives = 3
   wheels: Wheel[] = []
   wave = 0
+  device: 'keys' | 'pad' | 'touch' = 'keys'
+  detail = { phases: [0, 0, 0], inCover: 0, near: 0, boss: 0, byType: {} as Record<string, number> }
+  health = 3
+  armor = 0
   grace = 0
   get waveEnd() {
     return this.level.waves?.[this.wave] ?? this.tanks.length - 1
@@ -185,7 +202,7 @@ export class Game {
     this.load()
   }
   record(stage: number, retry = false) {
-    const keep = retry && this.active.some((t) => t.id)
+    const keep = !this.level.waves && retry && this.active.some((t) => t.id)
     const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
     this.save.run = {
       habits: { ...this.habits },
@@ -226,6 +243,9 @@ export class Game {
     }
   }
   load(carry = false) {
+    this.detail = { phases: [0, 0, 0], inCover: 0, near: 0, boss: 0, byType: {} }
+    this.health = 3
+    this.armor = 0
     this.grace = 0
     const dead = carry
       ? this.tanks.filter((t) => t.id <= this.waveEnd && !t.alive && t.id).map((t) => t.id)
@@ -294,7 +314,8 @@ export class Game {
       this.phase = 'play'
       return
     }
-    if (this.phase === 'hit') this.load(this.mode === 'classic' && this.active.length > 0)
+    if (this.phase === 'hit')
+      this.load(!this.level.waves && this.mode === 'classic' && this.active.length > 0)
     else if (this.phase === 'clear') {
       if (this.mode === 'classic') this.stage++
       this.load()
@@ -329,18 +350,21 @@ export class Game {
       y: t.y,
       vx: vx * speed,
       vy: vy * speed,
-      hot: boost === 'fire' || k === 'coal' || k === 'ivory',
-      bounces: k === 'brown' || k === 'ivory' ? 0 : k === 'plum' || boost === 'bank' ? 2 : 1,
+      hot: boost === 'fire' || k === 'coal' || k === 'ivory' || k === 'oracle' || k === 'king',
+      bounces:
+        k === 'brown' || k === 'ivory' ? 0 : k === 'plum' || k === 'oracle' || boost === 'bank' ? 2 : 1,
       gone: false,
       armed: false,
       age: 0,
     }
     if (boost) this.ammo--
-    if (t.id) this.stats.enemyShots++
-    else this.stats.shots++
+    if (t.id) {
+      this.stats.enemyShots++
+      this.detail.byType[k] = (this.detail.byType[k] ?? 0) + 1
+    } else this.stats.shots++
     this.shots.push(s)
     t.recoil = 1
-    t.cool = k === 'blue' ? 0.205 : specs[k].delay * 0.76
+    t.cool = k === 'blue' ? 0.205 : specs[k].delay * (k === 'king' ? 0.45 + 0.1 * this.health : 0.76)
     this.travel(s, 0.99 / speed)
     this.emit('fire', s, k, t.aim)
   }
@@ -406,6 +430,19 @@ export class Game {
   }
   kill(t: Tank, owner = -1, mine = false, bank = false) {
     if (!t.alive) return
+    if (t.kind === 'king' && owner >= 0) {
+      if (this.armor || owner === t.id) return
+      this.detail.boss++
+      if (--this.health > 0) {
+        this.armor = 135
+        this.emit('crack', t)
+        t.cool = 0.32
+        for (const w of this.wheels) w.clock = Math.max(w.clock, Math.floor(w.clock / 540) * 540 + 390)
+        for (const wall of this.walls)
+          if (wall.soft && !wall.gone && (this.health === 1 || wall.x < 15)) this.breakWall(wall)
+        return
+      }
+    }
     if (!t.id && this.shield) {
       this.shield = false
       this.emit('pop', t)
@@ -444,8 +481,9 @@ export class Game {
   ai(t: Tank) {
     if (t.kind === 'blue') return
     const cfg = specs[t.kind],
-      speed = cfg.speed,
-      budget = t.kind === 'plum' ? 2 : t.kind === 'ivory' || t.kind === 'brown' ? 0 : 1
+      speed = cfg.speed + (t.kind === 'king' ? (3 - this.health) * 0.38 : 0),
+      budget =
+        t.kind === 'plum' || t.kind === 'oracle' ? 2 : t.kind === 'ivory' || t.kind === 'brown' ? 0 : 1
     if ((t.escapeUntil ?? 0) > this.tick) {
       if (
         this.tick % 12 === 0 &&
@@ -454,6 +492,28 @@ export class Game {
         t.heading = this.squad.steer(this, t)
       this.drive(t, t.heading, speed)
       return
+    }
+    // Only committed guards and the crowned tank may break a wind-up to evade.
+    if (
+      (t.kind === 'guard' || t.kind === 'king') &&
+      t.wind > 0 &&
+      this.tick % 10 === 0 &&
+      this.shots.some((s) => {
+        const gap = d(t, s)
+        return (
+          s.owner === 0 &&
+          gap < 5.8 &&
+          gap > 1.2 &&
+          (t.x - s.x) * s.vx + (t.y - s.y) * s.vy > 0 &&
+          Math.abs((t.x - s.x) * s.vy - (t.y - s.y) * s.vx) < 9
+        )
+      })
+    ) {
+      t.heading = this.squad.steer(this, t)
+      t.escapeUntil = this.tick + 34
+      t.wind = 0
+      t.cool = 0.12
+      t.burst = false
     }
     if (t.wind > 0) {
       t.wind -= STEP
@@ -465,7 +525,7 @@ export class Game {
           return
         }
         this.shoot(t)
-        if (t.kind === 'amber') {
+        if (t.kind === 'amber' || (t.kind === 'king' && this.health < 3)) {
           if (!t.burst) t.wind = 0.34
           t.burst = !t.burst
         }
@@ -474,7 +534,7 @@ export class Game {
     }
     if (this.tick % 12 === t.id % 12) {
       if (
-        (t.kind === 'gold' || t.kind === 'coal') &&
+        (t.kind === 'gold' || t.kind === 'coal' || t.kind === 'warden') &&
         this.elapsed >= (t.trap ?? 2.1) &&
         d(t, this.squad.focus) < 9 &&
         !this.shots.some((s) => d(s, t) < 5) &&
@@ -482,7 +542,7 @@ export class Game {
       ) {
         const exit = this.squad.escape(this, t)
         if (exit !== undefined) {
-          t.trap = this.elapsed + (t.kind === 'gold' ? 3.9 : 5.5)
+          t.trap = this.elapsed + (t.kind === 'warden' ? 2.4 : t.kind === 'gold' ? 3.9 : 5.5)
           t.heading = exit
           t.escapeUntil = this.tick + 173
           this.mines.push({ x: t.x, y: t.y, owner: t.id, enemy: true, ttl: 4, gone: false })
@@ -498,18 +558,41 @@ export class Game {
           t.cool <= 0 &&
           this.tick >= this.squad.nextAttack &&
           Math.cos(a - t.aim) > 0.99 &&
-          !this.shots.some((s) => s.owner === t.id && !s.gone) &&
+          this.shots.filter((s) => s.owner === t.id && !s.gone).length <
+            (t.kind === 'king' ? 3 : t.kind === 'guard' || t.kind === 'oracle' ? 2 : 1) &&
           safe(this, t, a, budget)
         ) {
-          t.wind = cfg.wind * (this.stage === 9 ? 0.64 : 0.75)
+          t.wind = cfg.wind * (t.kind === 'king' ? 0.48 + 0.09 * this.health : 0.75)
           t.aim = a
           this.squad.nextAttack = this.tick + 22
           return
         }
       } else t.aim = turn(t.aim, angle(t, this.squad.focus), 0.38)
-      if (speed) t.heading = this.squad.steer(this, t)
+      if (speed) {
+        const danger = this.shots.some(
+          (s) => d(s, t) < 3 && (t.x - s.x) * s.vx + (t.y - s.y) * s.vy > 0,
+        )
+        const blocked = trace(
+          t,
+          Math.cos(t.heading),
+          Math.sin(t.heading),
+          this.walls,
+          R,
+          0.23,
+          true,
+        ).hit
+        if (this.tick >= (t.commit ?? 0) || danger || blocked) {
+          const choice = this.squad.steer(this, t)
+          if (!danger && !blocked && Math.cos(choice - t.heading) < -0.6) t.velocity = 0
+          t.heading = choice
+          t.commit = this.tick + (danger ? 18 : 36)
+        }
+      }
     }
-    if (speed) this.drive(t, t.heading, speed)
+    if (speed) {
+      t.velocity = Math.min(speed, (t.velocity ?? 0) + STEP * 16)
+      this.drive(t, t.heading, t.velocity)
+    }
   }
   drive(t: Tank, a: number, speed: number) {
     t.body = turn(t.body, a, STEP * 8.4, true)
@@ -517,17 +600,30 @@ export class Game {
       y = t.y
     if (Math.abs(Math.cos(t.body - a)) > 0.68)
       move(t, Math.cos(a) * speed * STEP, Math.sin(a) * speed * STEP, this.walls, this.active)
+    if (this.walls.some((w) => !w.gone && distWall(t, w) < R - 0.0001)) {
+      t.x = x
+      t.y = y
+    }
     t.distance += Math.hypot(t.x - x, t.y - y)
   }
   step(input: Input) {
     if (this.phase !== 'play' || this.paused) return
     const p = this.player
-    for (const w of this.wheels) w.advance(this.active, this.shots, this.mines)
+    for (const w of this.wheels) w.advance(this.active, this.shots, this.mines, this.walls)
     if (this.grace > 0) {
       this.grace--
       this.tick++
       return
     }
+    this.detail.phases[this.wave]++
+    if (this.tick % 12 === 0 && !this.active.some((t) => t.id && visible(t, p, this.walls)))
+      this.detail.inCover++
+    for (const s of this.shots)
+      if (s.owner && !s.near && d(s, p) < 1.45 && (s.x - p.x) * s.vx + (s.y - p.y) * s.vy > 0) {
+        s.near = true
+        this.detail.near++
+      }
+    if (this.armor) this.armor--
     this.elapsed += STEP
     this.freight?.advance(this.active, this.walls)
     this.mineCool -= STEP
@@ -619,11 +715,17 @@ export class Game {
         t.cool = 0.95
       }
       for (const w of this.wheels) w.clock = Math.max(w.clock, Math.floor(w.clock / 540) * 540 + 390)
-      this.grace = 150
+      this.grace = this.wave === 2 ? 300 : 240
       this.squad = new Squad(p)
       if (p.alive) return
     }
     if (!p.alive) {
+      if (this.level.waves) {
+        for (const t of this.tanks)
+          if (t.id <= this.waveEnd && t.id && !t.alive && this.tally[t.kind]) {
+            if (!--this.tally[t.kind]!) delete this.tally[t.kind]
+          }
+      }
       if (this.mode === 'classic') {
         this.lives--
         this.record(this.stage, true)

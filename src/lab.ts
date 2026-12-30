@@ -1,3 +1,4 @@
+import { devMode } from './save'
 import type { Game } from './game'
 import { levels } from './levels'
 const key =
@@ -155,6 +156,7 @@ if (privateLab) {
 }
 export function log(g: Game, notice: (text: string) => void) {
   const row = {
+    detail: { ...g.detail, dev: devMode, device: g.device },
     stage: g.stage + 1,
     mode: g.mode,
     result: g.phase,
@@ -189,6 +191,7 @@ export function log(g: Game, notice: (text: string) => void) {
       prefix + id,
       JSON.stringify({
         id,
+        ...(hosted ? { detail: row.detail } : {}),
         stage,
         mode,
         result,

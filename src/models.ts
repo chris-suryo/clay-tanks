@@ -14,6 +14,11 @@ export const paints = {
   gold: '#ffc414',
   ivory: '#fff2d7',
   coal: '#322e39',
+  viper: '#ba164a',
+  oracle: '#bcf6fa',
+  guard: '#181b30',
+  warden: '#a96229',
+  king: '#21172f',
 }
 export function model(parent: T.Object3D, kind: Kind, paint?: string) {
   const whole = group(parent),
@@ -52,11 +57,37 @@ export function model(parent: T.Object3D, kind: Kind, paint?: string) {
       bar(head, '#ffac42', i * 0.13, 0.723, 0, 0.121, 0.054, 0.54, 0.028, 0.003).rotation.y = -0.25
   if (kind === 'coal' || kind === 'ivory' || kind === 'mint')
     ball(head, '#fbda76', 0, 0.722, 0, 0.235, 0.052, 0.146)
+  if (['viper', 'oracle', 'guard', 'king', 'warden'].includes(kind)) {
+    const trim = kind === 'oracle' ? '#173bad' : kind === 'viper' ? '#fff0d6' : '#ffbd39'
+    for (const side of [-1, 1]) {
+      bar(body, trim, -0.33, 0.85, 0.618 * side, 0.85, 0.07, 0.096, 0.03)
+      bar(head, trim, 0, 0.72, 0.23 * side, 0.58, 0.05, 0.1, 0.025).rotation.y = side * 0.45
+    }
+    if (kind === 'king') {
+      pipe(head, trim, 0, 0.86, 0, 0.45, 0.28, 0.4)
+      for (let i = 0; i < 7; i++)
+        ball(
+          head,
+          trim,
+          0.37 * Math.cos(i * 0.898),
+          1.04,
+          0.37 * Math.sin(i * 0.898),
+          0.102,
+          0.19,
+          0.102,
+        )
+      ball(head, '#bd194f', 0, 1.01, 0, 0.28, 0.09, 0.28)
+    }
+    if (kind === 'oracle' || kind === 'warden')
+      torus(head, trim, 0, 0.76, 0, 0.315, 0.057).rotation.x = Math.PI / 2
+  }
   const muzzle = group(head, 0, 0.344)
   pipe(muzzle, color, 0.849, 0, 0, 0.157, 0.89, 0.192).rotation.z = -Math.PI / 2
   pipe(muzzle, color, 1.285, 0, 0, 0.184, 0.153).rotation.z = -Math.PI / 2
   torus(muzzle, color, 1.365, 0, 0, 0.145, 0.042).rotation.y = Math.PI / 2
   ball(muzzle, '#321c1b', 1.368, 0, 0, 0.016, 0.115, 0.115)
+  if (kind === 'guard' || kind === 'king')
+    pipe(muzzle, '#ffbb37', 1.17, 0, 0, 0.205, 0.105).rotation.z = Math.PI / 2
   batch(body)
   // Keep the recoiling barrel independent of the rigid turret mesh.
   head.remove(muzzle)
@@ -272,8 +303,8 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   bar(base, '#a76638', 15, -0.59, 8.5, 44, 1, 28, 0.2, 0.005)
   const floor = piece(
     base,
-    new T.PlaneGeometry(mat ? 38 : 31.4, 23, 120, 80).rotateX(-Math.PI / 2),
-    pottery ? '#c48261' : draft ? '#24537a' : mat ? '#205e50' : '#d78b63',
+    new T.PlaneGeometry(38, 23, 120, 80).rotateX(-Math.PI / 2),
+    pottery ? '#39404d' : level.line ? '#b48356' : draft ? '#24537a' : mat ? '#205e50' : '#d78b63',
     15,
     -0.015,
     8.5,
@@ -284,14 +315,66 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
   function line(x: number, z: number, w: number, d: number) {
     const strip = new T.Mesh(
       new T.PlaneGeometry(w, d),
-      new T.MeshBasicMaterial({ color: draft ? '#487897' : mat ? '#578673' : '#ab6042' }),
+      new T.MeshBasicMaterial({
+        color: pottery
+          ? '#303644'
+          : level.line
+            ? '#754527'
+            : draft
+              ? '#487897'
+              : mat
+                ? '#578673'
+                : '#ab6042',
+      }),
     )
     strip.rotation.x = -Math.PI / 2
     strip.position.set(x, 0, z)
     base.add(strip)
   }
-  for (let x = mat ? -3 : 0; x <= (mat ? 33 : 30); x += pitch) line(x, 8.5, mat ? 0.017 : 0.049, 23)
-  for (let z = -2; z < 20; z += pitch) line(15, z, mat ? 38 : 31.4, mat ? 0.017 : 0.049)
+  if (level.line) {
+    for (let k = 0; k < 8; k++) {
+      const z = k * 2.8 - 1
+      line(15, z, 38, 0.045)
+      line((k * 13) % 28, z + 1.4, 0.035, 2.8)
+      for (let j = 0; j < 40; j++) {
+        const grain = bar(
+          base,
+          j % 3 ? '#ad784e' : '#bd8958',
+          r() * 36 - 3,
+          0.001,
+          z + r() * 2.8,
+          1 + r() * 6,
+          0.008,
+          0.012 + r() * 0.024,
+          0.002,
+          0,
+        )
+        grain.castShadow = false
+      }
+    }
+  } else if (pottery) {
+    for (let k = 0; k < 5; k++) {
+      const z = k * 4.5 - 0.5
+      line(15, z, 38, 0.029)
+      for (let x = -3 + (k % 2) * 4; x < 34; x += 9) line(x, z + 2.25, 0.028, 4.5)
+    }
+    for (const x of [-1.74, 31.74])
+      for (const z of [3, 13.9]) {
+        bar(base, '#26202b', x, 0.29, z, 1.95, 0.62, 3.75, 0.23)
+        bar(base, '#b26a2d', x, 0.62, z, 1.68, 0.24, 3.43, 0.11)
+        bar(base, '#532431', x, 0.77, z, 1.48, 0.16, 3.23, 0.08)
+        for (let i = -3; i <= 3; i++) {
+          const brick = bar(base, '#ff7727', x, 0.88, z + i * 0.41, 1.24, 0.18, 0.31, 0.08)
+          brick.traverse((o) => {
+            if (o instanceof T.Mesh)
+              o.material = new T.MeshBasicMaterial({ color: i % 2 ? '#ff882b' : '#ffcd60' })
+          })
+        }
+      }
+  } else {
+    for (let x = mat ? -3 : 0; x <= (mat ? 33 : 30); x += pitch) line(x, 8.5, mat ? 0.017 : 0.049, 23)
+    for (let z = -2; z < 20; z += pitch) line(15, z, mat ? 38 : 31.4, mat ? 0.017 : 0.049)
+  }
   const tool = group(base, 31.85, 0, 9 + (index % 3))
   tool.rotation.y = mat ? 0.105 : -0.06
   if (index >= 15) {
@@ -302,12 +385,12 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
     pipe(tool, color, 0, y, z, radius, len).rotation.x = Math.PI / 2
   }
   if (pottery) {
-    tool.position.z = 11
-    tool.scale.z = 0.83
+    tool.position.z = 8.5
+    tool.scale.z = 0.46
     rod('#ac613a', 0, 0.23, 12)
     rod('#e9c491', 0, 0.58, 7, 0.62)
-    for (let k = 0; k < 4; k++) {
-      const z = 2.3 + k * 3.65 + r() * 0.6,
+    for (let k = 0; k < 3; k++) {
+      const z = 6.2 + k * 2.16 + r() * 0.28,
         x = -1.92
       const glaze = ['#31528a', '#e5bb88', '#4f9794', '#31528a'][k]
       pipe(base, glaze, x, 0.43, z, 0.79, 0.67, 0.53)
@@ -316,25 +399,43 @@ export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number
       pipe(base, k % 2 ? '#a76248' : '#183967', x, 0.8, z, 0.53, 0.017)
     }
     for (const [x, z] of level.wheels ?? []) {
-      pipe(base, '#774230', x, 0.018, z, 3.25, 0.045)
-      pipe(base, '#e7b587', x, 0.055, z, 3.16, 0.05)
-      pipe(base, '#cf8f63', x, 0.09, z, 2.94, 0.04)
-      for (const radius of [1, 1.9, 2.67, 3.04])
-        torus(base, radius > 2.9 ? '#285078' : '#ae6949', x, 0.112, z, radius, 0.035).rotation.x =
+      pipe(base, '#774230', x, 0.018, z, 3.96, 0.045)
+      pipe(base, '#d39a52', x, 0.055, z, 3.87, 0.05)
+      pipe(base, '#555367', x, 0.09, z, 3.62, 0.04)
+      for (const radius of [1, 1.9, 2.67, 3.4, 3.74])
+        torus(base, radius > 2.9 ? '#ffe1a4' : '#373347', x, 0.112, z, radius, 0.035).rotation.x =
           Math.PI / 2
       for (let j = 0; j < 12; j++)
         bar(
           base,
           '#fff0c6',
-          x + 3 * Math.cos((j * Math.PI) / 6),
+          x + 3.72 * Math.cos((j * Math.PI) / 6),
           0.136,
-          z + 3 * Math.sin((j * Math.PI) / 6),
+          z + 3.72 * Math.sin((j * Math.PI) / 6),
           0.22,
           0.04,
           0.08,
           0.015,
         ).rotation.y = (-j * Math.PI) / 6
     }
+  } else if (level.line) {
+    for (const x of [-1.8, 31.8])
+      for (const z of [1.4, 15.5]) {
+        bar(base, '#452d2a', x, 0.22, z, 1.12, 0.44, 2.45, 0.16)
+        for (const j of [-1, 0, 1]) {
+          pipe(base, '#bd9052', x, 0.49, z + j * 0.72, 0.335, 0.15)
+          ball(
+            base,
+            ['#c43c2d', '#ffbb35', '#3a8165'][1 + j],
+            x,
+            0.59,
+            z + j * 0.72,
+            0.256,
+            0.16,
+            0.256,
+          )
+        }
+      }
   } else if (draft) {
     rod('#ecae37', 0, 0.39, 13)
     rod('#b4aca1', 6.94, 0.4, 0.9)

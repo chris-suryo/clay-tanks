@@ -340,15 +340,18 @@ test('hint history round-trips and old saves load safely', () => {
 test('no field powerups in the campaign', () => assert.ok(levels.every((l) => !l.pickup)))
 test('every enemy appears and has the specified shot', () => {
   const kinds = new Set(levels.flatMap((l) => l.foes.map((f) => f[0])))
-  assert.equal(kinds.size, 8)
+  assert.equal(kinds.size, 13)
   for (const kind of kinds) {
     const g = play()
     g.walls = []
     const t = g.tanks[1]
     Object.assign(t, { kind, x: 10, y: 6, aim: 0 })
     g.shoot(t)
-    assert.equal(g.shots[0].bounces, ['ivory', 'brown'].includes(kind) ? 0 : kind === 'plum' ? 2 : 1)
-    assert.equal(g.shots[0].hot, ['coal', 'ivory'].includes(kind))
+    assert.equal(
+      g.shots[0].bounces,
+      ['ivory', 'brown'].includes(kind) ? 0 : ['plum', 'oracle'].includes(kind) ? 2 : 1,
+    )
+    assert.equal(g.shots[0].hot, ['coal', 'king', 'oracle', 'ivory'].includes(kind))
   }
 })
 test('orange burst, enemy mines and persistent tally on retry', () => {

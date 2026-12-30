@@ -69,4 +69,16 @@ assert.equal(await call(device, 'POST', null), 204)
 assert.equal(await call(device), 204)
 assert.equal(await call(device, 'GET'), 403)
 assert.equal((await call(admin, 'GET')).rows.length, 1)
+const detail = {
+  dev: true,
+  device: 'keys',
+  phases: [20, 30, 40],
+  inCover: 4,
+  near: 1,
+  boss: 3,
+  byType: { king: 3 },
+}
+assert.equal(await call(device, 'POST', { ...row, detail, id: randomUUID() }), 204)
+for (const bad of [{ boss: 4 }, { user: 'abc' }, { byType: { other: 3 } }, { phases: [45, 35, 55] }])
+  assert.equal(await call(device, 'POST', { ...row, detail: { ...detail, ...bad } }), 400)
 console.log('PASS private API mock')

@@ -13,7 +13,7 @@ try {
   await p.goto(server.resolvedUrls.local[0] + '?qa=1')
   await p.waitForFunction(() => qa.state().ready)
   if (await p.evaluate(() => qa.state().save.quality !== 'fast')) {
-    for (const name of ['settings', 'quality', 'back'])
+    for (const name of ['settings', 'tab-display', 'quality', 'back'])
       await p.locator('[data-action="' + name + '"]').click()
   }
   const timings = []

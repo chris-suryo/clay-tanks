@@ -35,6 +35,13 @@ export class Foley {
       })
       .then((buf) => ctx.decodeAudioData(buf))
   }
+  private theme = ''
+  themeFor(stage: number, wave: number) {
+    const theme = stage < 20 ? '' : wave === 2 ? 'king' : 'kiln'
+    if (this.theme === theme) return
+    this.theme = theme
+    this.mix()
+  }
   mix() {
     const ctx = this.ctx
     if (!ctx || !this.master || !this.band) return
@@ -51,11 +58,11 @@ export class Foley {
       s.musicOff ||
       this.local ||
       !level ||
-      this.current === s.track ||
-      this.failed === s.track
+      this.current === (this.theme || s.track) ||
+      this.failed === (this.theme || s.track)
     )
       return
-    const name = (this.current = s.track)
+    const name = (this.current = this.theme || s.track)
     if (!this.scoreCache.has(name)) this.scoreCache.set(name, this.read(name))
     this.scoreCache
       .get(name)!

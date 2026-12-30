@@ -80,7 +80,7 @@ try {
     if (quality === 'fine') {
       await click('menu')
       await click('settings')
-      await click('quality')
+      await click('tab-display'); await click('quality')
       await click('back')
     }
     await stage(1)

@@ -104,7 +104,7 @@ export class Squad {
       y: clamp(p.y + this.velocity.y * lead + Math.cos(direct) * bias, R, H - R),
     }
     if (visible(t, p, g.walls)) return angle(t, visible(t, end, g.walls) ? end : p)
-    if (t.kind !== 'plum' && t.kind !== 'coal') return
+    if (!['plum', 'coal', 'guard', 'oracle', 'king'].includes(t.kind)) return
     // Reflect the target across the frame or a solid internal face, then verify both legs.
     const xs = [S, W - S],
       ys = [S, H - S]
@@ -131,7 +131,8 @@ export class Squad {
         )
           continue
         const a = angle(t, q)
-        if (visible(m, p, g.walls) && safe(g, t, a, t.kind === 'plum' ? 2 : 1)) return a
+        if (visible(m, p, g.walls) && safe(g, t, a, t.kind === 'plum' || t.kind === 'oracle' ? 2 : 1))
+          return a
       }
   }
   escape(g: Game, t: Tank) {
@@ -156,9 +157,24 @@ export class Squad {
     const route = g.routes.toward(t, p, g.walls)
     const ally = g.tanks.find((o) => o.id && o.alive && o !== t && d(o, p) < range)
     const flank = ally && range < 9 && visible(t, p, g.walls, R, true)
-    const ideal = t.kind === 'mint' ? 7 : t.kind === 'gold' ? 4 : 3
+    const ideal =
+      t.kind === 'oracle'
+        ? 10
+        : t.kind === 'guard'
+          ? t.id % 2
+            ? 6
+            : 3
+          : t.kind === 'mint'
+            ? 7
+            : t.kind === 'gold'
+              ? 4
+              : 3
     let desired = route
-    if ((range < ideal && visible(t, p, g.walls, R, true)) || flank)
+    if (
+      (t.kind === 'viper' && range < 8 && visible(t, p, g.walls, R, true)) ||
+      (range < ideal && visible(t, p, g.walls, R, true)) ||
+      flank
+    )
       desired = direct + t.strafe * (range < ideal ? 1.95 : 0.68 + edge * 0.54 + press * 0.32)
     let best = -Infinity,
       result = desired
@@ -166,7 +182,7 @@ export class Squad {
       const a = desired + off
       if (trace(t, Math.cos(a), Math.sin(a), g.walls, R, 0.52, true).hit) continue
       const q = ahead(t, a, 1.1)
-      let score = 2 * Math.cos(off) + 0.65 * Math.cos(route - a)
+      let score = 0.44 * Math.cos(t.heading - a) + 2 * Math.cos(off) + 0.65 * Math.cos(route - a)
       for (const other of g.tanks)
         if (other.id && other.alive && other !== t) score -= Math.max(0, 3 - d(q, other)) * 1.8
       for (const m of g.mines) score -= Math.max(0, 3.3 - d(q, m)) * 9
@@ -179,7 +195,7 @@ export class Squad {
         if (dt <= 0) continue
         const lateral = (s.vx * (q.y - s.y) - s.vy * (q.x - s.x)) / Math.hypot(s.vx, s.vy)
         const gap = Math.abs(lateral)
-        score -= Math.max(0, 1.65 - gap) * (t.kind === 'mint' ? 9 : 4)
+        score -= Math.max(0, 1.65 - gap) * (['mint', 'viper', 'guard', 'king'].includes(t.kind) ? 9 : 4)
       }
       if (score > best) {
         best = score

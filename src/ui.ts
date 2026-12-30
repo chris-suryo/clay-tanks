@@ -15,8 +15,8 @@ const controls = () =>
   standardPad()
     ? '<div class="controls"><span>Drive / aim</span><span>Left / right stick</span><span>Fire</span><span>RT</span><span>Mine / pop</span><span>LB / RB</span><span>Pause</span><span>Menu</span></div>'
     : matchMedia('(pointer: coarse)').matches
-      ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Quick shot</span><span>Drag to fine-tune aim</span><span>Drop mine</span><span>Mine · Pop to trigger</span></div>'
-      : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + left click</span><span>Drop mine</span><span><kbd>Space</kbd> · <kbd>E</kbd> to trigger</span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
+      ? '<div class="controls"><span>Move</span><span>Drag on the left</span><span>Aim & fire</span><span>Tap anywhere off the stick</span><span>Aim</span><span>Drag after firing</span><span>Drop mine</span><span>Mine · Pop to trigger</span></div>'
+      : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + click or F</span><span>Drop mine</span><span><kbd>Space</kbd> · <kbd>E</kbd> to trigger</span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
 export const hats = [
   'None',
   'Top hat',
@@ -42,7 +42,7 @@ const row = (...content: string[]) => '<div class="row actions">' + content.join
 const title = (s: string) => '<h1>' + s + '</h1>'
 const note = (s: string) => '<p>' + s + '</p>'
 const back = btn('back', 'Back')
-export function overlay(g: Game, panel: Panel, selected = 0) {
+export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
   const classic = g.mode === 'classic',
     save = g.save
   const stage =
@@ -56,7 +56,7 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             ? 'Drafting table'
             : g.stage < 20
               ? 'Model railway'
-              : 'Pottery studio'
+              : 'The Kiln'
       : 'Practice') +
     ' &nbsp;·&nbsp; Stage ' +
     num(g.stage + 1) +
@@ -77,6 +77,11 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
             gold: 'Yellow',
             ivory: 'Ivory',
             coal: 'Charcoal',
+            viper: 'Viper',
+            oracle: 'Oracle',
+            warden: 'Warden',
+            guard: 'Guard',
+            king: 'Sovereign',
           } as Record<string, string>
         )[k] +
         '<strong>' +
@@ -124,42 +129,61 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
         ) +
         row(btn('music', 'Music · local file'), hot('settings', 'Back')),
     )
-  if (panel === 'settings')
+  if (panel === 'settings') {
+    const toggle = (action: string, on: boolean, label: string) =>
+      `<button role="switch" aria-label="${label}" aria-checked="${on}" data-action="${action}">${on ? 'On' : 'Off'}</button>`
+    const volume = (name: string, id: string, level: number, action: string, on: boolean) =>
+      `<div class="option">${name}<input type="range" id="${id}" aria-label="${name} volume" value="${level}">${toggle(action, on, name)}</div>`
+    const section =
+      tab === 'audio'
+        ? volume('Effects', 'sfx', save.sfx, 'mute', !save.muted) +
+          volume('Music', 'musicVolume', save.musicVolume, 'band', !save.musicOff) +
+          '<div class="option">Soundtrack' +
+          btn('track', save.track === 'march' ? 'Tin Parade ↔' : 'Night Shift ↔') +
+          '</div>'
+        : tab === 'controls'
+          ? controls()
+          : tab === 'display'
+            ? '<div class="option"><span>Graphics<small>' +
+              (save.quality === 'fine' ? 'More visual detail' : 'Smoother frame rate') +
+              '</small></span>' +
+              btn('quality', save.quality === 'fine' ? 'Quality' : 'Performance') +
+              '</div>' +
+              `<label class="option"><span>Shake <output id="amount">${save.shake ? save.shake + '%' : 'Off'}</output></span><input aria-label="Screen shake" type="range" id="shake" value="${save.shake}"></label>` +
+              (document.fullscreenEnabled
+                ? '<div class="option">Fullscreen' +
+                  btn('screen', document.fullscreenElement ? 'Leave' : 'Enter') +
+                  '</div>'
+                : '')
+            : (g.phase === 'menu'
+                ? '<div class="option"><span>Developer mode<small>All missions · separate save</small></span>' +
+                  toggle('developer', devMode, 'Developer mode') +
+                  '</div>'
+                : '') +
+              '<div class="option">Run history' +
+              btn('lab', 'Playtest') +
+              '</div>' +
+              (g.phase === 'menu'
+                ? '<div class="option">' +
+                  (devMode ? 'Developer save' : 'Local progress') +
+                  btn('reset', 'Reset data') +
+                  '</div>'
+                : '')
     return card(
-      title('Settings') +
-        controls() +
-        '<hr>' +
-        '<label class="option"><span>Shake &nbsp;<output id="amount">' +
-        (save.shake ? save.shake + '%' : 'Off') +
-        '</output></span><input aria-label="Screen shake" type="range" id="shake" min="0" max="100" value="' +
-        save.shake +
-        '"></label>' +
-        '<div class="option">Effects <input aria-label="Effects volume" id="sfx" type="range" value="' +
-        save.sfx +
-        '">' +
-        btn('mute', save.muted ? 'Off' : 'On') +
-        '</div>' +
-        '<div class="option">Music <input aria-label="Music volume" id="musicVolume" type="range" value="' +
-        save.musicVolume +
-        '">' +
-        btn('band', save.musicOff ? 'Off' : 'On') +
-        '</div><div class="option">Soundtrack ' +
-        btn('track', save.track === 'march' ? 'Tin Parade ↔' : 'Night Shift ↔') +
-        '</div>' +
-        '<div class="option">Graphics ' +
-        btn('quality', save.quality === 'fine' ? 'Fine' : 'Fast') +
-        '</div>' +
-        (document.fullscreenEnabled
-          ? '<div class="option">Fullscreen ' +
-            btn('screen', document.fullscreenElement ? 'Leave' : 'Enter') +
-            '</div>'
-          : '') +
-        row(
-          g.phase === 'menu' ? btn('reset', 'Reset data', 'link') : '',
-          btn('lab', 'Playtest'),
-          hot('back', 'Done'),
-        ),
+      '<div class="prefs"><header>' +
+        title('Settings') +
+        hot('back', 'Done') +
+        '</header><nav>' +
+        ['Audio', 'Controls', 'Display', 'Advanced']
+          .map((label) =>
+            btn('tab-' + label.toLowerCase(), label, tab === label.toLowerCase() ? 'active' : ''),
+          )
+          .join('') +
+        '</nav><section>' +
+        section +
+        '</section></div>',
     )
+  }
   if (panel === 'reset')
     return card(
       title('Start fresh?') +
@@ -193,14 +217,14 @@ export function overlay(g: Game, panel: Panel, selected = 0) {
       (save.run ? btn('classic', 'New run') : '') +
       '</header><div class="index">' +
       '<nav class="chapters">' +
-      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway', 'Pottery studio']
+      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway', 'The Kiln']
         .map(
           (label, n) =>
             `<button data-action="chapter-${n}" aria-pressed="${n === chapter}" aria-label="${label}">${num(n * 5 + 1)}–${num(n * 5 + 5)}</button>`,
         )
         .join('') +
       '</nav><strong>' +
-      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway', 'Pottery studio'][chapter] +
+      ['Cutting mat', 'Ceramics bench', 'Drafting table', 'Model railway', 'The Kiln'][chapter] +
       '</strong>' +
       levels
         .flatMap((level, j) => (Math.floor(j / 5) === chapter ? [{ level, j }] : []))

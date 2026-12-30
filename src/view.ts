@@ -52,6 +52,7 @@ export class View {
       [
         ...new Set([
           'extras',
+          ...(game.stage === 24 ? ['piece15'] : []),
           'cover' + game.stage,
           ...(game.save.hat ? ['piece' + hatPiece(game.save.hat)] : []),
           ...(game.level.pickup ? ['piece' + itemIndex[game.level.pickup[0]]] : []),
@@ -368,6 +369,7 @@ export class View {
     for (const t of game.tanks) {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
+      if (t.kind === 'king') m.whole.scale.setScalar(1.16)
       if (!t.alive) continue
       m.whole.position.set(t.x - 15, Math.sin(t.distance * 16) * 0.012, t.y - 8.5)
       m.body.rotation.y = -t.body
@@ -388,6 +390,10 @@ export class View {
       if (!img?.naturalWidth || w <= 0 || h <= 0) return
       const sx = (frame % columns) * sheetSize,
         sy = Math.floor(frame / columns) * sheetSize
+      if (name === 'king') {
+        w *= 1.16
+        h *= 1.16
+      }
       const a = units * p * w,
         b = units * p * h
       c.drawImage(img, sx, sy, sheetSize, sheetSize, x - a * 0.5, y - b * pivot, a, b)
@@ -476,49 +482,73 @@ export class View {
       w = this.fx.width,
       h = this.fx.height
     c.clearRect(0, 0, w, h)
-    for (const wheel of game.wheels) {
-      const lit = wheel.clock % 540 >= 330
-      for (const b of wheel.blocks) {
-        const a = this.screen(b, 0)
-        c.save()
-        c.translate(a.x, a.y)
-        c.scale(p, p * sin)
-        const pad = (y: number, color: string) => {
-          c.fillStyle = color
-          c.beginPath()
-          c.roundRect(-0.01, y, 1.17, 1.17, 0.19)
-          c.fill()
+    if (game.stage >= 20) {
+      c.save()
+      c.globalCompositeOperation = 'screen'
+      for (const x of [-1.74, 31.74])
+        for (const z of [3, 13.9]) {
+          const a = this.screen({ x, y: z }, 0.9)
+          const g = c.createRadialGradient(a.x, a.y, 0, a.x, a.y, p * 4.6)
+          g.addColorStop(0, '#ff9f3ff0')
+          g.addColorStop(0.3, '#ff591866')
+          g.addColorStop(1, '#dd290000')
+          c.fillStyle = g
+          c.globalAlpha = 0.89 + 0.1 * Math.sin(this.clock * 6 + z)
+          c.fillRect(a.x - p * 5, a.y - p * 5, p * 10, p * 10)
+          for (let k = 0; k < 12; k++) {
+            const f = (k * 0.734 + this.clock * 0.28) % 1
+            c.fillStyle = '#ffc46a'
+            c.globalAlpha = (1 - f) * 0.9
+            c.beginPath()
+            c.arc(a.x + Math.sin(k * 36 + f * 3) * p * 0.69, a.y + (1.4 - f * 3.8) * p, 0.033 * p, 0, 7)
+            c.fill()
+          }
         }
-        c.shadowColor = '#3c1e16a8'
-        c.shadowBlur = p * 0.25
-        c.shadowOffsetY = p * 0.14
-        pad(0, '#163556')
-        c.shadowColor = 'transparent'
-        const glaze = c.createLinearGradient(0, -0.37, 0.4, 0.8)
-        glaze.addColorStop(0, '#618dc6')
-        glaze.addColorStop(0.4, '#315c9e')
-        glaze.addColorStop(1, '#24467c')
-        c.fillStyle = glaze
+      c.restore()
+    }
+    for (const wheel of game.wheels) {
+      const a = this.screen(wheel, 0)
+      c.save()
+      c.translate(a.x, a.y)
+      c.scale(p, p * sin)
+      const arc = (
+        offset: number,
+        r: number,
+        weight: number,
+        color: string,
+        start = -0.95,
+        end = 0.95,
+      ) => {
         c.beginPath()
-        c.roundRect(-0.01, -0.38, 1.17, 1.17, 0.19)
-        c.fill()
-        c.translate(0.575, 0.19)
-        c.rotate(wheel.angle)
-        c.fillStyle = lit ? '#ffca49' : '#ffebbf'
-        c.beginPath()
-        c.moveTo(-0.21, -0.11)
-        c.lineTo(0.21, -0.11)
-        c.lineTo(0, 0.15)
-        c.fill()
+        c.arc(0, offset, r, wheel.angle + start, wheel.angle + end)
+        c.lineCap = 'round'
+        c.lineWidth = weight
+        c.strokeStyle = color
+        c.stroke()
+      }
+      for (let j = 0; j < 16; j++) {
+        const u = (j * Math.PI) / 8
+        arc(0, 3.37, 0.09, wheel.clock % 540 >= 330 ? '#ffe895' : '#b58a55', u, u + 0.115)
+      }
+      c.shadowColor = '#140e20ca'
+      c.shadowBlur = p * 0.31
+      c.shadowOffsetY = p * 0.24
+      arc(0, 2.14, 0.91, '#141932')
+      c.shadowColor = 'transparent'
+      for (let j = 1; j <= 9; j++) arc(-0.05 * j, 2.14, 0.9, j === 3 ? '#bc8735' : '#263e69')
+      arc(-0.49, 2.14, 0.89, '#edc16e')
+      arc(-0.49, 2.14, 0.78, '#456b9d')
+      arc(-0.49, 2.14, 0.62, '#294678')
+      arc(-0.49, 2.14, 0.45, '#243861')
+      for (let j = -4; j <= 4; j++) {
+        const u = wheel.angle + j * 0.21
+        c.save()
+        c.translate(2.14 * Math.cos(u), 2.14 * Math.sin(u) - 0.49)
+        c.rotate(u + 0.785)
+        c.fillStyle = j % 2 ? '#f3deb6' : '#deac50'
+        c.fillRect(-0.082, -0.082, 0.164, 0.164)
         c.restore()
       }
-    }
-    if (game.grace > 0) {
-      c.save()
-      c.textAlign = 'center'
-      c.font = '400 ' + p + 'px Block'
-      c.fillStyle = '#182841'
-      c.fillText(game.wave === 2 ? 'FINAL DUEL' : 'WAVE 2', w / 2, h * 0.2)
       c.restore()
     }
     if (game.freight) {
@@ -751,6 +781,95 @@ export class View {
         c.stroke()
       }
       c.globalAlpha = 1
+    }
+
+    if (game.wave === 2 && game.health > 0) {
+      c.save()
+      c.textAlign = 'center'
+      c.translate(w / 2, 0.76 * p)
+      c.scale(p, p)
+      c.beginPath()
+      c.roundRect(-2.22, -0.59, 4.44, 1.18, 0.48)
+      c.fillStyle = '#21192a'
+      c.fill()
+      c.lineWidth = 0.065
+      c.strokeStyle = '#f1bc66'
+      c.stroke()
+      c.font = 'bold 1.03px sans-serif'
+      c.shadowColor = '#090913'
+      c.shadowBlur = p * 0.12
+      for (let j = 0; j < 3; j++) {
+        c.fillStyle = j < game.health ? '#ffb647' : '#6b5966'
+        c.fillText('♥', (j - 1) * 1.18, 0.36)
+      }
+      c.restore()
+      c.save()
+      const boss = game.tanks[game.waveEnd]
+      const a = this.screen(boss, 1.3)
+      c.translate(a.x, a.y)
+      c.scale(p, p)
+      for (let j = 0; j < 3 - game.health; j++) {
+        c.rotate(j ? 2.5 : 0.2)
+        c.beginPath()
+        c.moveTo(-0.26, 0.12)
+        c.lineTo(-0.5, 0.24)
+        c.lineTo(-0.4, 0.34)
+        c.lineTo(-0.66, 0.5)
+        c.strokeStyle = '#ffbb54'
+        c.lineWidth = 0.055
+        c.stroke()
+      }
+      if (game.armor > 0) {
+        c.globalAlpha = game.armor / 135
+        c.fillStyle = '#ffe499'
+        c.beginPath()
+        c.arc(0, 0, 0.72, 0, 7)
+        c.fill()
+      }
+      c.restore()
+    }
+    if (game.grace > 0) {
+      const remaining = game.grace,
+        length = game.wave === 2 ? 300 : 240
+      const fade = Math.min(1, (length - remaining) / 45, remaining / 45)
+      c.save()
+      c.globalAlpha = fade
+      c.fillStyle = '#110e20a6'
+      c.fillRect(0, 0, w, h)
+      c.translate(w / 2, h / 2)
+      c.scale(p, p)
+      const ink = c.createLinearGradient(-16, 0, 16, 0)
+      ink.addColorStop(0, '#141322')
+      ink.addColorStop(0.5, '#422538')
+      ink.addColorStop(1, '#141322')
+      c.fillStyle = ink
+      c.fillRect(-18, -1.55, 36, 3.1)
+      c.fillStyle = '#d79e4e'
+      for (const sign of [-1, 1]) c.fillRect(-18 * fade, sign * 1.52, 36 * fade, 0.043)
+      c.textAlign = 'center'
+      c.fillStyle = '#ffdf9c'
+      const royal = game.wave === 2
+      for (const side of [-1, 1]) {
+        c.save()
+        c.scale(side, 1)
+        const x = royal ? 7.9 : 4.5
+        for (let j = 0; j < 3; j++) {
+          c.save()
+          c.translate(x + j * 0.56, 0)
+          c.rotate(Math.PI / 4)
+          c.fillStyle = ['#ffc366', '#c07e43', '#854930'][j]
+          c.fillRect(-0.14, -0.14, 0.28, 0.28)
+          c.restore()
+        }
+        c.restore()
+      }
+      if (royal) {
+        const crown = this.sheets.get('piece15')
+        if (crown?.naturalWidth) c.drawImage(crown, -1.73, -4.1, 3.46, 3.46)
+      }
+      c.font = '1.32px Block'
+      c.fillText(game.wave === 2 ? 'THE SOVEREIGN' : 'WAVE II', 0, 0.46)
+      c.restore()
     }
   }
 }

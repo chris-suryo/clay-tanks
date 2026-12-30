@@ -13,10 +13,54 @@ const fields = [
   'enemyShots',
 ]
 const keys = [...fields, 'mode', 'id', 'result', 'stage'].sort().join(',')
+function validDetail(r) {
+  const v = r.detail
+  if (!v || Object.keys(v).sort().join(',') !== 'boss,byType,dev,device,inCover,near,phases')
+    return false
+  const count = (n) => Number.isSafeInteger(n) && n >= 0 && n <= r.ticks
+  return (
+    typeof v.dev === 'boolean' &&
+    ['pad', 'touch', 'keys'].includes(v.device) &&
+    Array.isArray(v.phases) &&
+    v.phases.length === 3 &&
+    v.phases.every(count) &&
+    v.phases.reduce((a, b) => a + b, 0) <= r.ticks &&
+    count(v.boss) &&
+    v.boss <= (r.stage === 25 ? 3 : 0) &&
+    count(v.near) &&
+    count(v.inCover) &&
+    v.byType &&
+    typeof v.byType === 'object' &&
+    !Array.isArray(v.byType) &&
+    Object.entries(v.byType).every(
+      ([k, n]) =>
+        [
+          'brown',
+          'amber',
+          'plum',
+          'mint',
+          'red',
+          'coal',
+          'ivory',
+          'gold',
+          'guard',
+          'oracle',
+          'warden',
+          'viper',
+          'king',
+        ].includes(k) && count(n),
+    ) &&
+    Object.values(v.byType).reduce((a, b) => a + b, 0) === r.enemyShots
+  )
+}
 export function valid(r) {
   return (
     !!r &&
-    Object.keys(r).sort().join(',') === keys &&
+    Object.keys(r)
+      .filter((k) => k !== 'detail')
+      .sort()
+      .join(',') === keys &&
+    (!('detail' in r) || validDetail(r)) &&
     typeof r.id === 'string' &&
     /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.id) &&
     Number.isInteger(r.stage) &&

@@ -44,7 +44,21 @@ function readRun(r: Run): Run | null {
     Object.fromEntries(
       Object.entries(v || {}).filter(
         ([k, n]) =>
-          ['brown', 'gold', 'ivory', 'coal', 'amber', 'red', 'mint', 'plum'].includes(k) &&
+          [
+            'brown',
+            'gold',
+            'ivory',
+            'coal',
+            'amber',
+            'red',
+            'mint',
+            'plum',
+            'viper',
+            'oracle',
+            'guard',
+            'king',
+            'warden',
+          ].includes(k) &&
           Number.isInteger(n) &&
           n > 0 &&
           n < 10000,
@@ -120,6 +134,27 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
     const v = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
     let unlocked = Number.isInteger(v.unlocked) ? Math.max(1, Math.min(levels.length, v.unlocked)) : 1
     const run = readRun(v.run)
+    // Retain the chapter and hearts, but discard stale actor indices on redesigned arenas.
+    if (run && !v.kiln && [5, 10, 18, 20, 21, 22, 23, 24].includes(run.stage)) {
+      const ids = (
+        {
+          5: ['mint', 'red', 'plum', 'gold', 'amber', 'brown'],
+          10: ['red', 'amber', 'plum', 'gold', 'mint', 'ivory'],
+          18: ['red', 'mint', 'amber', 'gold', 'plum', 'ivory', 'brown'],
+          20: ['red', 'mint', 'plum', 'amber', 'gold'],
+          21: ['gold', 'amber', 'ivory', 'red', 'mint', 'plum'],
+          22: ['plum', 'mint', 'red', 'ivory', 'plum', 'coal'],
+          23: ['red', 'gold', 'plum', 'mint', 'ivory', 'amber', 'coal'],
+          24: ['red', 'mint', 'amber', 'plum', 'gold', 'ivory', 'coal'],
+        } as Record<number, string[]>
+      )[run.stage]
+      for (const id of new Set(run.dead)) {
+        const k = ids[id - 1] as keyof Counts
+        if (run.tally[k] && !--run.tally[k]!) delete run.tally[k]
+      }
+      run.dead = []
+      run.broken = []
+    }
     // Same-origin five-mission winners keep their hats and unlock the new checkpoint.
     if (v.won === true && unlocked === 5 && v.track === undefined) unlocked = 6
     if (v.won === true && unlocked === 10) unlocked = 11
@@ -169,7 +204,7 @@ export function load(storage?: Pick<Storage, 'getItem'>): Save {
 }
 export function persist(save: Save, storage?: Pick<Storage, 'setItem'>) {
   try {
-    ;(storage ?? localStorage).setItem(key, JSON.stringify({ ...save, slab: true }))
+    ;(storage ?? localStorage).setItem(key, JSON.stringify({ ...save, slab: true, kiln: true }))
     return true
   } catch {
     return false

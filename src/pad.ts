@@ -22,7 +22,7 @@ export class Pad {
       aim = stick(2)
     if (move || aim || buttons.some(Boolean)) this.active = true
     if (!p) this.active = false
-    return { move, aim, lost, pressed, fire: !!buttons[7] && !this.blocked }
+    return { move, aim, lost, pressed, fire: !!pressed[7] && !this.blocked }
   }
 }
 export function standardPad() {

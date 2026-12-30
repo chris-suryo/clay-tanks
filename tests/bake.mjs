@@ -54,10 +54,17 @@ try {
         Buffer.from(await page.evaluate((i) => window.trinket(i), j), 'base64'),
       )
   const list = process.argv.slice(2).map(Number)
-  if (!list.length || process.argv.includes('sheets') || process.argv.includes('extras'))
-    for (const kind of process.argv.includes('extras')
-      ? ['extras']
-      : ['brown', 'gold', 'coal', 'ivory', 'extras', 'blue', 'amber', 'red', 'mint', 'plum']) {
+  if (
+    !list.length ||
+    process.argv.includes('elite') ||
+    process.argv.includes('sheets') ||
+    process.argv.includes('extras')
+  )
+    for (const kind of process.argv.includes('elite')
+      ? ['viper', 'oracle', 'guard', 'warden', 'king']
+      : process.argv.includes('extras')
+        ? ['extras']
+        : ['brown', 'gold', 'coal', 'ivory', 'extras', 'blue', 'amber', 'red', 'mint', 'plum']) {
       const img = await page.evaluate((k) => window.bakeSheet(k), kind)
       await writeFile('public/plates/' + kind + '.webp', Buffer.from(img, 'base64'))
       console.log(kind)

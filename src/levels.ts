@@ -2,7 +2,20 @@
 export const W = 30,
   H = 17
 export type Biome = 'garden' | 'rain' | 'snow' | 'sand'
-export type Enemy = 'brown' | 'gold' | 'ivory' | 'coal' | 'amber' | 'red' | 'mint' | 'plum'
+export type Enemy =
+  | 'viper'
+  | 'oracle'
+  | 'warden'
+  | 'guard'
+  | 'king'
+  | 'brown'
+  | 'gold'
+  | 'ivory'
+  | 'coal'
+  | 'amber'
+  | 'red'
+  | 'mint'
+  | 'plum'
 export interface Level {
   wheels?: [number, number, number][]
   waves?: number[]
@@ -595,17 +608,15 @@ levels.push(
 )
 levels.push(
   {
-    name: 'Centering',
+    name: 'First Firing',
     biome: 'sand',
     hint: '',
     start: [3, 9],
     wheels: [[15, 8.5, 0]],
     foes: [
-      ['red', 8, 3],
-      ['mint', 23, 13],
-      ['plum', 26, 4],
-      ['amber', 18, 2],
-      ['gold', 9, 14],
+      ['viper', 9, 3],
+      ['viper', 23, 13],
+      ['oracle', 26, 4],
     ],
     blocks: [
       [6, 5, 1, 4],
@@ -623,12 +634,9 @@ levels.push(
     start: [2, 4],
     wheels: [[20, 9, 0]],
     foes: [
-      ['gold', 10, 3],
-      ['amber', 12, 14],
-      ['ivory', 25, 3],
-      ['red', 27, 11],
-      ['mint', 6, 15],
-      ['plum', 21, 15],
+      ['warden', 10, 3],
+      ['viper', 12, 14],
+      ['oracle', 26, 11],
     ],
     blocks: [
       [6, 0, 1, 3],
@@ -644,30 +652,23 @@ levels.push(
     ],
   },
   {
-    name: 'Kiln Row',
+    name: 'The Duelists',
     biome: 'sand',
     hint: '',
-    start: [2, 9],
+    start: [15, 8.5],
     foes: [
-      ['plum', 10, 3],
-      ['mint', 14, 9],
-      ['red', 7, 14],
-      ['ivory', 23, 2],
-      ['plum', 27, 14],
-      ['coal', 26, 7],
+      ['guard', 9, 2],
+      ['guard', 21, 15],
     ],
     blocks: [
-      [5, 3, 1, 8],
-      [6, 3, 2, 1],
-      [9, 7, 1, 10],
-      [10, 7, 2, 1],
-      [14, 0, 1, 6],
-      [14, 11, 1, 3],
-      [15, 13, 3, 1],
-      [19, 4, 1, 7],
-      [20, 10, 3, 1],
-      [23, 5, 4, 1],
-      [24, 11, 1, 6],
+      [5, 3, 4, 1],
+      [5, 13, 4, 1],
+      [10, 6, 1, 5],
+      [19, 6, 1, 5],
+      [21, 3, 4, 1],
+      [21, 13, 4, 1],
+      [14, 4, 2, 1],
+      [14, 12, 2, 1],
     ],
   },
   {
@@ -680,13 +681,10 @@ levels.push(
       [20, 11, 270],
     ],
     foes: [
-      ['red', 3, 3],
-      ['gold', 12, 13],
-      ['plum', 17, 3],
-      ['mint', 26, 6],
-      ['ivory', 28, 13],
-      ['amber', 23, 2],
-      ['coal', 15, 9],
+      ['guard', 3, 3],
+      ['warden', 13, 14],
+      ['viper', 26, 6],
+      ['oracle', 27, 13],
     ],
     blocks: [
       [0, 8, 5, 1],
@@ -704,27 +702,43 @@ levels.push(
     hint: '',
     start: [3, 8.5],
     wheels: [[15, 8.5, 0]],
-    waves: [3, 6, 7],
+    waves: [3, 5, 6],
     foes: [
-      ['red', 9, 3],
-      ['mint', 21, 14],
-      ['amber', 26, 7],
-      ['plum', 21, 3],
-      ['gold', 10, 14],
-      ['ivory', 27, 12],
-      ['coal', 27, 8.5],
+      ['viper', 9, 3],
+      ['warden', 21, 14],
+      ['oracle', 26, 7],
+      ['guard', 20, 3],
+      ['guard', 18, 14],
+      ['king', 27, 8.5],
     ],
     blocks: [
       [6, 3, 1, 4],
       [6, 10, 1, 4],
-      [7, 6, 3, 1],
-      [7, 10, 3, 1],
+      [7, 6, 3, 1, 1],
+      [7, 10, 3, 1, 1],
       [13, 3, 4, 1],
       [13, 13, 4, 1],
-      [20, 6, 3, 1],
-      [20, 10, 3, 1],
+      [20, 6, 3, 1, 1],
+      [20, 10, 3, 1, 1],
       [23, 3, 1, 4],
       [23, 10, 1, 4],
     ],
   },
 )
+
+// Introduce complete specialists one at a time alongside familiar opponents.
+levels[5].foes = [
+  ['viper', 8, 2],
+  ['amber', 26.25, 9.714285714285714],
+]
+levels[10].foes = [
+  ['oracle', 9, 2],
+  ['red', 11, 14],
+  ['warden', 22, 2],
+]
+levels[18].foes = [
+  ['guard', 4, 14],
+  ['mint', 13, 3],
+  ['warden', 21, 9],
+  ['plum', 27, 8],
+]

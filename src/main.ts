@@ -43,8 +43,9 @@ if (!view.renderer) settings.quality = 'fast'
 const game = new Game(settings, save)
 const input = idle(),
   keys = new Set<string>()
-let pointer: { x: number; y: number } | undefined,
-  held = false
+let pointer: { x: number; y: number } | undefined
+let tab = 'audio'
+let pendingTouch: typeof pointer
 let panel: Panel = 'main',
   scene = -2,
   lastPhase = '',
@@ -62,7 +63,7 @@ const touch = new TouchControls(
   playing,
   () => {
     const aim = touch.aim((x, y) => view.world(x, y))
-    if (aim) input.aim = aim
+    if (aim) pendingTouch = aim
     pointer = undefined
     input.fire = true
     sound.wake()
@@ -74,7 +75,8 @@ function resetInput() {
   pointer = undefined
   keys.clear()
   input.x = input.y = 0
-  held = input.fire = input.mine = input.detonate = false
+  pendingTouch = undefined
+  input.fire = input.mine = input.detonate = false
   pad.blocked = true
   acc = 0
 }
@@ -146,7 +148,7 @@ function refresh() {
   lastPhase = game.phase
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
-  ui.innerHTML = overlay(game, panel, selected)
+  ui.innerHTML = overlay(game, panel, selected, tab)
   if (panel === 'lab') pairing()
   ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   updateStart()
@@ -199,6 +201,14 @@ function action(a: string) {
   if (a !== 'next') sound.play('press')
   if (a !== 'screen') auto = count = 0
   switch (a) {
+    case 'developer': {
+      if (game.phase !== 'menu') return
+      const url = new URL(location.href)
+      if (devMode) url.searchParams.delete('dev')
+      else url.searchParams.set('dev', '1')
+      location.replace(url)
+      return
+    }
     case 'lab':
       panel = 'lab'
       break
@@ -213,7 +223,7 @@ function action(a: string) {
       download()
       return
     case 'erase':
-      clearLog()
+      if (!devMode) clearLog()
       game.paired = false
       break
     case 'garage':
@@ -254,6 +264,9 @@ function action(a: string) {
       panel = 'choose'
       break
     case 'settings':
+      tab = panel === 'lab' || panel === 'reset' ? 'advanced' : 'audio'
+      panel = a
+      break
     case 'reset':
     case 'leave':
     case 'restart':
@@ -341,7 +354,7 @@ function action(a: string) {
       break
     case 'quality':
       if (!view.renderer || view.renderer.getContext().isContextLost()) {
-        say('Fine mode requires WebGL 2. Fast mode is active.')
+        say('Quality requires WebGL 2. Performance is active.')
         return
       }
       settings.quality = settings.quality === 'fine' ? 'fast' : 'fine'
@@ -356,7 +369,7 @@ function action(a: string) {
       ).catch(() => say('Fullscreen unavailable in this window.'))
       return
     case 'confirmReset':
-      clearLog()
+      if (!devMode) clearLog()
       game.paired = false
       Object.assign(settings, initial)
       if (devMode) settings.unlocked = levels.length
@@ -368,6 +381,12 @@ function action(a: string) {
       say('Local progress and settings cleared.')
       break
     default:
+      if (a.startsWith('tab-')) {
+        tab = a.slice(4)
+        refresh()
+        ui.querySelector<HTMLButtonElement>('[data-action="' + a + '"]')?.focus({ preventScroll: true })
+        return
+      }
       if (a.startsWith('chapter-')) {
         const first = Number(a.slice(8)) * 5
         selected = Math.max(first, Math.min(first + 4, game.practiceLimit - 1))
@@ -434,7 +453,7 @@ view.renderer?.domElement.addEventListener('webglcontextlost', (e) => {
   settings.quality = 'fast'
   resize()
   if (panel === 'settings') refresh()
-  say('Graphics interrupted. Switched to Fast.')
+  say('Graphics interrupted. Switched to Performance.')
 })
 window.addEventListener('blur', blur)
 document.addEventListener('visibilitychange', () => {
@@ -492,12 +511,14 @@ window.addEventListener('keydown', (e) => {
       'ArrowDown',
       'ArrowLeft',
       'ArrowRight',
+      'KeyF',
       'KeyE',
       'Space',
     ].includes(e.code)
   ) {
     e.preventDefault()
     keys.add(e.code)
+    if (e.code === 'KeyF' && !e.repeat) input.fire = true
     if (e.code === 'KeyE' && !e.repeat) input.detonate = true
     if (e.code === 'Space' && !e.repeat) input.mine = true
   }
@@ -518,13 +539,10 @@ field.addEventListener('pointerdown', (e) => {
   ) {
     e.preventDefault()
     aim(e)
-    held = input.fire = true
+    input.fire = true
     sound.wake()
   }
 })
-window.addEventListener('pointerup', () => (held = false))
-window.addEventListener('pointercancel', () => (held = false))
-field.addEventListener('pointerleave', () => (held = false))
 field.addEventListener('contextmenu', (e) => e.preventDefault())
 const pressed = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
 function padMenu(button: boolean[]) {
@@ -590,6 +608,7 @@ function frame(now: number) {
       } else padMenu(controller.pressed)
     }
   }
+  sound.themeFor(game.phase === 'menu' ? -1 : game.stage, game.wave)
   const dt = Math.min(0.12, Math.max(0, (now - last) / 1000))
   last = now
   if (!document.hidden && ready) {
@@ -633,12 +652,18 @@ function frame(now: number) {
     if (touchAim) input.aim = touchAim
     else if (pointer) input.aim = view.world(pointer.x, pointer.y)
     view.stickAim = !!(pad.active && !pointer && !touchAim)
+    if (controller.fire) input.fire = true
     acc += dt
     while (acc >= STEP && playing()) {
-      if (controller.fire) input.fire = true
+      if (pendingTouch) input.aim = pendingTouch
+      if (input.fire || input.x || input.y || input.mine)
+        game.device = pendingTouch || touch.left || touchAim ? 'touch' : pad.active ? 'pad' : 'keys'
+      const wave = game.wave
       game.step(input)
+      if (game.wave !== wave) sound.play('go')
       acc -= STEP
-      input.fire = held
+      input.fire = false
+      pendingTouch = undefined
       input.mine = input.detonate = false
     }
     updateHUD()
@@ -702,6 +727,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
         elapsed: game.elapsed,
         frames,
         tanks: game.tanks,
+        fired: game.stats.shots,
         shots: game.shots,
         mines: game.mines,
         ready,

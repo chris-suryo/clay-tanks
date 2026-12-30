@@ -878,9 +878,7 @@ body {
   gap: 0.7cqw;
   padding-block: 1.25cqw;
 }
-.card:has(#musicVolume) .option button {
-  min-height: 3.96cqw;
-}
+
 .card:has(table) {
   gap: 0.6cqw;
 }
@@ -1220,13 +1218,7 @@ body {
   mask-image: none;
 }
 .crossing {
-  background: repeating-linear-gradient(
-    0deg,
-    #9d623d,
-    #bf8956 0.3cqw,
-    #b5794c 5cqw,
-    #875437 5.1cqw
-  );
+  background: repeating-linear-gradient(0deg, #9d623d, #bf8956 0.3cqw, #b5794c 5cqw, #875437 5.1cqw);
   transform-origin: left center;
 }
 
@@ -1250,8 +1242,8 @@ body {
   left: 100cqw;
   width: 20cqw;
   height: 100%;
-  background: repeating-linear-gradient(90deg, #49230666 0 0.4cqw, transparent 0.4cqw 0.74cqw)
-    center / 100% 4cqw no-repeat;
+  background: repeating-linear-gradient(90deg, #49230666 0 0.4cqw, transparent 0.4cqw 0.74cqw) center /
+    100% 4cqw no-repeat;
   mask-image: none;
 }
 .bridge:after,
@@ -1397,4 +1389,182 @@ body {
 #missions .tile {
   height: 5.75cqw;
   font-size: 1.85cqw;
+}
+
+/* Keep the full vertical scorecard and its action visible through the finale. */
+.tally:has(span:nth-child(10)) span {
+  height: 1.93cqw;
+  font-size: 1.64cqw;
+}
+.tally:has(span:nth-child(10)) i {
+  transform: scale(0.73);
+}
+
+.count {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.count strong {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.card:has(.prefs) {
+  width: min(94cqw, 850px);
+  max-width: 96cqw;
+  padding: clamp(8px, 2cqw, 24px);
+  animation: none;
+}
+.prefs {
+  display: grid;
+  grid-template-columns: 27% 1fr;
+  width: 100%;
+  gap: clamp(6px, 1.7cqw, 20px);
+  font-size: clamp(14px, 2.15cqw, 22px);
+}
+.prefs header {
+  display: flex;
+  grid-column: span 2;
+  align-items: center;
+  justify-content: space-between;
+}
+.prefs header h1 {
+  font-size: clamp(20px, 3.8cqw, 40px);
+}
+.prefs nav,
+.prefs section {
+  display: grid;
+  gap: clamp(3px, 0.95cqw, 12px);
+}
+.prefs section {
+  align-content: center;
+  background: #fff9ea;
+  border-radius: 1.3cqw;
+  padding: 0 4%;
+  min-width: 0;
+}
+.prefs .option,
+.prefs .controls {
+  font-size: inherit;
+  gap: 1cqw;
+}
+.prefs .option {
+  min-height: 48px;
+  text-align: left;
+}
+.prefs .option + .option {
+  border-top: 1px solid #d8bb94;
+}
+.prefs small {
+  display: block;
+  font-size: 0.83em;
+  color: #824623;
+}
+.prefs input[type='range'] {
+  width: 44%;
+  height: 44px;
+  accent-color: #ad421a;
+  min-width: 0;
+}
+.card .prefs button,
+.card .prefs .option button {
+  min-height: clamp(44px, 5.5cqw, 62px);
+  font-size: clamp(12px, 1.9cqw, 20px);
+  padding: 0 1.2cqw;
+  min-width: 4.4em;
+  box-shadow: 0 2px var(--ink);
+  border-width: 2px;
+}
+.prefs nav button:not(.active) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.prefs nav button.active {
+  background: #17263d;
+  color: #fff2d3;
+}
+.prefs button[aria-checked='true'] {
+  background: #216755;
+  color: white;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #field.playing {
+    overflow: visible;
+  }
+  #hud {
+    --room: max(0px, (100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 100cqw)/2);
+    left: calc(-1 * var(--room));
+    width: calc(100% + 2 * var(--room));
+  }
+  #hud .left {
+    left: 5px;
+  }
+  #hud .right {
+    right: 5px;
+  }
+  #hud button[data-action='pause'] {
+    width: 44px;
+    height: 44px;
+  }
+  #hud .clay {
+    font-size: max(12px, 1.65cqw);
+    min-height: 26px;
+  }
+  #hud #drop,
+  #hud #remote:not([hidden]) {
+    right: 4px;
+    width: max(48px, 7cqw);
+    min-height: 44px;
+    font-size: max(12px, 1.7cqw);
+  }
+  #hud #remote:not([hidden]) {
+    bottom: max(55px, 8cqw);
+  }
+  .count button {
+    min-height: 44px;
+    font-size: max(13px, 2cqw);
+  }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  .card:has(.prefs) {
+    padding: 5px 8px;
+  }
+  .prefs {
+    gap: 3px;
+  }
+  .prefs nav {
+    gap: 2px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  #bench .garage {
+    min-height: max(34px, 5.2cqw);
+    font-size: max(12px, 1.6cqw);
+  }
+  #missions .chapters button {
+    white-space: nowrap;
+    font-size: 1.52cqw;
+    min-height: max(32px, 5cqw);
+  }
+  #missions header button,
+  #missions footer button,
+  .card .actions button,
+  .card .stack button {
+    min-height: max(36px, 5.5cqw);
+    font-size: max(13px, 1.85cqw);
+  }
+  #missions .tile {
+    font-size: max(12px, 1.85cqw);
+    height: 6.1cqw;
+  }
+  #missions .index {
+    gap: 0.55cqw;
+  }
+  #missions .index strong {
+    margin: 0.18cqw 0;
+  }
 }

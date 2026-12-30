@@ -78,6 +78,7 @@ try {
       assert.ok(at >= tick && at < tape.ticks)
       await frame(at - tick)
       tick = at
+      if (i === 24 && at % 175 === 0) await screen('duel-' + at)
       await drive(dx, dy)
       if (mine) await p.keyboard.press('Space')
       if (fire) await p.mouse.click(x, y)

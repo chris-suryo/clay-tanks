@@ -24,7 +24,7 @@ export class TouchControls {
         const rect = document.getElementById('stick')!.getBoundingClientRect()
         const axis =
           Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) <
-            Math.max(70, innerHeight * 0.21) && !this.left
+          Math.max(70, innerHeight * 0.21)
             ? 'left'
             : 'right'
         if (this[axis]) return
@@ -35,6 +35,7 @@ export class TouchControls {
         node.style.left = e.clientX + 'px'
         node.style.top = e.clientY + 'px'
         this.field.setPointerCapture(e.pointerId)
+        if (axis === 'right') this.fire()
       },
       { passive: false },
     )
@@ -50,7 +51,6 @@ export class TouchControls {
       const stick = this.match(e)
       if (!stick) return
       this.update(stick, e)
-      if (stick === this.right && this.playing()) this.fire()
       this.drop(stick)
     })
     for (const event of ['pointercancel', 'lostpointercapture'] as const)

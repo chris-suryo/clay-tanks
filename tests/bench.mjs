@@ -66,7 +66,7 @@ try {
       })
       for (const mode of ['fast', 'fine']) {
         if (mode === 'fine')
-          for (const a of ['pause', 'leave', 'menu', 'settings', 'quality', 'back'])
+          for (const a of ['pause', 'leave', 'menu', 'settings', 'tab-display', 'quality', 'back'])
             await p.locator('[data-action=' + a + ']').click()
         const load = await p.evaluate(async () => {
           const t = performance.now()
