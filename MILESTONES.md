@@ -32,3 +32,13 @@ Quality mode previously drew the freight cars on top of the tank canvas. They no
 - npm run replay checks full Classic with timed browser input and a fresh profile. Recheck real phone touch and Xbox hardware before claiming physical-device results.
 - Rollback target 45764754bed566414d712d31a4e7e6f04fc3340b. Do not include any private run files in git.
 - Browser gate passed through all 25, victory and 25 unlocked after reload. Scripted clears were 12.10 s at 4 and 23.72 s at 25.
+
+## Production and first v1.5 layout screen
+
+v1.4.3 Alpha 710a24db50847a78ac4a2c654fed16bd745202d2 verified READY on clay-tanks.vercel.app. Signed-out Chromium phone emulation with older Continue save passed safe viewport, Settings, Dev isolation, centered countdown and three taps on press. No sync request. Previous main 45764754bed566414d712d31a4e7e6f04fc3340b.
+
+Initial mechanical triage only. All 25 stage starts checked for pellet line of sight and static walkable space at 0.25-unit spacing using the simulation tank radius. Ignored moving props for the space check. No stage began with more than two unobstructed lines to the player. Reachable area alone does not establish that a shortcut saves time.
+
+- 03 and 10 gained only 16 and 14 grid cells when cracked cover was removed. Check whether the opening is actually tank-width and worth spending a mine. Compare with 08, where one initial open sightline and seven opponents yielded a 22-second scripted route.
+- 23 starts with both opponents exposed. A precise script cleared in 3.65 seconds, but only 7 of 14 initial simulated attempts won. Check the opening before changing Guard behavior. Contrast 25 with no open starting sightline and a 23.72-second winning script.
+- Still pending: visual and traversal pass, test new encounter ideas separately, Field Guide, records, presentation and audio work. No v1.5 player-facing changes released.
