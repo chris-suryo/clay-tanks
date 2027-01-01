@@ -1,0 +1,12 @@
+import {chromium} from 'playwright'
+const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--enable-unsafe-swiftshader']})
+const p=await b.newPage({ignoreHTTPSErrors:true,viewport:{width:852,height:393},hasTouch:true})
+p.on('pageerror',e=>console.log(e.message))
+p.on('response',r=>{if(r.status()>=400)console.log(r.status(),r.url())})
+await p.goto((process.argv[2]||'http://localhost:4899')+'/?practice=16')
+await p.waitForTimeout(1200)
+console.log((await p.innerText('body')).slice(0,160))
+await p.getByText('Start',{exact:true}).first().tap({timeout:3000})
+await p.waitForTimeout(3400)
+await p.screenshot({path:'/tmp/s16.png'})
+await b.close()
