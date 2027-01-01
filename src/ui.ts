@@ -1,7 +1,6 @@
 import { ranking, checkpointFree } from './records'
 import { guide } from './guide'
 import { hatPiece, devMode } from './save'
-import { standardPad } from './pad'
 import { table, sharing, privateLab, hosted } from './lab'
 import { type Game } from './game'
 import { available, milestones } from './save'
@@ -15,18 +14,36 @@ const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
   '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
-const controls = (twin: boolean) =>
-  standardPad()
-    ? '<div class="controls"><span>Drive / aim</span><span>Left / right stick</span><span>Fire</span><span>RT</span><span>Mine / pop</span><span>LB / RB</span><span>Pause</span><span>Menu</span></div>'
-    : matchMedia('(pointer: coarse)').matches
-      ? '<div class="controls"><span>Move</span><span>Drag the left stick</span><span>Fire</span><span>' +
-        (twin ? 'Drag and hold to aim & fire' : 'Tap the target') +
-        '</span><span>' +
-        (twin ? 'Stop' : 'Aim') +
-        '</span><span>' +
-        (twin ? 'Release or return to center' : 'Drag after firing') +
-        '</span><span>Drop mine</span><span>Mine · Pop to trigger</span></div>'
-      : '<div class="controls"><span>Move</span><span><kbd>WASD</kbd> or <kbd>Arrows</kbd></span><span>Aim & fire</span><span>Mouse + click or F</span><span>Drop mine</span><span><kbd>Space</kbd> · <kbd>E</kbd> to trigger</span><span>Pause</span><span><kbd>Esc</kbd></span></div>'
+export type Device = 'keys' | 'pad' | 'touch'
+const kbd = (s: string) => '<kbd>' + s + '</kbd>'
+export const controls = (twin: boolean, device: Device) => {
+  const rows =
+    device === 'pad'
+      ? [
+          ['Drive', 'Left stick'],
+          ['Aim', 'Right stick'],
+          ['Fire', 'RT'],
+          ['Mine', 'LB drops · RB pops'],
+          ['Pause', 'Menu'],
+        ]
+      : device === 'touch'
+        ? [
+            ['Drive', 'Drag the left stick'],
+            ['Fire', twin ? 'Drag and hold to aim & fire' : 'Tap the target'],
+            twin ? ['Stop', 'Let go or center it'] : ['Aim', 'Hold and drag'],
+            ['Mine', 'Mine drops · Pop sets it off'],
+          ]
+        : [
+            ['Drive', kbd('WASD') + ' or ' + kbd('Arrows')],
+            ['Aim', 'Mouse'],
+            ['Fire', 'Click or ' + kbd('F')],
+            ['Mine', kbd('Space') + ' drops · ' + kbd('E') + ' pops'],
+            ['Pause', kbd('Esc')],
+          ]
+  return (
+    '<div class="controls">' + rows.flat().map((text) => '<span>' + text + '</span>').join('') + '</div>'
+  )
+}
 export const hats = [
   'None',
   'Top hat',
@@ -51,8 +68,11 @@ const card = (content: string) =>
 const row = (...content: string[]) => '<div class="row actions">' + content.join('') + '</div>'
 const title = (s: string) => '<h1>' + s + '</h1>'
 const note = (s: string) => '<p>' + s + '</p>'
+// A briefing with a tip waits for the player instead of starting itself.
+const tip = (s: string) => '<p class="tip">' + s + '</p>'
+const count = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's')
 const back = btn('back', 'Back')
-export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
+export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys') {
   const classic = g.mode === 'classic',
     save = g.save
   const stage =
@@ -68,7 +88,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
               ? 'Model railway'
               : 'The Kiln'
       : 'Practice') +
-    ' &nbsp;·&nbsp; Stage ' +
+    ' &nbsp;·&nbsp; Mission ' +
     num(g.stage + 1) +
     '</h2>'
   const tally = Object.entries(g.tally)
@@ -114,12 +134,12 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
     return card(title('Records') +
       '<div class="records"><label for="nickname">Initials or name</label><input id="nickname" maxlength="12" autocomplete="off" value="' + save.nickname + '">' +
       '<p>Ranked by missions cleared, then fewest deaths.</p><div class="record-list">' +
-      (runs.length ? runs.slice(0,10).map((r,i) => '<div><b>' + (i+1) + ' · ' + r.name + '</b><span>' + r.progress + '/25 · ' + r.deaths + (r.deaths === 1 ? ' death' : ' deaths') + ' · ' + r.checkpoints + ' checkpoints · ' + clock(r.ticks) + ' · ' + ({ongoing:'ongoing',gameover:'game over',abandoned:'ended',complete:'complete'}[r.outcome]) + '</span></div>').join('') : '<p>No complete-history runs yet.</p>') +
+      (runs.length ? runs.slice(0,10).map((r,i) => '<div><b>' + (i+1) + ' · ' + r.name + '</b><span>' + r.progress + '/25 · ' + count(r.deaths, 'death') + ' · ' + count(r.checkpoints, 'checkpoint') + ' · ' + clock(r.ticks) + ' · ' + ({ongoing:'ongoing',gameover:'game over',abandoned:'ended',complete:'complete'}[r.outcome]) + '</span></div>').join('') : '<p>No runs yet. Play Classic to set one.</p>') +
       '</div><p>Fastest clear · ' + (fastest ? fastest.name + ' · ' + clock(fastest.ticks) : '—') + '</p>' +
       '<p>Perfect · ' + (complete.some(r=>r.deaths===0) ? 'Earned' : '—') + ' &nbsp; · &nbsp; Checkpoint-free · ' + (complete.some(r=>r.checkpoints===0) ? 'Earned' : '—') + '</p>' +
-      (save.run && !save.run.stats?.history ? '<p>Current campaign has incomplete history. Start a new Classic run to qualify.</p>' : '') +
-      (save.records.some(r => !r.history) ? '<p>Some older runs have incomplete history and are excluded.</p>' : '') +
-      '<p>Time is active play, rounded down to seconds. Local to this device · Classic only</p></div>' + hot('settings','Back'))
+      (save.run && !save.run.stats?.history ? '<p>Your current run won’t be ranked. It was left mid-mission or started on an older version.</p>' : '') +
+      (save.records.some(r => !r.history) ? '<p>Runs left mid-mission and some older ones aren’t ranked.</p>' : '') +
+      '<p>The clock stops while you’re paused. Saved on this device only.</p></div>' + hot('settings','Back'))
   }
   if (panel === 'guide')
     return card(
@@ -127,7 +147,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         '<div class="guide-list">' + guide.map((entry) =>
           save.encountered.includes(entry.id)
             ? '<article><span class="guide-tank" aria-hidden="true" style="--tank:url(/plates/' + entry.id + '.webp)"></span><div><strong>' + entry.name + '</strong> <span class="guide-role">' + entry.label + '</span>' + (entry.specialist ? ' <span class="guide-specialist">Specialist</span>' : '') + '<p>' + entry.role + '</p>' + (entry.mark ? '<p class="guide-mark">Look for: ' + entry.mark + '</p>' : '') + '</div></article>'
-            : '<article class="locked"><span>?</span><div><strong>Unknown tank</strong><p>Encounter to unlock</p></div></article>',
+            : '<article class="locked"><span>?</span><div><strong>Unknown tank</strong><p>Meet one to fill this in</p></div></article>',
         ).join('') + '</div>' + hot('back', 'Back'),
     )
   if (panel === 'garage')
@@ -140,13 +160,15 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         '</b></div>' +
         btn('paint', 'Paint · ' + finishes[save.paint]) +
         btn('hat', 'Topper · ' + hats[save.hat]) +
-        (nextHat >= 0 ? note('Clear ' + num(milestones[nextHat]) + ' for ' + hats[nextHat]) : '') +
+        (nextHat >= 0 ? note('Clear mission ' + num(milestones[nextHat]) + ' to unlock: ' + hats[nextHat]) : '') +
         hot('back', 'Done'),
     )
   if (panel === 'lab')
     return card(
       title('Playtest') +
+        '<div class="log">' +
         table() +
+        '</div>' +
         note(
           hosted
             ? sharing
@@ -180,7 +202,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
               ? '<div class="option">Touch' +
                 btn('touch-mode', save.twin ? 'Twin stick' : 'Tap to fire') +
                 '</div>'
-              : '') + controls(save.twin)
+              : '') + controls(save.twin, device)
           : tab === 'display'
             ? '<div class="option"><span>Graphics<small>' +
               (save.quality === 'fine' ? 'More visual detail' : 'Smoother frame rate') +
@@ -221,7 +243,10 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         '</header><nav>' +
         ['Audio', 'Controls', 'Display', 'Advanced']
           .map((label) =>
-            btn('tab-' + label.toLowerCase(), label, tab === label.toLowerCase() ? 'active' : ''),
+            btn('tab-' + label.toLowerCase(), label, tab === label.toLowerCase() ? 'active' : '').replace(
+              '<button',
+              '<button aria-pressed="' + (tab === label.toLowerCase()) + '"',
+            ),
           )
           .join('') +
         '</nav><section>' +
@@ -231,25 +256,28 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
   }
   if (panel === 'reset')
     return card(
-      title('Start fresh?') +
-        note('Clear unlocked stages and reset settings<br>on this browser?') +
-        row(btn('settings', 'Cancel'), hot('confirmReset', 'Clear data')),
+      title('Erase everything?') +
+        note('Your run, unlocked missions, toppers, Field Guide,<br>records and settings will be cleared.') +
+        row(hot('settings', 'Cancel'), btn('confirmReset', 'Clear data')),
     )
   if (panel === 'fresh')
     return card(
-      title('New campaign?') +
-        note('Replace your saved run? Your hats and Practice stages stay.') +
-        row(back, hot('fresh', 'Start over')),
+      title('Start a new run?') +
+        note('This replaces your saved run. Toppers and unlocked missions stay.') +
+        row(hot('back', 'Back'), btn('fresh', 'Start over')),
     )
   if (panel === 'leave' || panel === 'restart')
     return card(
-      title(panel === 'leave' ? 'Leave Classic?' : 'Restart from Stage 01?') +
+      title(panel === 'leave' ? 'Leave Classic?' : 'Restart from mission 01?') +
         note(
           panel === 'leave'
-            ? 'Continue from the start of this attempt.'
+            ? 'You’ll come back to the start of this mission.' +
+                (g.runStats?.history ? '<br>Leaving mid-mission drops this run from Records.' : '')
             : 'Your current checkpoint will be lost.',
         ) +
-        row(back, hot(panel === 'leave' ? 'menu' : 'again', panel === 'leave' ? 'Leave' : 'Restart')),
+        (panel === 'leave'
+          ? row(back, hot('menu', 'Leave'))
+          : row(hot('back', 'Back'), btn('again', 'Restart'))),
     )
   if (panel === 'choose') {
     const i = selected,
@@ -321,7 +349,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       toy('amber') +
       '<nav id="home" class="stack">' +
       (save.run
-        ? hot('continue', save.run.lives ? 'Continue' : 'Checkpoint')
+        ? hot('continue', save.run.lives ? 'Continue' : 'Checkpoint · ' + num(Math.floor(save.run.stage / 5) * 5 + 1))
         : hot('classic', 'Classic')) +
       btn('choose', 'Missions') +
       btn('settings', 'Settings') +
@@ -338,8 +366,8 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         '<div class="stack">' +
         hot('pause', 'Resume') +
         btn('settings', 'Settings') +
-        btn(classic ? 'restart' : 'again', classic ? 'Restart Classic' : 'Retry stage') +
-        btn(classic ? 'leave' : 'choose', classic ? 'Main menu' : 'Stages') +
+        btn(classic ? 'restart' : 'again', classic ? 'Restart Classic' : 'Retry mission') +
+        btn(classic ? 'leave' : 'choose', classic ? 'Main menu' : 'Missions') +
         '</div>',
     )
   if (g.phase === 'brief')
@@ -354,12 +382,16 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
             g.waveEnd +
             ' ' +
             (g.active.length === 2 && g.waveEnd === g.tanks.length - 1 ? 'enemy' : 'enemies') +
-            (classic ? ' · ' + g.lives + ' lives' : ''),
+            (classic ? ' · ' + (g.lives === 1 ? 'last life' : g.lives + ' lives') : ''),
         ) +
-        (g.stage === 0 && !(g.save.learned & 1) ? '<hr>' + controls(save.twin) : '') +
-        (g.stage === 2 && !(save.learned & 4) ? note('Mines break cracked clay.') : '') +
-        (g.stage === 18 && !(save.learned & (1 << 18)) ? note(g.level.hint) : '') +
-        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Start')),
+        (g.stage === 0 && !(g.save.learned & 1)
+          ? tip('Squash every tank. Shots bounce once. Mines go off on their own, so drive clear.') +
+            '<hr>' +
+            controls(save.twin, device)
+          : '') +
+        (g.stage === 2 && !(save.learned & 4) ? tip('Mines break cracked clay.') : '') +
+        (g.stage === 18 && !(save.learned & (1 << 18)) ? tip(g.level.hint) : '') +
+        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Missions'), hot('next', 'Start')),
     )
   const hearts = note(g.lives === 1 ? 'One life left' : g.lives + ' lives left')
   if (g.phase === 'hit')
@@ -367,7 +399,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       stage +
         title('Squashed!') +
         (classic ? hearts : '') +
-        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'), hot('next', 'Retry')),
+        row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Missions'), hot('next', 'Retry')),
     )
   if (g.phase === 'clear')
     return card(
@@ -381,8 +413,8 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
             '<strong>+1 LIFE</strong></div>'
           : '') +
         row(
-          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Stages'),
-          hot('next', classic ? 'Next stage' : 'Replay'),
+          btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Missions'),
+          hot('next', classic ? 'Next mission' : 'Replay'),
         ),
     )
   if (g.phase === 'over')
@@ -392,7 +424,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
         totals +
         row(
           btn('menu', 'Main menu'),
-          btn('next', 'Try again'),
+          btn('classic', 'New run'),
           hot('continue', 'Checkpoint · ' + num(Math.floor(g.stage / 5) * 5 + 1)),
         ),
     )
@@ -410,19 +442,19 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
 export function hud(g: Game) {
   const classic = g.mode === 'classic'
   const lives = classic
-    ? '<span class="clay" aria-label="' +
-      g.lives +
-      ' lives">' +
+    ? '<span class="clay" role="img" aria-label="' +
+      (g.lives === 1 ? '1 life' : g.lives + ' lives') +
+      '">' +
       Array.from({ length: g.lives }, (_, i) => heart.replaceAll('red', 'heart' + i)).join('') +
       '</span>'
     : ''
   return (
     '<div class="left"><span class="clay">' +
-    (classic ? 'Stage ' : 'Practice ') +
+    (classic ? 'Mission ' : 'Practice ') +
     num(g.stage + 1) +
     '</span>' +
     lives +
-    '</div><div class="right"><span class="clay ammo" title="Shots and mines available"><i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
+    '</div><div class="right"><span class="clay ammo" role="img" aria-label="Shots and mines left" title="Shots and mines left"><i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
     '<span id="power"></span>' +
     '<button id="drop" data-action="mine">Mine</button><button hidden id="remote" data-action="detonate">Pop</button>'
   )

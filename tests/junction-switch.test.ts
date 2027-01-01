@@ -66,3 +66,25 @@ test('the chosen route brings the train through different tactical lanes', () =>
   assert.ok(upper.cars[0].y < 5)
   assert.ok(Math.abs(lower.cars[0].x - upper.cars[0].x) < 0.01)
 })
+
+test('two quick shells set the signal once; a later shot sets it back', () => {
+  const g = new Game({...initial, unlocked:25})
+  g.start('practice',18); g.next()
+  const hit = () => g.contacts({x:junctionSwitch.x,y:junctionSwitch.y,vx:1,vy:0,owner:0,bounces:1,gone:false,armed:true,age:1})
+  hit(); g.tick += 10; hit()
+  assert.equal(g.freight!.branch,1)
+  g.tick += 36; hit()
+  assert.equal(g.freight!.branch,0)
+})
+
+test('a car that rolls onto a shell stops it', () => {
+  const g = new Game({...initial, unlocked:25})
+  g.start('practice',18); g.next()
+  for (const t of g.tanks.slice(1)) t.cool = 99
+  for (let i=0;i<120;i++) g.step({x:0,y:0,aim:{x:0,y:0},fire:false,mine:false})
+  const box = g.freight!.boxes.find(b => !b.gone && b.w > 0.5 && b.x > 1)!
+  const s = {x:box.x+box.w/2,y:box.y+box.h/2,vx:0.01,vy:0,owner:1,bounces:1,gone:false,armed:true,age:1}
+  g.shots = [s]
+  g.step({x:0,y:0,aim:{x:0,y:0},fire:false,mine:false})
+  assert.ok(s.gone)
+})

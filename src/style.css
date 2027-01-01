@@ -1342,9 +1342,12 @@ body {
   touch-action: pan-y;
 }
 #ui button:focus-visible,
-#ui input:focus-visible {
-  outline: solid 0.36cqw #2fa6ff;
-  outline-offset: -0.43cqw;
+#ui input:focus-visible,
+#field.pad #ui button:focus,
+#field.pad #ui input:focus {
+  outline: solid max(2px, 0.3cqw) #fff8e2;
+  outline-offset: 0;
+  box-shadow: 0 0 0 max(4px, 0.66cqw) var(--ink) !important;
 }
 #hud #remote {
   display: none;
@@ -1724,3 +1727,26 @@ body {
 .guide-list .guide-tank { background-image: var(--tank), var(--tank); background-position: 0 28.57143%, 0 0; background-size: 1600% auto; background-repeat: no-repeat; }
 
 .guide-list { grid-auto-rows: max-content; }
+.card:has(.log) { width: min(72cqw, 850px); height: 88%; max-height: 88%; box-sizing: border-box; gap: .6cqw; }
+.shade:has(.log) { grid-template-rows: minmax(0, 1fr); }
+.card:has(.log) > :not(.log) { flex: none; }
+.log { overflow-y: auto; min-height: 0; width: 100%; flex: 1 1 auto; }
+#field:has(.log), .log { touch-action: pan-y; }
+.card .tip { max-width: 34em; text-wrap: balance; }
+@media (pointer: coarse) and (orientation: landscape) {
+  .card .actions button,
+  .card .stack button,
+  .card > button,
+  .records input { min-height: 44px; }
+  .card h2,
+  .card p,
+  .card .controls,
+  .tally,
+  .sample + button,
+  .sample + button + button { font-size: max(12px, 1.6cqw); }
+  #missions .chapters button { min-height: max(40px, 5cqw); font: 800 max(12px, 1.7cqw) Outfit; letter-spacing: -.03em; }
+  #missions .chapters { gap: 3px; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #bench #home { gap: .85cqw; }
+}

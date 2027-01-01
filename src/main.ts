@@ -8,7 +8,7 @@ import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
 import { available, load, persist, initial } from './save'
-import { filters, overlay, hud, type Panel } from './ui'
+import { controls, filters, overlay, hud, type Device, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
 const pad = new Pad()
@@ -25,7 +25,7 @@ function say(s: string) {
   notice = window.setTimeout(() => (el('notice').textContent = ''), 3400)
 }
 function save() {
-  if (!persist(settings)) say('Storage unavailable. Changes last for this tab.')
+  if (!persist(settings)) say('Can’t save in this browser. Progress lasts until you close the tab.')
 }
 function setup() {
   try {
@@ -48,6 +48,10 @@ const input = idle(),
   keys = new Set<string>()
 let pointer: { x: number; y: number } | undefined
 let tab = 'audio'
+let device: Device = coarse.matches ? 'touch' : 'keys',
+  screen = '',
+  opened = '',
+  origin: Panel = 'main'
 // One entry per deliberate press. A tap also keeps its own target.
 const presses: { aim?: typeof pointer }[] = []
 let panel: Panel = 'main',
@@ -99,6 +103,7 @@ function updateStart() {
   if (!button) return
   button.disabled = !ready && !loadFailed
   button.textContent = ready ? 'Start' : loadFailed ? 'Retry loading' : 'Loading…'
+  if (device === 'pad' && !ui.contains(document.activeElement)) focusDefault()
 }
 async function plate(id: number, serial: number) {
   ready = loadFailed = false
@@ -137,8 +142,26 @@ window.addEventListener('storage', (e) => {
   if (!e.key || e.key.startsWith('clay.private.optin')) void checkAccess()
 })
 void checkAccess()
+// Show the controls the player last touched, not whatever is plugged in.
+function using(next: Device) {
+  if (device === next) return
+  device = next
+  field.classList.toggle('pad', next === 'pad')
+  const list = ui.querySelector('.controls')
+  if (list) list.outerHTML = controls(settings.twin, device)
+}
+function focusDefault() {
+  const pick = (s: string) => ui.querySelector<HTMLElement>(s + ':not(:disabled)')
+  const target =
+    (game.phase === 'menu' && panel === 'main' && opened && pick('[data-action="' + opened + '"]')) ||
+    pick('.prefs nav .active') ||
+    pick('.tile[aria-pressed=true]') ||
+    pick('.hot')
+  target?.focus({ preventScroll: true })
+}
 function refresh() {
   resetInput()
+  const focused = ui.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined
   const menu = game.phase === 'menu',
     id = menu ? -1 : game.serial
   if (id !== scene) {
@@ -156,10 +179,16 @@ function refresh() {
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
   field.classList.toggle('twin', settings.twin)
-  ui.innerHTML = overlay(game, panel, selected, tab)
+  ui.innerHTML = overlay(game, panel, selected, tab, device)
   if (panel === 'lab') pairing()
   ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   updateStart()
+  // Redrawing a screen must not lose the player's place on it.
+  const now = [game.phase, game.paused, panel, game.serial].join()
+  const same = now === screen && focused?.dataset.action
+  screen = now
+  if (same) ui.querySelector<HTMLElement>('[data-action="' + same + '"]')?.focus({ preventScroll: true })
+  if ((focused || device === 'pad') && !ui.contains(document.activeElement)) focusDefault()
   status.innerHTML = playing() ? hud(game) : ''
   if (playing()) updateHUD()
 }
@@ -210,6 +239,7 @@ function action(a: string) {
   if (a !== 'pause') sound.resume()
   if (a !== 'next') sound.play('press')
   if (a !== 'screen') auto = count = 0
+  if (game.phase === 'menu' && panel === 'main') opened = a
   switch (a) {
     case 'developer': {
       if (game.phase !== 'menu') return
@@ -266,6 +296,7 @@ function action(a: string) {
       break
     case 'classic':
       if (settings.run) {
+        origin = panel
         panel = 'fresh'
         break
       }
@@ -289,7 +320,7 @@ function action(a: string) {
       panel = a
       break
     case 'back':
-      panel = 'main'
+      panel = panel === 'fresh' ? origin : 'main'
       break
     case 'menu':
       game.menu()
@@ -318,14 +349,14 @@ function action(a: string) {
           field.append(slide)
           slide.onclick = () => {
             slide.remove()
-            auto = Math.min(auto, 1.4)
+            if (auto) auto = Math.min(auto, 1.4)
           }
           slide.onanimationend = (event) => {
             if (event.target === slide) slide.remove()
           }
           setTimeout(() => slide.remove(), 3800)
         }
-        auto = crossing ? 4.9 : 1.65
+        auto = ui.querySelector('.tip') ? 0 : crossing ? 4.9 : 1.65
         return
       }
       if (game.phase === 'brief') {
@@ -375,7 +406,7 @@ function action(a: string) {
       break
     case 'quality':
       if (!view.renderer || view.renderer.getContext().isContextLost()) {
-        say('Quality requires WebGL 2. Performance is active.')
+        say('This browser can’t run Quality. Staying on Performance.')
         return
       }
       settings.quality = settings.quality === 'fine' ? 'fast' : 'fine'
@@ -533,7 +564,13 @@ window.addEventListener('blur', blur)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) blur()
 })
+ui.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement
+  if (t.id === 'nickname') t.value = settings.nickname
+})
+window.addEventListener('pointerdown', (e) => using(e.pointerType === 'touch' ? 'touch' : 'keys'), true)
 window.addEventListener('keydown', (e) => {
+  if (e.isTrusted) using('keys')
   if (e.altKey || e.metaKey || e.ctrlKey) return
   if (e.code === 'Escape' && !e.repeat) {
     e.preventDefault()
@@ -542,9 +579,10 @@ window.addEventListener('keydown', (e) => {
       refresh()
       return
     }
-    if (panel !== 'main') action(panel === 'reset' || panel === 'records' ? 'settings' : 'back')
-    else if (game.phase === 'brief') action(game.mode === 'practice' ? 'choose' : 'menu')
-    else pause()
+    if (panel !== 'main') action(/reset|records|lab/.test(panel) ? 'settings' : 'back')
+    else if (/brief|hit|clear|over|victory/.test(game.phase)) {
+      if (!delay) action(game.mode === 'practice' ? 'choose' : 'menu')
+    } else pause()
     return
   }
   if (
@@ -571,7 +609,7 @@ window.addEventListener('keydown', (e) => {
         action('skip')
         return
       }
-      action(game.paused ? 'pause' : 'next')
+      action(game.paused ? 'pause' : game.phase === 'over' ? 'continue' : 'next')
     }
     return
   }
@@ -671,6 +709,11 @@ function padMenu(button: boolean[]) {
 function frame(now: number) {
   const controller = pad.read()
   if (!document.hidden && document.hasFocus()) {
+    if (controller.used) using('pad')
+    if (controller.lost) {
+      using(coarse.matches ? 'touch' : 'keys')
+      say('Controller disconnected.')
+    }
     if (controller.lost && playing()) pause()
     else {
       if (playing()) {

@@ -54,7 +54,7 @@ try {
   await p.getByText('Mission clear!', { exact: true }).waitFor()
   await p.waitForTimeout(350)
   await snap('Result')
-  await p.getByText('Stage 02', { exact: true }).waitFor()
+  await p.getByText('Mission 02', { exact: true }).waitFor()
   await click('pause')
   await click('leave')
   await click('menu')

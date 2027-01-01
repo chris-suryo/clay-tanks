@@ -8,14 +8,14 @@ export const guide: GuideEntry[] = [
   { id: 'red', name: 'Red', label: 'Attacker', role: 'Mobile. Presses the attack.', mark: 'Two turret stripes' },
   { id: 'mint', name: 'Purple', label: 'Dodge tank', role: 'Mobile. Dodges and fires.', mark: 'Turret spot and corner tabs' },
   { id: 'plum', name: 'Green', label: 'Bank sentry', role: 'Stationary. Banks shots off cover.', mark: 'Turret ring' },
-  { id: 'gold', name: 'Yellow', label: 'Mine layer', role: 'Mobile. Can place mines.' },
+  { id: 'gold', name: 'Yellow', label: 'Mine layer', role: 'Mobile. Lays mines.' },
   { id: 'ivory', name: 'Ivory', label: 'Fast-shot sentry', role: 'Stationary. Fires fast shots.', mark: 'Turret spot' },
-  { id: 'coal', name: 'Charcoal', label: 'Mine layer', role: 'Mobile. Can place mines.', mark: 'Turret spot' },
-  { id: 'viper', name: 'Viper', label: 'Fast attacker', role: 'Fast moving attacker.', mark: 'Pale angled turret stripes', specialist: true },
+  { id: 'coal', name: 'Charcoal', label: 'Mine layer', role: 'Mobile. Lays mines.', mark: 'Turret spot' },
+  { id: 'viper', name: 'Viper', label: 'Fast attacker', role: 'Quick. Presses the attack.', mark: 'Pale angled turret stripes', specialist: true },
   { id: 'oracle', name: 'Oracle', label: 'Bank specialist', role: 'Banks fast shots.', mark: 'Angled stripes and turret ring', specialist: true },
-  { id: 'warden', name: 'Warden', label: 'Mine specialist', role: 'Mobile. Can place mines.', mark: 'Angled stripes and turret ring', specialist: true },
-  { id: 'guard', name: 'Guard', label: 'Evasive attacker', role: 'Quick attacker that can evade shots.', mark: 'Angled stripes and barrel band', specialist: true },
-  { id: 'king', name: 'Sovereign', label: 'Boss · 3 hearts', role: 'Elite opponent with three hearts.', mark: 'Crown and barrel band', specialist: true },
+  { id: 'warden', name: 'Warden', label: 'Mine specialist', role: 'Mobile. Lays mines.', mark: 'Angled stripes and turret ring', specialist: true },
+  { id: 'guard', name: 'Guard', label: 'Evasive attacker', role: 'Quick. Attacks and dodges.', mark: 'Angled stripes and barrel band', specialist: true },
+  { id: 'king', name: 'Sovereign', label: 'Boss · 3 hearts', role: 'Three hearts. Hit it three times.', mark: 'Crown and barrel band', specialist: true },
 ]
 export const enemyIds = new Set(guide.map(({ id }) => id))
 export function encounters(value: unknown): Enemy[] {

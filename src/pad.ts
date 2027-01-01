@@ -27,9 +27,10 @@ export class Pad {
     }
     const move = stick(0, true),
       aim = stick(2)
-    if (move || aim || buttons.some(Boolean)) this.active = true
+    const used = !!(move || aim || buttons.some(Boolean))
+    if (used) this.active = true
     if (!p) this.active = false
-    return { move, aim, lost, pressed, held: buttons, fire: !!pressed[7] && !this.blocked }
+    return { move, aim, lost, used, pressed, held: buttons, fire: !!pressed[7] && !this.blocked }
   }
 }
 

@@ -1,0 +1,152 @@
+// Menu safety and focus with a simulated controller, keyboard and touch in Chromium.
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { existsSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const server = await preview({ preview: { host: '127.0.0.1', port: 5921 } })
+const b = await chromium.launch({
+  executablePath:
+    process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+  args: ['--enable-unsafe-swiftshader', '--disable-gpu'],
+})
+const url = server.resolvedUrls.local[0] + '?qa=1'
+const key = 'clay-tanks.five.v1'
+try {
+  {
+    const p = await b.newPage({ viewport: { width: 1280, height: 720 } })
+    p.setDefaultTimeout(9000)
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.addInitScript(() => {
+      window.pad = {
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      }
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] })
+    })
+    await p.goto(url)
+    await p.waitForFunction(() => window.qa?.state().ready)
+    const tick = () =>
+      p.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      )
+    const press = async (i) => {
+      for (const v of [true, false]) {
+        await p.evaluate(([i, v]) => (window.pad.buttons[i].pressed = v), [i, v])
+        await tick()
+      }
+    }
+    const focus = () => p.evaluate(() => document.activeElement?.dataset?.action)
+    const go = async (action) => {
+      for (let i = 0; i < 16 && (await focus()) !== action; i++) await press(13)
+      assert.equal(await focus(), action)
+      await press(0)
+    }
+    const title = () => p.locator('h1').first().innerText()
+    // Repeated A stays on the same option instead of falling back to Done.
+    await go('garage')
+    await go('paint')
+    await press(0)
+    await press(0)
+    assert.equal(await title(), 'Customize')
+    assert.equal(await p.evaluate(() => qa.state().save.paint), 3)
+    await press(1)
+    assert.equal(await focus(), 'garage')
+    // A double press on Reset data must land on Cancel.
+    await p.evaluate(() => (qa.state().save.unlocked = 9))
+    await go('settings')
+    await go('tab-advanced')
+    await go('reset')
+    assert.equal(await title(), 'Erase everything?')
+    assert.equal(await focus(), 'settings')
+    await press(0)
+    assert.equal(await p.evaluate(() => qa.state().save.unlocked), 9)
+    await press(1)
+    // Instructions follow the input in use, and the card survives the change.
+    await go('classic')
+    await p.waitForSelector('[data-action=next]:enabled')
+    assert.match(await p.locator('.controls').innerText(), /Left stick/)
+    await p.mouse.click(5, 5)
+    assert.match(await p.locator('.controls').innerText(), /WASD/)
+    await press(12)
+    assert.match(await p.locator('.controls').innerText(), /Left stick/)
+    await p.evaluate(() => (window.pad = null))
+    await p.waitForFunction(() => /WASD/.test(document.querySelector('.controls')?.innerText))
+    await p.getByText('Controller disconnected.').waitFor()
+    // Lose every life. New run asks first and Escape leaves the result screens.
+    await p.evaluate(() => qa.stage(7))
+    for (let i = 0; i < 3; i++) {
+      await p.waitForFunction(() => qa.state().ready)
+      if (i) await p.click('[data-action=next]')
+      await p.click('[data-action=next]')
+      await p.click('[data-action=skip]')
+      await p.waitForFunction(() => qa.state().phase === 'play')
+      await p.evaluate(() => qa.end(false))
+      await p.waitForFunction(() => qa.state().phase !== 'play' && !qa.state().delay)
+    }
+    assert.equal(await title(), 'Game over')
+    await p.click('[data-action=classic]')
+    assert.equal(await title(), 'Start a new run?')
+    await p.keyboard.press('Escape')
+    assert.equal(await title(), 'Game over')
+    await p.keyboard.press('Escape')
+    assert.equal(await p.locator('#home .hot').innerText(), 'Checkpoint · 06')
+    // Back returns to the screen that opened the question.
+    await p.click('[data-action=choose]')
+    await p.click('[data-action=classic]')
+    await p.click('[data-action=back]')
+    assert.ok(await p.locator('#missions').count())
+    assert.deepEqual(errors, [])
+    console.log('PASS controller focus, safe defaults, live instructions, game over, back')
+    await p.close()
+  }
+  for (const [width, height] of [
+    [852, 393],
+    [568, 320],
+  ]) {
+    const p = await b.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true })
+    p.setDefaultTimeout(9000)
+    await p.goto(url)
+    await p.waitForFunction(() => window.qa?.state().ready)
+    const tap = (a) => p.locator('[data-action=' + a + ']').tap()
+    await tap('settings')
+    await tap('tab-advanced')
+    await tap('lab')
+    await p.waitForTimeout(400) // card entrance
+    const back = await p.locator('.card [data-action=settings]').boundingBox()
+    assert.ok(back.y + back.height <= height && back.height >= 44)
+    assert.ok(await p.locator('.log').evaluate((e) => e.scrollHeight > e.clientHeight))
+    await tap('settings')
+    await tap('back')
+    await tap('choose')
+    const gap = await p.evaluate(
+      () =>
+        document.querySelector('.print').getBoundingClientRect().left -
+        document.querySelector('[data-action=chapter-4]').getBoundingClientRect().right,
+    )
+    assert.ok(gap >= 0, 'chapter tabs overlap the preview')
+    await tap('back')
+    // A briefing with a tip waits to be read.
+    await p.evaluate((k) => localStorage.removeItem(k), key)
+    await p.evaluate(() => qa.stage(1))
+    await p.waitForFunction(() => qa.state().ready)
+    await tap('next')
+    await tap('skip')
+    await p.waitForFunction(() => qa.state().phase === 'play')
+    await p.evaluate(() => qa.end(true))
+    await p.waitForFunction(() => qa.state().phase === 'clear' && !qa.state().delay)
+    await tap('next')
+    await p.waitForFunction(() => qa.state().ready)
+    await p.waitForTimeout(2600)
+    assert.equal(await p.locator('.tip').innerText(), 'Mines break cracked clay.')
+    assert.equal(await p.evaluate(() => qa.state().phase), 'brief')
+    assert.equal(await p.locator('.count').count(), 0)
+    console.log('PASS touch', width, height, 'playtest scroll, chapter tabs, tip waits')
+    await p.close()
+  }
+} finally {
+  await b.close()
+  server.httpServer.close()
+}

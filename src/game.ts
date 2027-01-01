@@ -167,6 +167,7 @@ export class Game {
       }
   }
   freight?: Freight
+  switched = -36
   tick = 0
   elapsed = 0
   bonus = false
@@ -288,6 +289,7 @@ export class Game {
     this.paused = false
     this.serial++
     this.tick = this.elapsed = this.mineCool = 0
+    this.switched = -36
     this.events = []
     this.shots = []
     this.mines = []
@@ -467,7 +469,11 @@ export class Game {
         return
       }
     if (s.owner === 0 && s.armed && this.freight?.line === 'junction' && d(s, junctionSwitch) < junctionSwitch.radius + S) {
-      this.freight.switchRoute()
+      // A quick second shell should not undo the first.
+      if (this.tick - this.switched >= 36) {
+        this.freight.switchRoute()
+        this.switched = this.tick
+      }
       s.gone = true
       this.emit('pop', s)
     }
@@ -772,6 +778,11 @@ export class Game {
       if (!s.gone) {
         s.age += STEP
         this.travel(s, STEP)
+        // A car can roll onto a shell between its own steps.
+        if (!s.gone && this.freight?.boxes.some((b) => !b.gone && distWall(s, b) <= 0)) {
+          s.gone = true
+          this.emit('pop', s)
+        }
       }
     for (const m of this.mines)
       if (!m.gone) {

@@ -2,12 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game'
 import { initial } from '../src/save'
-import { move, R } from '../src/physics'
+import { move, R, type Wall } from '../src/physics'
 
-test('Black Guard mine shortcut blocks intact and permits a tank after blast', () => {
+for (const [name, stage, find] of [
+  ['The Citadel', 4, (w: Wall) => w.soft && w.h > w.w && w.x < 15],
+  ['Black Guard', 9, (w: Wall) => w.soft && Math.abs(w.x - 17.25) < 0.01],
+] as const)
+test(name + ' mine shortcut blocks intact and permits a tank after blast', () => {
   const g = new Game({ ...initial, unlocked: 10 })
-  g.start('practice', 9)
-  const seam = g.walls.find(w => w.soft && Math.abs(w.x - 17.25) < 0.01)!
+  g.start('practice', stage)
+  const seam = g.walls.find(find)!
   assert.ok(seam && seam.h > 2 * R)
   const y = seam.y + seam.h / 2
   const attempt = () => {

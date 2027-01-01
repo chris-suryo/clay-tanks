@@ -72,7 +72,7 @@ try {
     await tap('Start')
     await frame(288)
     await screen('stage-' + n)
-    assert.equal(await p.locator('#hud .left .clay').first().innerText(), 'Stage ' + n)
+    assert.equal(await p.locator('#hud .left .clay').first().innerText(), 'Mission ' + n)
     let tick = 0,
       lastShot = -25
     for (const [at, dx, dy, x, y, press, mine] of tape.actions) {
@@ -97,7 +97,7 @@ try {
     const result = await p.locator('h1').allTextContents()
     console.log(n, tape.name, tape.ticks, 'ticks', (tape.ticks / 120).toFixed(2) + 's', result)
     assert.deepEqual(result, [i === tapes.length - 1 ? 'All clear!' : 'Mission clear!'])
-    if (i < tapes.length - 1) await tap('Next stage')
+    if (i < tapes.length - 1) await tap('Next mission')
   }
   await screen('victory')
   await tap('Main menu')
