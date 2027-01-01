@@ -48,7 +48,8 @@ const input = idle(),
   keys = new Set<string>()
 let pointer: { x: number; y: number } | undefined
 let tab = 'audio'
-let pendingTouch: typeof pointer
+// One entry per deliberate press. A tap also keeps its own target.
+const presses: { aim?: typeof pointer }[] = []
 let panel: Panel = 'main',
   scene = -2,
   lastPhase = '',
@@ -70,10 +71,8 @@ const touch = new TouchControls(
       sound.wake()
       return
     }
-    const aim = touch.aim((x, y) => view.world(x, y))
-    if (aim) pendingTouch = aim
+    presses.push({ aim: touch.aim((x, y) => view.world(x, y)) })
     pointer = undefined
-    input.fire = true
     sound.wake()
   },
   () => blur(),
@@ -83,7 +82,7 @@ function resetInput() {
   pointer = undefined
   keys.clear()
   input.x = input.y = 0
-  pendingTouch = undefined
+  presses.length = 0
   input.fire = input.mine = input.detonate = false
   pad.blocked = true
   acc = 0
@@ -176,7 +175,7 @@ function updateHUD() {
   if (remote) remote.hidden = !game.mines.some((m) => !m.enemy && m.ttl <= 3.35)
   const n = 5 - game.shots.filter((s) => !s.owner).length
   status.classList.toggle('slots-full', n === 0)
-  if (coarse.matches) status.classList.toggle('recharging', game.player.cool > 0)
+  if (coarse.matches) status.classList.toggle('recharging', settings.twin && game.player.cool > 0)
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
@@ -281,7 +280,7 @@ function action(a: string) {
       panel = 'choose'
       break
     case 'settings':
-      tab = panel === 'lab' || panel === 'reset' ? 'advanced' : 'audio'
+      tab = panel === 'lab' || panel === 'reset' || panel === 'records' ? 'advanced' : 'audio'
       panel = a
       break
     case 'reset':
@@ -543,7 +542,7 @@ window.addEventListener('keydown', (e) => {
       refresh()
       return
     }
-    if (panel !== 'main') action(panel === 'reset' ? 'settings' : 'back')
+    if (panel !== 'main') action(panel === 'reset' || panel === 'records' ? 'settings' : 'back')
     else if (game.phase === 'brief') action(game.mode === 'practice' ? 'choose' : 'menu')
     else pause()
     return
@@ -593,7 +592,7 @@ window.addEventListener('keydown', (e) => {
   ) {
     e.preventDefault()
     keys.add(e.code)
-    if (e.code === 'KeyF' && !e.repeat) input.fire = true
+    if (e.code === 'KeyF' && !e.repeat) presses.push({})
     if (e.code === 'KeyE' && !e.repeat) input.detonate = true
     if (e.code === 'Space' && !e.repeat) input.mine = true
   }
@@ -614,7 +613,7 @@ field.addEventListener('pointerdown', (e) => {
   ) {
     e.preventDefault()
     aim(e)
-    input.fire = true
+    presses.push({})
     sound.wake()
   }
 })
@@ -741,22 +740,23 @@ function frame(now: number) {
     if (touchAim) input.aim = touchAim
     else if (pointer) input.aim = view.world(pointer.x, pointer.y)
     view.stickAim = !!stick || !!(pad.active && !pointer && !touchAim)
-    if (controller.fire) input.fire = true
+    if (controller.fire) presses.push({})
     acc += dt
     while (acc >= STEP && playing()) {
       if (stick) {
         input.aim = { x: game.player.x + stick.dx, y: game.player.y + stick.dy / sin }
-        input.fire = true
       }
-      if (pendingTouch) input.aim = pendingTouch
+      const press = presses.shift()
+      input.fire = !!(press || stick)
+      input.hold = !press
+      if (press?.aim) input.aim = press.aim
       if (input.fire || input.x || input.y || input.mine)
-        game.device = pendingTouch || touch.left || touchAim ? 'touch' : pad.active ? 'pad' : 'keys'
+        game.device = press?.aim || touch.left || touchAim ? 'touch' : pad.active ? 'pad' : 'keys'
       const wave = game.wave
       game.step(input)
       if (game.wave !== wave) sound.play('go')
       acc -= STEP
       input.fire = false
-      pendingTouch = undefined
       input.mine = input.detonate = false
     }
     updateHUD()

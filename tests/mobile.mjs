@@ -87,7 +87,8 @@ try {
       document.querySelectorAll('.thumb.drag').length,
     ]),
   )
-  assert.deepEqual([first, other, quick, again], [1, 2, 2, 3])
+  // Steering stays held while every separate tap fires, with no cooldown between them.
+  assert.deepEqual([first, other, quick, again], [1, 2, 3, 4])
   await touch('touchEnd')
   // A standalone-sized viewport and persisted page events, not a real OS installation.
   const manifest = await p.evaluate(async () => await (await fetch('./app.webmanifest')).json())

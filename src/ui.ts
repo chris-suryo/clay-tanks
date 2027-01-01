@@ -119,7 +119,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       '<p>Perfect · ' + (complete.some(r=>r.deaths===0) ? 'Earned' : '—') + ' &nbsp; · &nbsp; Checkpoint-free · ' + (complete.some(r=>r.checkpoints===0) ? 'Earned' : '—') + '</p>' +
       (save.run && !save.run.stats?.history ? '<p>Current campaign has incomplete history. Start a new Classic run to qualify.</p>' : '') +
       (save.records.some(r => !r.history) ? '<p>Some older runs have incomplete history and are excluded.</p>' : '') +
-      '<p>Time is active play, rounded down to seconds. Local to this device · Classic only</p></div>' + hot('back','Back'))
+      '<p>Time is active play, rounded down to seconds. Local to this device · Classic only</p></div>' + hot('settings','Back'))
   }
   if (panel === 'guide')
     return card(
@@ -194,7 +194,9 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
                   '</div>'
                 : '')
             : (g.phase === 'menu'
-                ? '<div class="option"><span>Developer mode<small>All missions · separate save</small></span>' +
+                ? '<div class="option"><span>Records<small>Classic runs on this device</small></span>' +
+                  btn('records', 'View') +
+                  '</div><div class="option"><span>Developer mode<small>All missions · separate save</small></span>' +
                   toggle('developer', devMode, 'Developer mode') +
                   '</div>'
                 : '') +
@@ -324,7 +326,6 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio') {
       btn('choose', 'Missions') +
       btn('settings', 'Settings') +
       btn('guide', 'Field Guide') +
-      btn('records', 'Records') +
       '</nav>' +
       btn('garage', 'Customize', 'garage') +
       '</div>'

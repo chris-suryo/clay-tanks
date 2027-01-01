@@ -21,6 +21,14 @@ test('analog deadzone, proportional motion and trigger edges', () => {
   pad.read()
   buttons[7].pressed = true
   assert.equal(pad.read().fire, true)
+  // An analog trigger hovering at the press point is one press until released.
+  Object.assign(buttons[7], {pressed: false, value: 0})
+  pad.read()
+  const pulls = [0.3, 0.46, 0.44, 0.47, 0.2, 0.46, 0.05, 0.46].map(value => {
+    buttons[7].value = value
+    return pad.read().fire
+  })
+  assert.deepEqual(pulls, [false, true, false, false, false, false, false, true])
   device.connected = false
   assert.equal(pad.read().lost, true)
 })

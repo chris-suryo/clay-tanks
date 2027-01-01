@@ -1708,8 +1708,6 @@ body {
 .guide-list { min-height: 0; width: 100%; flex: 1 1 auto; align-content: start; }
 .shade:has(.guide-list) { grid-template-rows: minmax(0, 1fr); }
 #field:has(.guide-list), .guide-list { touch-action: pan-y; }
-#home:has([data-action=records]) { gap: .18cqw; }
-#home:has([data-action=records]) button { height: 3.8cqw; font-size: 1.8cqw; }
 .shade:has(.records) { grid-template-rows: minmax(0, 1fr); }
 .card:has(.records) { width: min(72cqw, 850px); height: 88%; max-height: 88%; box-sizing: border-box; gap: .4cqw; }
 .card:has(.records) > h1, .card:has(.records) > button { flex: none; }

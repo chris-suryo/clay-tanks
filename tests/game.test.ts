@@ -120,9 +120,49 @@ test('friendly shots and midair interception', () => {
 test('holding fire obeys cooldown and five active shots', () => {
   const g = play()
   g.walls = []
-  advance(g, 1.12, { ...idle(), fire: true, aim: { x: 19, y: 9.4 } })
+  advance(g, 1.12, { ...idle(), fire: true, hold: true, aim: { x: 19, y: 9.4 } })
   assert.equal(g.shots.length, 5)
   assert.equal(g.events.filter((e) => e.type === 'fire').length, 5)
+  const h = play()
+  h.walls = []
+  advance(h, 0.2, { ...idle(), fire: true, hold: true, aim: { x: 19, y: 9.4 } })
+  assert.equal(h.shots.length, 1)
+})
+test('each press fires at once up to five, then again as soon as a slot opens', () => {
+  const g = play()
+  g.walls = []
+  for (const t of g.tanks.slice(1)) Object.assign(t, { x: 28, y: 15, cool: 99 })
+  const press = { ...idle(), x: 1, fire: true, aim: { x: 29, y: g.player.y } }
+  for (let n = 1; n <= 5; n++) {
+    g.step(press)
+    assert.equal(g.stats.shots, n)
+  }
+  // Driving forward behind the shells must not cancel them at the muzzle.
+  g.step(press)
+  assert.equal(g.stats.shots, 5)
+  advance(g, 0.4, { ...press, fire: false })
+  assert.equal(g.shots.length, 5)
+  assert.ok(!g.events.some((e) => e.type === 'pop'))
+  // A press at the cap is not queued for later.
+  g.shots[0].gone = true
+  g.step({ ...press, fire: false })
+  assert.equal(g.stats.shots, 5)
+  g.step(press)
+  assert.equal(g.stats.shots, 6)
+})
+test('a rebounding player shell still intercepts an outbound one', () => {
+  const g = play()
+  const a = shot(8, 2, 5, 0),
+    b = { ...shot(9, 2, -5, 0), turned: true }
+  g.shots = [a, b]
+  g.travel(a, 0.2)
+  assert.ok(a.gone && b.gone)
+  // A kiln wheel can drag an older outbound shell back to the muzzle.
+  const c = shot(8, 2, 5, 0),
+    e = { ...shot(8.3, 2, 0, 5), age: 0.21 }
+  g.shots = [c, e]
+  g.travel(c, 0.05)
+  assert.ok(c.gone && e.gone)
 })
 test('mine fuse, proximity, chain reaction and breakable material', () => {
   const g = play()

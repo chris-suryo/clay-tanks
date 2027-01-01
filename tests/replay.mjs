@@ -73,13 +73,20 @@ try {
     await frame(288)
     await screen('stage-' + n)
     assert.equal(await p.locator('#hud .left .clay').first().innerText(), 'Stage ' + n)
-    let tick = 0
-    for (const [at, dx, dy, x, y, fire, mine] of tape.actions) {
+    let tick = 0,
+      lastShot = -25
+    for (const [at, dx, dy, x, y, press, mine] of tape.actions) {
       assert.ok(at >= tick && at < tape.ticks)
       await frame(at - tick)
       tick = at
       if (i === 24 && at % 175 === 0) await screen('duel-' + at)
       await drive(dx, dy)
+      // The tape was recorded when the game ignored presses within 25 ticks of a
+      // shot or with five in flight. Now every press counts, so this player
+      // keeps that rhythm by watching the ammunition lamps.
+      const fire =
+        press && at - lastShot >= 25 && (await p.locator('#hud .ammo i:nth-child(-n+5):not(.empty)').count())
+      if (fire) lastShot = at
       if (mine) await p.keyboard.press('Space')
       if (fire) await p.mouse.click(x, y)
       else await p.mouse.move(x, y)

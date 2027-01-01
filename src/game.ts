@@ -22,6 +22,8 @@ import {
 import { type Save, initial } from './save'
 export const STEP = 1 / 120
 export const MINE_BLAST = 3.1
+// Seconds between shots in sustained twin-stick fire.
+const CADENCE = 0.205
 export type Kind = 'blue' | Enemy
 export type Tank = Point & {
   commit?: number
@@ -51,6 +53,7 @@ export type Shot = Point & {
   gone: boolean
   armed: boolean
   age: number
+  turned?: boolean
 }
 export type Mine = Point & { owner?: number; enemy?: boolean; ttl: number; gone: boolean }
 export type FX = Point & {
@@ -65,6 +68,8 @@ export type Input = {
   y: number
   aim: Point
   fire: boolean
+  // Sustained twin-stick fire keeps a cadence. Individual presses do not.
+  hold?: boolean
   mine: boolean
 }
 export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'victory'
@@ -387,7 +392,7 @@ export class Game {
     } else this.stats.shots++
     this.shots.push(s)
     t.recoil = 1
-    t.cool = k === 'blue' ? 0.205 : specs[k].delay * (k === 'king' ? 0.45 + 0.1 * this.health : 0.76)
+    t.cool = k === 'blue' ? CADENCE : specs[k].delay * (k === 'king' ? 0.45 + 0.1 * this.health : 0.76)
     this.travel(s, 0.99 / speed)
     this.emit('fire', s, k, t.aim)
   }
@@ -421,7 +426,7 @@ export class Game {
         return
       }
       s.bounces--
-      s.armed = true
+      s.armed = s.turned = true
       this.emit('bounce', s)
       if (hit.normal) {
         const dot = s.vx * hit.normal.x + s.vy * hit.normal.y
@@ -436,10 +441,15 @@ export class Game {
       this.contacts(s)
     }
   }
+  // Quick presses leave the barrel close together. Those outbound player shells
+  // must not cancel each other until one of them has rebounded.
+  volley(a: Shot, b: Shot) {
+    return !a.owner && !b.owner && !a.turned && !b.turned && Math.abs(a.age - b.age) < CADENCE
+  }
   contacts(s: Shot) {
     if (!s.armed && d(s, this.tanks[s.owner]) > R + S) s.armed = true
     for (const o of this.shots)
-      if (o !== s && !o.gone && d(o, s) < S * 2) {
+      if (o !== s && !o.gone && d(o, s) < S * 2 && !this.volley(o, s)) {
         o.gone = s.gone = true
         this.emit('pop', s)
         return
@@ -751,7 +761,11 @@ export class Game {
       this.mineCool = 0.68
       this.emit('place', p)
     }
-    if (input.fire && p.cool <= 0 && this.shots.filter((s) => s.owner === 0 && !s.gone).length < 5)
+    if (
+      input.fire &&
+      (!input.hold || p.cool <= 0) &&
+      this.shots.filter((s) => s.owner === 0 && !s.gone).length < 5
+    )
       this.shoot(p)
     for (const t of this.tanks) if (t.alive && p.alive && t !== p) this.ai(t)
     for (const s of this.shots)

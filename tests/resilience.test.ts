@@ -49,6 +49,7 @@ test('reload twice at all 25 Classic briefings without duplicating hearts, score
           x,
           y,
           fire: !!fire,
+          hold: true, // The tape was recorded with the 205 ms cadence.
           mine: !!mine,
           aim: {
             x: 15 + ((mx - 640) * 35.6) / 1280,

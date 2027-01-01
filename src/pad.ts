@@ -8,7 +8,13 @@ export class Pad {
     const p = standardPad()
     const lost = this.connected && !p && this.active
     this.connected = !!p
-    const buttons = p ? Array.from(p.buttons, (b) => b.pressed || b.value > 0.45) : []
+    // RT stays down until nearly released so an analog wobble is not a second press.
+    const buttons = p
+      ? Array.from(
+          p.buttons,
+          (b, i) => b.pressed || b.value > (i === 7 && this.previous[7] ? 0.08 : 0.45),
+        )
+      : []
     const pressed = buttons.map((v, i) => v && !this.previous[i])
     this.previous = buttons
     if (!buttons[7]) this.blocked = false
