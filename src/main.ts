@@ -4,12 +4,13 @@ import { sin } from './lens'
 import { Pad, Joiner, MenuStick, unsupportedPad } from './pad'
 import { Seat } from './seats'
 import { loadCoop, saveCoop, coopKey } from './coop'
+import { arenas, arenaFor, seconds } from './battle'
 import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { available, load, persist, initial, finish, key as saveKey } from './save'
+import { available, load, persist, initial, key as saveKey } from './save'
 import { controls, art, overlay, hud, type Device, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
@@ -52,6 +53,7 @@ const game = new Game(settings, save)
 game.coop = loadCoop()
 // Empty when one person plays. They can use every device at once, as before.
 let seats: Seat[] = []
+const lobby = { battle: false, teams: false, arena: -1 }
 const joiner = new Joiner()
 const input = idle(),
   keys = new Set<string>()
@@ -144,7 +146,11 @@ async function plate(id: number, serial: number) {
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
   // Fetch the likely next mission while this screen is up.
-  view.warm(id < 0 ? (settings.run?.stage ?? 0) : id + 1, settings, id < 0 ? 1 : game.crew)
+  view.warm(
+    id < 0 ? (settings.run?.stage ?? 0) : game.battle ? arenaFor(game.battle, game.battle.round + 1).stage : id + 1,
+    settings,
+    id < 0 ? undefined : game.players.map((t) => game.paint(t.seat)),
+  )
 }
 let selected = 0
 async function checkAccess() {
@@ -208,7 +214,10 @@ function refresh() {
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
   field.classList.toggle('twin', settings.twin)
-  ui.innerHTML = overlay(game, panel, selected, tab, device, seats.map((s) => s.device(coarse.matches ? 'touch' : 'keys')))
+  ui.innerHTML = overlay(game, panel, selected, tab, device, {
+    ...lobby,
+    seats: seats.map((s) => s.device(coarse.matches ? 'touch' : 'keys')),
+  })
   if (panel === 'lab') pairing()
   ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   updateStart()
@@ -260,11 +269,14 @@ function updateHUD() {
     (game.shield ? 'Shield  ' : '') +
     (game.ammo ? (game.power === 'fire' ? 'Fire ' : 'Bounce ') + game.ammo : '')
   if (power && power.textContent !== text) power.textContent = text
+  // The last seconds of a round replace its number.
+  const time = game.battle ? seconds - game.elapsed : Infinity
+  if (time <= 10.5) status.querySelector('.where')!.textContent = String(Math.max(0, Math.round(time)))
   // A tip lives in the briefing only. Remember the matching action or a clear.
   const learned = ['fire', 'bounce', 'crack', 'place'][game.stage]
   if (
     game.level.hint &&
-    game.mode !== 'coop' &&
+    game.crew === 1 &&
     !(settings.learned & (1 << game.stage)) &&
     (game.phase === 'clear' ||
       game.events.some((e) => e.type === learned && (learned !== 'fire' || e.kind === 'blue')))
@@ -350,20 +362,37 @@ function action(a: string) {
     case 'lobby-back':
       panel = 'lobby'
       break
+    case 'players':
+      game.menu()
+      panel = 'lobby'
+      break
+    case 'mode-coop':
+    case 'mode-battle':
+      lobby.battle = a === 'mode-battle'
+      if (!lobby.battle) seats.length = Math.min(seats.length, 2)
+      break
+    case 'teams':
+      lobby.teams = !lobby.teams
+      break
+    case 'arena':
+      lobby.arena = lobby.arena === arenas.length - 1 ? -1 : lobby.arena + 1
+      break
     case 'join':
-      if (panel !== 'lobby' || seats.length > 1 || seats.some((s) => !s.pad)) return
+      if (panel !== 'lobby' || seats.length >= (lobby.battle ? 4 : 2) || seats.some((s) => !s.pad)) return
       seats.push(new Seat(input))
       break
     case 'coop-fresh':
       panel = a
       break
+    case 'battle':
     case 'coop':
     case 'coop-new':
       if (seats.length < 2) return
       panel = 'main'
       // The cursor stays on screen while anyone plays with the mouse.
       using(seats.every((s) => s.pad) ? 'pad' : coarse.matches ? 'touch' : 'keys')
-      game.startCoop(a === 'coop')
+      if (a === 'battle') game.startBattle(seats.length, lobby.teams, lobby.arena)
+      else game.startCoop(a === 'coop')
       break
     case 'checkpoint':
       game.startCoop(true)
@@ -422,7 +451,7 @@ function action(a: string) {
         if (crossing) {
           const slide = document.createElement('div')
           slide.className = 'crossing'
-          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i>${game.players.map((t) => `<b><img src="${art('bluebody', finish(game.save, t.seat))}" alt=""><img src="${art('bluehead', finish(game.save, t.seat))}" alt=""></b>`).join('')}</div><img src="./plates/spawn${game.stage}.webp" alt="">`
+          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i>${game.players.map((t) => `<b><img src="${art('bluebody', game.paint(t.seat))}" alt=""><img src="${art('bluehead', game.paint(t.seat))}" alt=""></b>`).join('')}</div><img src="./plates/spawn${game.stage}.webp" alt="">`
           field.append(slide)
           slide.onclick = () => {
             slide.remove()
@@ -899,14 +928,14 @@ function join(fresh: number[], pressed: boolean[]) {
       return
     }
     const id = fresh.some(taken) ? undefined : fresh[0]
-    if (id !== undefined && seats.length < 2) {
+    if (id !== undefined && seats.length < (lobby.battle ? 4 : 2)) {
       seats.push(Seat.controller(id))
       sound.resume()
       sound.play('press')
       refresh()
       pressed.fill(false)
-    } else if (pressed[1] && seats[1] && seats[1].id === pad.index) {
-      seats.pop()
+    } else if (pressed[1] && seats.findIndex((s) => s.id === pad.index) > 0) {
+      seats = seats.filter((s) => s.id !== pad.index)
       refresh()
       pressed.fill(false)
     }
@@ -1056,7 +1085,7 @@ function frame(now: number) {
     for (const e of game.events) sound.play(e.type, e.kind === 'blue')
     if (game.phase !== lastPhase) {
       // A failed save matters more than a failed log entry.
-      if (game.mode !== 'coop') log(game, (s) => unsaved || say(s))
+      if (game.crew === 1) log(game, (s) => unsaved || say(s))
       // Arm once on victory so blur during the impact can cancel advancement.
       // The wait only starts once the results are visible. Rewards get longer.
       if (game.phase === 'clear' && game.mode !== 'practice')
@@ -1116,6 +1145,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
         tanks: game.tanks,
         crew: game.crew,
         coop: game.coop,
+        battle: game.battle,
         seats: seats.map((t) => ({ id: t.id, away: t.away })),
         walls: game.walls,
         wheels: game.wheels,

@@ -1,4 +1,4 @@
-import { hatPiece, finish, type Save } from './save'
+import { hatPiece, type Save } from './save'
 import { levels } from './levels'
 import { railway } from './railway'
 import { ruler } from './ruler'
@@ -27,11 +27,11 @@ type Particle = {
 const coat = (paint: number) => 'blue' + (paint || '')
 // Chips that fly off a tank reuse the closest enemy color.
 const chips = ['blue', 'red', 'plum', 'mint', 'gold']
-const splatColor = (f: FX, save: Save) =>
+const splatColor = (f: FX, game: Game) =>
   f.type === 'crack'
     ? '#c9673c'
     : f.kind === 'blue'
-      ? coats[finish(save, f.seat)]
+      ? coats[game.paint(f.seat)]
       : f.kind
         ? paints[f.kind]
         : '#ffb538'
@@ -57,7 +57,7 @@ export class View {
       !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
     )
   }
-  private names(stage: number, save: Save, crew = 1) {
+  private names(stage: number, save: Save, paints = [save.paint]) {
     const level = levels[stage]
     return [
       ...new Set([
@@ -66,8 +66,7 @@ export class View {
         'cover' + stage,
         ...(save.hat ? ['piece' + hatPiece(save.hat)] : []),
         ...(level.pickup ? ['piece' + itemIndex[level.pickup[0]]] : []),
-        coat(save.paint),
-        ...(crew > 1 ? [coat(finish(save, 1))] : []),
+        ...paints.map(coat),
         ...level.foes.map((f) => f[0]),
       ]),
     ]
@@ -81,10 +80,10 @@ export class View {
     }
     return img
   }
-  warm(stage: number, save: Save, crew = 1) {
+  warm(stage: number, save: Save, paints = [save.paint]) {
     if (!levels[stage]) return
     new Image().src = './plates/' + stage + '.webp'
-    for (const name of this.names(stage, save, crew)) {
+    for (const name of this.names(stage, save, paints)) {
       const img = this.sheet(name)
       // Forget a failed early fetch so opening the mission asks again.
       img.addEventListener('error', () => {
@@ -94,7 +93,7 @@ export class View {
   }
   async prepare(game: Game) {
     // Stage-specific silhouettes and player finishes are large. Only keep the current ones.
-    const wanted = this.names(game.stage, game.save, game.crew)
+    const wanted = this.names(game.stage, game.save, game.players.map((t) => game.paint(t.seat)))
     for (const name of this.sheets.keys())
       if (
         (name.startsWith('cover') && name !== 'cover' + game.stage) ||
@@ -214,12 +213,12 @@ export class View {
     obj.removeFromParent()
     disposeTree(obj)
   }
-  private splat(f: FX, save: Save) {
+  private splat(f: FX, game: Game) {
     const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
     for (let i = 0; i < 6; i++)
       ball(
         splat,
-        splatColor(f, save),
+        splatColor(f, game),
         (randomFX() - 0.5) * 1.11,
         0,
         (randomFX() - 0.5) * 0.86,
@@ -231,13 +230,13 @@ export class View {
     shadow(splat, 0, 0, 1.99, 1.66, 0.35)
     batch(splat)
   }
-  burst(f: FX, save: Save) {
+  burst(f: FX, game: Game) {
     const big = f.type === 'boom' || f.type === 'blast' || f.type === 'crack'
     if (f.type === 'place' || f.type === 'beep') return
     const fire = f.type === 'fire'
     this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
     this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
-    const paint = splatColor(f, save)
+    const paint = splatColor(f, game)
     if (big && f.type !== 'blast') {
       this.splats.push(f)
     }
@@ -262,7 +261,7 @@ export class View {
             ? f.type === 'crack'
               ? 5
               : f.kind
-                ? Math.max(0, (colors as readonly string[]).indexOf(f.kind === 'blue' ? chips[finish(save, f.seat)] : f.kind))
+                ? Math.max(0, (colors as readonly string[]).indexOf(f.kind === 'blue' ? chips[game.paint(f.seat)] : f.kind))
                 : 7
             : 7,
         obj,
@@ -388,7 +387,7 @@ export class View {
   render(game: Game, dt: number) {
     this.pressTracks(game)
     this.clock += dt
-    for (const f of game.events) this.burst(f, game.save)
+    for (const f of game.events) this.burst(f, game)
     for (const panel of this.panels)
       if (panel.w.gone && panel.fall < 1) {
         panel.fall = Math.min(1, panel.fall + dt * 4.7)
@@ -415,7 +414,7 @@ export class View {
         model(
           this.dynamic,
           t.kind,
-          t.kind === 'blue' ? coats[finish(game.save, t.seat)] : undefined,
+          t.kind === 'blue' ? coats[game.paint(t.seat)] : undefined,
         ),
       )
     for (const panel of this.panels) {
@@ -430,7 +429,7 @@ export class View {
       if (k) panel.g.scale.set(k ** 0.28, k ** 1.6, k ** 0.28)
     }
     for (; this.settled < this.splats.length; this.settled++)
-      if (!this.onRailway) this.splat(this.splats[this.settled], game.save)
+      if (!this.onRailway) this.splat(this.splats[this.settled], game)
     for (const t of game.tanks) {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
@@ -478,7 +477,7 @@ export class View {
     for (const t of game.active.sort((a, b) => a.y - b.y)) {
       const a = this.screen(t, Math.sin(t.distance * 16) * 0.013)
       const retract = 1 - barrelScale(t, game)
-      const sheet = t.kind === 'blue' ? coat(finish(game.save, t.seat)) : t.kind
+      const sheet = t.kind === 'blue' ? coat(game.paint(t.seat)) : t.kind
       stamp(sheet, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
       c.save()
       c.translate(a.x, a.y - 1.06 * p * cos)
@@ -548,7 +547,7 @@ export class View {
     if (this.fast || game.freight) {
       for (const f of this.splats) {
         const a = this.screen(f, 0)
-        c.fillStyle = f.kind ? splatColor(f, game.save) : f.type === 'crack' ? '#b95b32' : '#cf8540'
+        c.fillStyle = f.kind ? splatColor(f, game) : f.type === 'crack' ? '#b95b32' : '#cf8540'
         for (let i = 0; i < 5; i++) {
           c.beginPath()
           c.ellipse(
@@ -878,7 +877,7 @@ export class View {
         c.lineTo(0.16, 0.03)
         c.lineTo(0, 0.25)
         c.closePath()
-        c.fillStyle = coats[finish(game.save, seat)]
+        c.fillStyle = coats[game.paint(seat)]
         c.strokeStyle = '#fff3d6'
         c.lineWidth = 0.13
         c.stroke()

@@ -1,9 +1,10 @@
 import { newStats, saveRecord, type RunStats } from './records'
-import { devMode } from './save'
+import { devMode, finish } from './save'
 import { Wheel } from './wheel'
 import { Freight, junctionSwitch } from './railway'
 import { blank, foe, sanitized, Squad, safe } from './tactics'
 import type { Progress } from './coop'
+import { arenaFor, goal, newBattle, place, seconds, type Battle } from './battle'
 import { levels, partners, W, H, type Enemy } from './levels'
 import {
   Routes,
@@ -140,11 +141,12 @@ export class Game {
   stats = metrics()
   phase: Phase = 'menu'
   paused = false
-  mode: 'classic' | 'practice' | 'coop' = 'classic'
+  mode: 'classic' | 'practice' | 'coop' | 'battle' = 'classic'
   // Players in this mission. Everything below follows from it.
   crew = 1
   pockets = [pockets()]
   coop: Progress | null = null
+  battle: Battle | null = null
   tally: Partial<Record<Kind, number>> = {}
   taken = false
   stage = 0
@@ -197,6 +199,16 @@ export class Game {
   }
   byPlayer(owner: number | undefined) {
     return owner === undefined || this.tanks[owner]?.kind === 'blue'
+  }
+  // Team mates share a finish and tell each other apart by number.
+  paint(seat = 0) {
+    return finish(this.save, this.battle ? this.battle.sides[seat] : seat)
+  }
+  // Who sets off a mine: never its owner or their partners.
+  private rival(m: Mine, t: Tank) {
+    const owner = m.owner ?? 0
+    if (this.battle) return this.battle.sides[owner] !== this.battle.sides[t.seat ?? 0]
+    return t.id !== owner && (m.enemy || foe(t))
   }
   get shield() {
     return this.pockets[0].shield
@@ -311,6 +323,18 @@ export class Game {
     this.write()
     this.load()
   }
+  // Players against each other, in rounds. Nothing is saved.
+  startBattle(players: number, teams = false, arena = -1) {
+    this.mode = 'battle'
+    this.crew = players
+    this.lives = 1
+    this.runStats = null
+    this.tally = {}
+    this.others = []
+    this.battle = newBattle(players, teams, arena)
+    this.stage = arenaFor(this.battle).stage
+    this.load()
+  }
   record(stage: number, retry = false) {
     const keep = !this.level.waves && retry && this.active.some((t) => t.id)
     const checkpoint = !retry && stage % 5 === 0 ? { ...this.tally } : this.save.run?.checkpoint || {}
@@ -363,6 +387,7 @@ export class Game {
     }
   }
   load(carry = false) {
+    if (this.mode !== 'battle') this.battle = null
     if (this.discoveryStage !== this.stage) {
       this.discoveryStage = this.stage
       this.discovered = []
@@ -418,10 +443,10 @@ export class Game {
         gone: false,
         rail: { x, y, dx, dy, period, time: 0 },
       })
-    const [x, y] = level.start
+    const [x, y] = this.spawn(0)
     this.tanks = [
       tank('blue', 0, x, y, 0),
-      ...level.foes.map(([kind, a, b], i) => {
+      ...(this.battle ? [] : level.foes).map(([kind, a, b], i) => {
         const t = tank(kind, i + 1, a, b, Math.atan2(y - b, x - a))
 
         return t
@@ -436,9 +461,10 @@ export class Game {
     this.regroup()
     this.stats = metrics()
     const first = this.active.find(foe)
-    for (const p of this.players) p.aim = p.body = first ? angle(p, first) : 0
+    for (const p of this.players) p.aim = p.body = angle(p, first ?? { x: W / 2, y: H / 2 })
   }
   spawn(seat: number) {
+    if (this.battle) return place(this.battle, seat)
     return seat ? partners[this.stage] : this.level.start
   }
   next() {
@@ -450,7 +476,10 @@ export class Game {
     if (this.phase === 'hit')
       this.load(!this.level.waves && this.mode === 'classic' && this.active.length > 0)
     else if (this.phase === 'clear') {
-      if (this.mode !== 'practice') this.stage++
+      if (this.battle) {
+        this.battle.round++
+        this.stage = arenaFor(this.battle).stage
+      } else if (this.mode !== 'practice') this.stage++
       this.load()
     } else if (this.phase === 'over' || this.phase === 'victory') this.restart()
   }
@@ -460,6 +489,7 @@ export class Game {
   restart() {
     if (this.mode === 'practice') this.load()
     else if (this.mode === 'coop') this.startCoop()
+    else if (this.battle) this.startBattle(this.crew, this.battle.teams, this.battle.arena)
     else this.start('classic')
   }
   menu() {
@@ -802,6 +832,14 @@ export class Game {
     )
       this.shoot(p)
   }
+  // A round ends with one side standing. Nobody standing, or no time left, is a draw.
+  private settle(b: Battle) {
+    const left = new Set(this.active.map((t) => b.sides[t.seat ?? 0]))
+    if (left.size > 1 && this.tick < seconds * 120) return
+    b.winner = left.size === 1 ? [...left][0] : -1
+    if (b.winner >= 0) b.wins[b.winner]++
+    this.phase = b.wins[b.winner] >= goal ? 'victory' : 'clear'
+  }
   // One input per player, in seat order.
   step(...inputs: Input[]) {
     if (this.phase !== 'play' || this.paused) return
@@ -890,7 +928,7 @@ export class Game {
       if (q.alive && inputs[q.seat ?? 0]?.detonate)
         for (const m of this.mines)
           if (!m.enemy && (m.owner ?? 0) === q.id && !m.gone && m.ttl <= 3.35) this.blast(m)
-    if (this.tick % 24 === 0)
+    if (this.tick % 24 === 0 && !this.battle)
       for (const squad of [this.squad, ...this.others]) if (players[squad.seat].alive || this.crew === 1) squad.observe(this)
     for (const t of this.tanks) {
       t.cool -= STEP
@@ -919,8 +957,7 @@ export class Game {
           // A partner does not set off your mine, though its blast still hurts.
           this.active.some(
             (t) =>
-              t.id !== (m.owner ?? 0) &&
-              (m.enemy || foe(t)) &&
+              this.rival(m, t) &&
               d(m, t) < (gold && !foe(t) ? 2.5 : 2.05),
           )
         )
@@ -931,6 +968,10 @@ export class Game {
     this.shots = this.shots.filter((s) => !s.gone)
     this.mines = this.mines.filter((m) => !m.gone)
     this.tick++
+    if (this.battle) {
+      this.settle(this.battle)
+      return
+    }
     const down = players.every((q) => !q.alive),
       cleared = !this.active.some(foe)
     if (cleared && this.waveEnd < this.tanks.length - this.crew) {

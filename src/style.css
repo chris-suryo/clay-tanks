@@ -1821,6 +1821,7 @@ body {
   opacity: 0.35;
 }
 .seat em,
+.score em,
 .ammo em {
   display: inline-grid;
   place-items: center;
@@ -1843,4 +1844,57 @@ body {
 .bridge b:has(+ b) {
   animation-delay: -0.48s;
 }
-
+.seats.n3 {
+  gap: 1.2cqw;
+}
+.seats.n4 {
+  gap: 0.9cqw;
+}
+.n3 .seat,
+.card .n3 button.seat {
+  width: 25cqw;
+  padding-inline: 0.8cqw;
+}
+.n4 .seat,
+.card .n4 button.seat {
+  width: 20cqw;
+  padding-inline: 0.5cqw;
+}
+.n4 .controls {
+  font-size: 1.15cqw;
+}
+.n4 .seat p {
+  font-size: 1.5cqw;
+}
+.modes {
+  display: flex;
+  gap: 0.8cqw;
+}
+.card .modes .active {
+  background: var(--ink);
+  color: #ffe7bc;
+}
+.score {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7cqw;
+}
+.score span {
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+  padding: 0.5cqw 1.1cqw;
+  border-radius: 1cqw;
+}
+.score .won {
+  background: #ffb54a66;
+}
+.score i {
+  width: 1.9cqw;
+  height: 1.9cqw;
+  border: 0.22cqw solid var(--ink);
+  border-radius: 50%;
+}
+.score i.full {
+  background: #ff8a1f;
+}

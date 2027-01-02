@@ -1,6 +1,7 @@
 import { ranking, checkpointFree } from './records'
 import { guide } from './guide'
 import { hatPiece, devMode, finish } from './save'
+import { arenas, goal } from './battle'
 import { coats } from './models'
 import { foe } from './tactics'
 import { table, sharing, privateLab, hosted } from './lab'
@@ -81,12 +82,31 @@ const found = (g: Game) =>
 // The mission a saved co-op run goes on from.
 const coopStage = (g: Game) =>
   !g.coop ? 0 : g.coop.over ? Math.floor(g.coop.stage / 5) * 5 : g.coop.stage
-const badge = (g: Game, seat: number) =>
-  '<em style="background:' + coats[finish(g.save, seat)] + '">' + (seat + 1) + '</em>'
+const badge = (seat: number, paint: number) =>
+  '<em style="background:' + coats[paint] + '">' + (seat + 1) + '</em>'
+// The join screen: who is in, and what they are about to play.
+export type Lobby = { seats: Device[]; battle: boolean; teams: boolean; arena: number }
+function score(g: Game) {
+  const b = g.battle!
+  return (
+    '<div class="score">' +
+    b.wins
+      .map((n, side) =>
+        '<span' + (side === b.winner && g.phase !== 'brief' ? ' class="won"' : '') + ' role="img" aria-label="' + sideName(g, side) + ': ' + n + ' of ' + goal + '">' +
+        b.sides.map((s, seat) => (s === side ? badge(seat, g.paint(seat)) : '')).join('') +
+        Array.from({ length: goal }, (_, i) => '<i' + (i < n ? ' class="full"' : '') + '></i>').join('') +
+        '</span>',
+      )
+      .join('') +
+    '</div>'
+  )
+}
+const sideName = (g: Game, side: number) =>
+  g.battle!.teams ? finishes[finish(g.save, side)] + ' team' : 'Player ' + (side + 1)
 // Only worth saying when it was the player's own doing.
 const blame = (g: Game) =>
   g.stats.cause === 'own-shot' ? note('Hit by your own shot') : g.stats.cause === 'own-mine' ? note('Caught by your own mine') : ''
-export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys', seats: Device[] = []) {
+export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys', lobby: Lobby = { seats: [], battle: false, teams: false, arena: -1 }) {
   const classic = g.mode !== 'practice',
     coop = g.mode === 'coop',
     save = g.save
@@ -303,27 +323,35 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         row(hot('settings', 'Back'), btn('confirmReset', 'Erase data')),
     )
   if (panel === 'lobby') {
-    const stage = coopStage(g),
-      here = seats.some((s) => s !== 'pad')
-    const places = [0, 1].map((i) => {
-      const paint = finish(save, i)
-      const tank = '<div class="ride"><img src="' + art('bluebody', paint) + '" alt=""><img src="' + art('bluehead', paint) + '" alt=""></div>'
-      const name = '<h2>' + badge(g, i) + 'Player ' + (i + 1) + '</h2>'
-      if (seats[i]) return '<div class="seat">' + name + tank + controls(save.twin, seats[i], false) + '</div>'
+    const { seats, battle } = lobby,
+      stage = battle ? 0 : coopStage(g),
+      here = seats.some((s) => s !== 'pad'),
+      teams = battle && lobby.teams && seats.length === 4
+    // One empty place at a time. Co-op has two, a battle up to four.
+    const places = Array.from({ length: Math.min(battle ? 4 : 2, Math.max(2, seats.length + 1)) }, (_, i) => {
+      const paint = finish(save, teams ? Number(i > 1) : i)
+      const top =
+        '<h2>' + badge(i, paint) + 'Player ' + (i + 1) + '</h2>' +
+        '<div class="ride"><img src="' + art('bluebody', paint) + '" alt=""><img src="' + art('bluehead', paint) + '" alt=""></div>'
+      if (seats[i]) return '<div class="seat">' + top + controls(save.twin, seats[i], false) + '</div>'
       return here
-        ? '<div class="seat open">' + name + tank + '<p>Press A on a controller</p></div>'
-        : '<button class="seat open" data-action="join">' + name + tank + '<p>Press A or click here</p></button>'
+        ? '<div class="seat open">' + top + '<p>Press A on a controller</p></div>'
+        : '<button class="seat open" data-action="join">' + top + '<p>Press A or click here</p></button>'
     })
+    const mode = (name: string, label: string, on: boolean) =>
+      btn('mode-' + name, label, on ? 'active' : '').replace('<button', '<button aria-pressed="' + on + '"')
     return card(
-      title('Co-op') +
-        '<div class="seats">' + places.join('') + '</div>' +
+      '<nav class="modes">' + mode('coop', 'Co-op', !battle) + mode('battle', 'Battle', battle) + '</nav>' +
+        '<div class="seats n' + places.length + '">' + places.join('') + '</div>' +
         row(
           btn('back', 'Back'),
           stage ? btn('coop-fresh', 'New run') : '',
-          hot('coop', stage ? (g.coop?.over ? 'Checkpoint · ' : 'Mission ') + num(stage + 1) : 'Start').replace(
-            '<button',
-            seats.length < 2 ? '<button disabled' : '<button',
-          ),
+          battle && seats.length === 4 ? btn('teams', teams ? '2 v 2' : 'Free for all') : '',
+          battle ? btn('arena', 'Arena · ' + (lobby.arena < 0 ? 'Mixed' : levels[arenas[lobby.arena].stage].name)) : '',
+          hot(
+            battle ? 'battle' : 'coop',
+            stage ? (g.coop?.over ? 'Checkpoint · ' : 'Mission ') + num(stage + 1) : 'Start',
+          ).replace('<button', seats.length < 2 ? '<button disabled' : '<button'),
         ),
     )
   }
@@ -423,13 +451,31 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         ? hot('continue', save.run.lives ? 'Continue' : 'Checkpoint · ' + num(Math.floor(save.run.stage / 5) * 5 + 1))
         : hot('classic', 'Classic')) +
       btn('choose', 'Missions') +
-      btn('lobby', 'Co-op') +
+      btn('lobby', 'Multiplayer') +
       btn('settings', 'Settings') +
       btn('guide', 'Field Guide') +
       '</nav>' +
       btn('garage', 'Customize', 'garage') +
       '</div>'
     )
+  }
+  if (g.battle) {
+    const b = g.battle,
+      head = '<h2>Battle &nbsp;·&nbsp; ' + g.level.name + '</h2>',
+      leave = btn('menu', 'Main menu')
+    if (g.paused)
+      return card(
+        head +
+          title('Paused') +
+          '<div class="stack">' + hot('pause', 'Resume') + btn('settings', 'Settings') + btn('again', 'New match') + leave + '</div>',
+      )
+    if (g.phase === 'brief')
+      return card(head + title('Round ' + (b.round + 1)) + (b.round ? '' : note('First to ' + goal + ' wins')) + score(g) + row(leave, hot('next', 'Start')))
+    if (g.phase === 'clear')
+      return card(head + title(b.winner < 0 ? 'Draw!' : sideName(g, b.winner) + ' scores!') + score(g) + row(leave, hot('next', 'Next round')))
+    if (g.phase === 'victory')
+      return card(head + title(sideName(g, b.winner) + ' wins!') + score(g) + row(leave, btn('players', 'Players'), hot('next', 'Rematch')))
+    return ''
   }
   if (g.paused)
     return card(
@@ -511,10 +557,12 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
 }
 export function hud(g: Game) {
   const classic = g.mode !== 'practice',
-    shared = g.crew > 1
+    shared = g.crew > 1,
+    seats = g.players.map((_, i) => i),
+    half = Math.ceil(g.crew / 2)
   const ammo = (seat: number) =>
     '<span class="clay ammo" role="img" title="Shots and mines left">' +
-    (seat < 0 ? '' : badge(g, seat)) +
+    (seat < 0 ? '' : badge(seat, g.paint(seat))) +
     '<i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span>'
   const lives = classic && !shared
     ? '<span class="clay" role="img" aria-label="' +
@@ -524,14 +572,13 @@ export function hud(g: Game) {
       '</span>'
     : ''
   return (
-    '<div class="left"><span class="clay">' +
-    (classic ? 'Mission ' : 'Practice ') +
-    num(g.stage + 1) +
+    '<div class="left"><span class="clay where">' +
+    (g.battle ? 'Round ' + (g.battle.round + 1) : (classic ? 'Mission ' : 'Practice ') + num(g.stage + 1)) +
     '</span>' +
     lives +
-    (shared ? ammo(0) : '') +
+    (shared ? seats.slice(0, half).map(ammo).join('') : '') +
     '</div><div class="right">' +
-    (shared ? ammo(1) : ammo(-1)) +
+    (shared ? seats.slice(half).map(ammo).join('') : ammo(-1)) +
     '<button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
     '<span id="power"></span>' +
     '<button id="drop" data-action="mine">Mine</button><button hidden id="remote" data-action="detonate">Pop</button>'
