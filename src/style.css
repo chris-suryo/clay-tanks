@@ -470,6 +470,7 @@ button {
     background: #ffcb51;
   }
   body:has(#field.playing) #stick,
+  body:has(.count) #stick,
   body:has(#field.playing) .thumb.drag {
     display: grid;
   }
@@ -648,16 +649,15 @@ h1,
 }
 .sample i,
 .sample:before {
-  background: url('/plates/blue.webp') 0 0 /1600% auto;
+  background: var(--sample) 0 0 / 100% auto;
   display: block;
-  filter: var(--filter);
 }
 .sample:before {
   content: '';
   position: absolute;
 }
 .sample i {
-  background-position: 0 28.57143%;
+  background-position: 0 100%;
 }
 .sample b {
   position: absolute;
@@ -1598,8 +1598,16 @@ body {
   #field:not(.playing) {
     touch-action: manipulation;
   }
-  body:has(#field.playing) {
+  body:has(#field.playing),
+  body:has(.count),
+  #field:has(.count),
+  .count {
     touch-action: none;
+  }
+  /* Still zoomed in from a menu: leave a way back out. */
+  html.zoomed body,
+  html.zoomed #field {
+    touch-action: pinch-zoom;
   }
   #rotate {
     background:
@@ -1750,5 +1758,9 @@ body {
   .sample + button + button { font-size: max(12px, 1.6cqw); }
   #missions .chapters button { min-height: max(40px, 5cqw); font: 800 max(12px, 1.7cqw) Outfit; letter-spacing: -.03em; }
   #missions .chapters { gap: 3px; }
+  #missions header button,
+  #missions footer button { min-height: 44px; }
+  /* Less invisible margin under Pause, where a shot may be aimed. */
+  #hud button[data-action='pause']:after { inset: -.4cqw -1cqw -.5cqw; }
   #bench #home { gap: .85cqw; }
 }

@@ -11,25 +11,33 @@ export class TouchControls {
     private fire: () => void,
     private cancel: () => void,
     private twin: () => boolean,
+    private counting: () => boolean,
   ) {
     window.addEventListener(
       'pointerdown',
       (e) => {
         if (
           e.pointerType !== 'touch' ||
-          !this.playing() ||
+          !(this.playing() || this.counting()) ||
           (e.target as Element)?.closest('button,input')
         )
           return
         e.preventDefault()
         const rect = document.getElementById('stick')!.getBoundingClientRect()
+        // Inside the arena only the ring steers, so a tap beside it still fires.
+        // The empty strip left of the arena always steers.
+        const arena = this.field.getBoundingClientRect(),
+          edge = arena.left + (arena.width * 2.8) / 35.6
         const axis =
           !this.left &&
-          Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) <
-            Math.max(48, rect.width / 2 + 12)
+          (Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) <
+            rect.width / 2 + 4 ||
+            (e.clientX < edge && e.clientY > innerHeight * 0.3))
             ? 'left'
             : 'right'
         if (this.match(e)) return
+        // A thumb may settle on the stick before play starts. Shots wait.
+        if (axis === 'right' && !this.playing()) return
         // Two fingers tapping in turn overlap. The newest tap takes the shot.
         if (axis === 'right' && this.right && !this.twin()) this.release(this.right)
         if (this[axis]) return
@@ -72,9 +80,22 @@ export class TouchControls {
   }
   update(stick: Stick, e: PointerEvent) {
     e.preventDefault()
-    const x = (stick.dx = e.clientX - stick.x),
-      y = (stick.dy = e.clientY - stick.y)
-    const len = Math.hypot(x, y)
+    let x = e.clientX - stick.x,
+      y = e.clientY - stick.y,
+      len = Math.hypot(x, y)
+    // The steering base trails a long drag, so turning back is always short.
+    if (len > 40 && stick === this.left) {
+      const k = 1 - 40 / len
+      stick.x += x * k
+      stick.y += y * k
+      x -= x * k
+      y -= y * k
+      len = 40
+      stick.node.style.left = stick.x + 'px'
+      stick.node.style.top = stick.y + 'px'
+    }
+    stick.dx = x
+    stick.dy = y
     stick.active = len > (stick === this.right ? 14 : 9)
     const k = Math.min(1, 27 / Math.max(1, len))
     stick.node.firstElementChild!.setAttribute(

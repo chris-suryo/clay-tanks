@@ -106,6 +106,69 @@ try {
   console.log(
     'Touch at 844×390 CSS pixels and 2x DPR. pause, restart, cancel, portrait guard, landscape return, simulated blur with two fingers down, no scrolling or stray shot, and mine passed.',
   )
+  // Every button answers while the steering thumb stays down.
+  for (const size of [{ width: 568, height: 320 }, landscape]) {
+    await p.setViewportSize(size)
+    await p.evaluate(() => {
+      qa.state().save.twin = false
+      qa.stage(0)
+    })
+    await p.waitForFunction(() => qa.state().ready)
+    await p.locator('[data-action=next]').tap()
+    const center = async (selector) => {
+      const r = await p.locator(selector).boundingBox()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    }
+    // The thumb settles during the countdown and steers as soon as play starts.
+    const thumb = { id: 1, ...(await center('#stick')) },
+      drag = { ...thumb, x: thumb.x + 30 }
+    await touch('touchStart', thumb)
+    await p.waitForFunction(() => qa.state().phase === 'play')
+    await p.evaluate(() => {
+      for (const t of qa.state().tanks.slice(1)) t.cool = 1e6
+    })
+    const from = (await state()).tanks[0].x
+    await touch('touchMove', drag)
+    await p.waitForFunction((x) => qa.state().tanks[0].x > x + 0.3, from)
+    assert.equal((await state()).fired, 0)
+    const second = async (selector, hold = 60) => {
+      const at = { id: 2, ...(await center(selector)) }
+      await touch('touchStart', drag, at)
+      await p.waitForTimeout(hold)
+      await touch('touchEnd', at)
+      await p.waitForTimeout(60)
+    }
+    await second('[data-action=mine]', 700)
+    assert.equal((await state()).mines.length, 1)
+    await p.evaluate(() => Object.assign(qa.state().tanks[0], { x: 12, y: 8.5 }))
+    await second('[data-action=detonate]')
+    await p.waitForFunction(() => qa.state().mines.length === 0)
+    assert.equal((await state()).fired, 0)
+    // A long drag turns back quickly because the base follows the thumb.
+    const far = { ...thumb, x: thumb.x + 150 },
+      back = { ...thumb, x: thumb.x + 90 }
+    await touch('touchMove', far)
+    await touch('touchMove', back)
+    await p.waitForTimeout(50)
+    const turn = (await state()).tanks[0].x
+    await p.waitForFunction((x) => qa.state().tanks[0].x < x - 0.3, turn)
+    await touch('touchMove', drag)
+    await p.evaluate(() => qa.end(false))
+    await p.waitForFunction(() => qa.state().phase === 'hit' && !qa.state().delay)
+    await second('[data-action=next]')
+    await p.waitForFunction(() => qa.state().phase === 'brief' && qa.state().ready)
+    await second('[data-action=next]')
+    await second('[data-action=skip]')
+    await touch('touchEnd')
+    await p.waitForFunction(() => qa.state().phase === 'play')
+    const again = { id: 1, ...(await center('#stick')) }
+    await touch('touchStart', again)
+    await second('#hud [data-action=pause]')
+    assert.ok((await state()).paused)
+    await touch('touchEnd')
+    assert.deepEqual(errors, [])
+  }
+  console.log('Mine, Pop, Retry, Pause and countdown steering passed with a thumb held.')
 } catch (e) {
   console.log(errors, await state().catch(() => null))
   await screen('Touch-failure')

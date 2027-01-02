@@ -165,4 +165,14 @@ Validation, all simulated: build, 73 automated tests, private API mock, full 25-
 - A clear names a new topper. Mission 01 warns that your own shots can hit you. A plain clear waits 3 seconds, or 4.5 with a reward.
 - Mission 21 still opens with a shell after 1.2 seconds. Holding enemy fire for 1.5 seconds or more changes the recorded runs of missions 21 to 25, so it waits for a decision.
 
+## v1.4.17 touch buttons, paint and layers
+
+- Touch buttons no longer wait for a browser click. Mine and Pop act on touch and the rest on lift, so they work while a thumb steers. The browser sometimes sent no click at all, which lost taps in older builds too.
+- The steering base follows a long drag. The strip left of the arena always steers, and a tap just outside the ring fires. A thumb can settle on the stick during the countdown. A zoomed page can be pinched back out during play.
+- Player paints are rendered from the same model in both display modes and in the menus. They replace the color filters, which turned Gold olive and tinted the wheels. Bake them with `node tests/bake.mjs paint`.
+- In Quality, rulers and kiln wheels are drawn below the tanks. A mine on the rails is hidden while a car stands over it. The Junction label sits above its sign. Cracked bricks no longer leave square shadow edges or a notch in the wall below.
+- Squashed says when the hit came from your own shot or mine.
+- A second controller left resting on its trigger no longer takes over. The countdown beep returns after switching windows, and a missing music file is reported once.
+- Not changed: enemies treat a ruler's first position as a wall in mission 13. Fixing it changes how missions 11 to 15 play.
+
 Controller, touch, Safari and display results above are simulated in Chromium. No physical device was used. Production stays at v1.4.11, `581f4792`, which is also the rollback.

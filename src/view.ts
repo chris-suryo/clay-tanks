@@ -3,12 +3,10 @@ import { levels } from './levels'
 import { railway } from './railway'
 import { ruler } from './ruler'
 const itemIndex = { heart: 10, shield: 11, fire: 12, bank: 13 }
-import { filters } from './ui'
-import { tint } from './paint'
 import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
 import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
-import { brick, model, paints, pellet } from './models'
+import { coats, brick, model, paints, pellet } from './models'
 import { MINE_BLAST, type FX, type Game, type Mine, type Shot, type Tank } from './game'
 import { clamp, type Point, type Wall, trace, barrelReach } from './physics'
 import { width, height, sin, cos, aimPlane, camera } from './lens'
@@ -25,6 +23,8 @@ type Particle = {
   size: number
   smoke: boolean
 }
+// The player's sheet for each finish: blue, blue1 to blue4.
+const coat = (paint: number) => 'blue' + (paint || '')
 const splatColor = (f: FX) => (f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538')
 // Shared barrel clearance and recoil, regardless of rendering mode.
 function barrelScale(t: Tank, game: Game) {
@@ -57,7 +57,7 @@ export class View {
         'cover' + stage,
         ...(save.hat ? ['piece' + hatPiece(save.hat)] : []),
         ...(level.pickup ? ['piece' + itemIndex[level.pickup[0]]] : []),
-        'blue',
+        coat(save.paint),
         ...level.foes.map((f) => f[0]),
       ]),
     ]
@@ -83,9 +83,13 @@ export class View {
     }
   }
   async prepare(game: Game) {
-    // Stage-specific silhouettes are full-size. Only keep the current one.
+    // Stage-specific silhouettes and player finishes are large. Only keep the current ones.
     for (const name of this.sheets.keys())
-      if (name.startsWith('cover') && name !== 'cover' + game.stage) this.sheets.delete(name)
+      if (
+        (name.startsWith('cover') && name !== 'cover' + game.stage) ||
+        (name.startsWith('blue') && name !== coat(game.save.paint))
+      )
+        this.sheets.delete(name)
     await Promise.all(
       this.names(game.stage, game.save).map(async (name) => {
         const sheet = this.sheet(name)
@@ -97,16 +101,6 @@ export class View {
         }
       }),
     )
-    this.coat(game.save.paint)
-  }
-  // Painted once per color. Filtering every frame is slow, and Safari's canvas
-  // has no filter at all.
-  private painted?: { paint: number; sheet: HTMLCanvasElement }
-  private coat(paint: number) {
-    const blue = this.sheets.get('blue')
-    if (!paint || !blue?.naturalWidth) return blue
-    if (this.painted?.paint !== paint) this.painted = { paint, sheet: tint(blue, filters[paint]) }
-    return this.painted.sheet
   }
   panels: { g?: T.Group; w: Wall; fall: number }[] = []
   tanks: ReturnType<typeof model>[] = []
@@ -332,6 +326,7 @@ export class View {
         shadow(g, 0, 0, 1.26, 1, 0.77)
         this.mines.set(m, g)
       }
+      g.visible = !game.freight?.covers(m)
       g.children[2].scale.setScalar(1 + Math.sin(m.ttl * (m.ttl < 1.2 ? 31 : 12)) * 0.26)
     }
   }
@@ -408,7 +403,7 @@ export class View {
         model(
           this.dynamic,
           t.kind,
-          t.id ? undefined : ['#126ee8', '#e84990', '#13b7be', '#a276eb', '#d9a02c'][game.save.paint],
+          t.id ? undefined : coats[game.save.paint],
         ),
       )
     for (const panel of this.panels) {
@@ -443,10 +438,10 @@ export class View {
   // path quantizes angles. Simulation and mouse coordinates stay continuous.
   drawSheets(c: CanvasRenderingContext2D, game: Game) {
     const p = this.px
-    const player = this.coat(game.save.paint)
+    const player = coat(game.save.paint)
     function stamp(name: string, frame: number, x: number, y: number, w = 1, h = w) {
-      const img = name === 'blue' ? player : sheets.get(name)
-      if (!img || ('naturalWidth' in img && !img.naturalWidth) || w <= 0 || h <= 0) return
+      const img = sheets.get(name === 'blue' ? player : name)
+      if (!img?.naturalWidth || w <= 0 || h <= 0) return
       const sx = (frame % columns) * sheetSize,
         sy = Math.floor(frame / columns) * sheetSize
       if (name === 'king') {
@@ -464,6 +459,7 @@ export class View {
       stamp('extras', blockSlot(w.w, w.h), a.x, a.y, (1 - fall) ** 0.28, (1 - fall) ** 1.6)
     }
     for (const m of game.mines) {
+      if (game.freight?.covers(m)) continue
       const a = this.screen(m, 0)
       stamp('extras', 8, a.x, a.y, 1 + 0.057 * Math.sin(m.ttl * 20))
     }
@@ -596,11 +592,23 @@ export class View {
         }
       c.restore()
     }
+    // WebGL tanks sit on their own canvas. Anything they drive over or behind
+    // belongs on the layer below it.
+    const under =
+      !this.fast && (game.freight || game.wheels.length || game.walls.some((x) => x.rail))
+    if (under) {
+      if (this.rolling.width !== w || this.rolling.height !== h) {
+        this.rolling.width = w
+        this.rolling.height = h
+      }
+      this.rolling.getContext('2d')!.clearRect(0, 0, w, h)
+    } else if (this.rolling.width) this.rolling.width = this.rolling.height = 0
+    const low = under ? this.rolling.getContext('2d')! : c
     for (const wheel of game.wheels) {
       const a = this.screen(wheel, 0)
-      c.save()
-      c.translate(a.x, a.y)
-      c.scale(p, p * sin)
+      low.save()
+      low.translate(a.x, a.y)
+      low.scale(p, p * sin)
       const arc = (
         offset: number,
         r: number,
@@ -609,22 +617,22 @@ export class View {
         start = -0.95,
         end = 0.95,
       ) => {
-        c.beginPath()
-        c.arc(0, offset, r, wheel.angle + start, wheel.angle + end)
-        c.lineCap = 'round'
-        c.lineWidth = weight
-        c.strokeStyle = color
-        c.stroke()
+        low.beginPath()
+        low.arc(0, offset, r, wheel.angle + start, wheel.angle + end)
+        low.lineCap = 'round'
+        low.lineWidth = weight
+        low.strokeStyle = color
+        low.stroke()
       }
       for (let j = 0; j < 16; j++) {
         const u = (j * Math.PI) / 8
         arc(0, 3.37, 0.09, wheel.clock % 540 >= 330 ? '#ffe895' : '#b58a55', u, u + 0.115)
       }
-      c.shadowColor = '#140e20ca'
-      c.shadowBlur = p * 0.31
-      c.shadowOffsetY = p * 0.24
+      low.shadowColor = '#140e20ca'
+      low.shadowBlur = p * 0.31
+      low.shadowOffsetY = p * 0.24
       arc(0, 2.14, 0.91, '#141932')
-      c.shadowColor = 'transparent'
+      low.shadowColor = 'transparent'
       for (let j = 1; j <= 9; j++) arc(-0.05 * j, 2.14, 0.9, j === 3 ? '#bc8735' : '#263e69')
       arc(-0.49, 2.14, 0.89, '#edc16e')
       arc(-0.49, 2.14, 0.78, '#456b9d')
@@ -632,31 +640,20 @@ export class View {
       arc(-0.49, 2.14, 0.45, '#243861')
       for (let j = -4; j <= 4; j++) {
         const u = wheel.angle + j * 0.21
-        c.save()
-        c.translate(2.14 * Math.cos(u), 2.14 * Math.sin(u) - 0.49)
-        c.rotate(u + 0.785)
-        c.fillStyle = j % 2 ? '#f3deb6' : '#deac50'
-        c.fillRect(-0.082, -0.082, 0.164, 0.164)
-        c.restore()
+        low.save()
+        low.translate(2.14 * Math.cos(u), 2.14 * Math.sin(u) - 0.49)
+        low.rotate(u + 0.785)
+        low.fillStyle = j % 2 ? '#f3deb6' : '#deac50'
+        low.fillRect(-0.082, -0.082, 0.164, 0.164)
+        low.restore()
       }
-      c.restore()
+      low.restore()
     }
-    if (game.freight && !this.fast) {
-      if (this.rolling.width !== w || this.rolling.height !== h) {
-        this.rolling.width = w
-        this.rolling.height = h
-      }
-      const layer = this.rolling.getContext('2d')!
-      layer.clearRect(0, 0, w, h)
-      this.drawFloorProps(layer, game)
-    } else {
-      if (this.rolling.width) this.rolling.width = this.rolling.height = 0
-      this.drawFloorProps(c, game)
-    }
+    this.drawFloorProps(low, game)
     for (const wall of game.walls)
       if (wall.rail) {
         const at = this.screen(wall, 0.72)
-        ruler(c, wall, at.x, at.y, p)
+        ruler(low, wall, at.x, at.y, p)
       }
     if (this.fast) this.drawSheets(c, game)
     c.lineCap = 'round'
@@ -715,7 +712,16 @@ export class View {
           if (!t.alive || t.y >= wall.y || t.y < wall.y - 2.2) continue
           const left = Math.max(t.x - 1.55, wall.x - 0.1)
           const right = Math.min(t.x + 1.55, wall.x + wall.w + 0.1)
-          if (right > left)
+          // The lip's own art leaves room for a cracked brick standing behind it.
+          const brick = game.walls.some(
+            (b) =>
+              b.soft &&
+              !b.gone &&
+              Math.abs(b.y + b.h - wall.y) < 0.2 &&
+              b.x < right &&
+              b.x + b.w > left,
+          )
+          if (right > left && !brick)
             c.rect(
               a.x + (left - wall.x) * p,
               a.y,

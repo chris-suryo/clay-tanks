@@ -8,7 +8,7 @@ import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
 import { available, load, persist, initial, key as saveKey } from './save'
-import { controls, filters, overlay, hud, type Device, type Panel } from './ui'
+import { controls, art, overlay, hud, type Device, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
 const pad = new Pad()
@@ -86,6 +86,7 @@ const touch = new TouchControls(
   },
   () => blur(),
   () => settings.twin,
+  () => count > 0,
 )
 function resetInput() {
   touch.reset()
@@ -304,6 +305,7 @@ function action(a: string) {
       break
     case 'garage':
       panel = 'garage'
+      for (let i = 0; i < 5; i++) new Image().src = `/plates/sample${i}.webp`
       break
     case 'paint':
       settings.paint = (settings.paint + 1) % (checkpointFree(settings.records) ? 5 : 4)
@@ -375,7 +377,7 @@ function action(a: string) {
         if (crossing) {
           const slide = document.createElement('div')
           slide.className = 'crossing'
-          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i><b style="filter:${filters[game.save.paint]}"><img src="./plates/bluebody.webp" alt=""><img src="./plates/bluehead.webp" alt=""></b></div><img src="./plates/spawn${game.stage}.webp" alt="">`
+          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i><b><img src="${art('bluebody', game.save.paint)}" alt=""><img src="${art('bluehead', game.save.paint)}" alt=""></b></div><img src="./plates/spawn${game.stage}.webp" alt="">`
           field.append(slide)
           slide.onclick = () => {
             slide.remove()
@@ -401,11 +403,14 @@ function action(a: string) {
       break
     case 'skip':
       if (game.phase === 'brief' && ready) {
-        const directions = [...keys]
+        const directions = [...keys],
+          thumb = touch.left
+        touch.left = undefined
         sound.play('go')
         game.next()
         refresh()
         for (const code of directions) keys.add(code)
+        touch.left = thumb
         return
       }
       break
@@ -489,8 +494,53 @@ function action(a: string) {
   }
   refresh()
 }
-field.addEventListener('click', (e) => {
-  const b = (e.target as Element).closest<HTMLButtonElement>('button')
+const buttonAt = (t: EventTarget | null) => (t as Element | null)?.closest<HTMLButtonElement>('button')
+// Browsers send click only for a lone finger, and sometimes not even then, so
+// a thumb on the stick would disable every button. Mines act on touch, others
+// on lift, and the click that may follow is ignored.
+const fingers = new Map<number, HTMLButtonElement | undefined>()
+let handled = false
+// The file picker, share sheet, download and full screen need a real click.
+const native = /^(music|share|export|screen)$/
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    handled = false
+    if (e.pointerType !== 'touch') return
+    const b = buttonAt(e.target) ?? undefined
+    fingers.set(e.pointerId, b)
+    if (b && /^(mine|detonate)$/.test(b.dataset.action ?? '')) press(b)
+  },
+  true,
+)
+window.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId), true)
+window.addEventListener(
+  'pointerup',
+  (e) => {
+    const b = fingers.get(e.pointerId)
+    fingers.delete(e.pointerId)
+    if (!b) return
+    if (/^(mine|detonate)$/.test(b.dataset.action ?? '')) handled = true
+    else if (!native.test(b.dataset.action ?? '') && buttonAt(document.elementFromPoint(e.clientX, e.clientY)) === b) {
+      handled = true
+      press(b)
+    }
+  },
+  true,
+)
+// Caught before anything the button just opened can take it.
+window.addEventListener(
+  'click',
+  (e) => {
+    if (!handled || !e.detail) return
+    handled = false
+    e.preventDefault()
+    e.stopPropagation()
+  },
+  true,
+)
+field.addEventListener('click', (e) => press(buttonAt(e.target)))
+function press(b?: HTMLButtonElement | null) {
   const a = b?.dataset.action
   if (!a || b.disabled) return
   // The second half of a double tap must not answer the question it opened.
@@ -501,7 +551,7 @@ field.addEventListener('click', (e) => {
   )
     return
   action(a)
-})
+}
 ui.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement
   if (t.id === 'sfx' || t.id === 'musicVolume') {
@@ -527,6 +577,7 @@ const portrait = matchMedia('(orientation: portrait)')
 function measure() {
   pendingLayout = false
   const vv = window.visualViewport
+  document.documentElement.classList.toggle('zoomed', (vv?.scale ?? 1) > 1.02)
   if (vv && Math.abs(vv.scale - 1) > 0.02) return // preserve intentional pinch zoom
   const width = Math.min(innerWidth, vv?.width ?? innerWidth),
     height = Math.min(innerHeight, vv?.height ?? innerHeight)
@@ -961,10 +1012,12 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
         elapsed: game.elapsed,
         frames,
         tanks: game.tanks,
+        walls: game.walls,
+        wheels: game.wheels,
         fired: game.stats.shots,
         shots: game.shots,
         mines: game.mines,
-        freight: game.freight ? { branch: game.freight.branch, choice: game.freight.routeChoice, pos: game.freight.pos } : null,
+        freight: game.freight ? { branch: game.freight.branch, choice: game.freight.routeChoice, pos: game.freight.pos, cars: game.freight.cars } : null,
         ready,
         delay,
       }),

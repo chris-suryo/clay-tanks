@@ -59,7 +59,8 @@ export const hats = [
   'Glazed crown',
 ]
 export const finishes = ['Cobalt', 'Rose', 'Lagoon', 'Lilac', 'Gold']
-export const filters = ['none', 'hue-rotate(115deg)', 'hue-rotate(-48deg)', 'hue-rotate(49deg)', 'hue-rotate(190deg) saturate(.85) brightness(1.15)']
+// Painted art carries the finish in its name: bluebody, bluebody1 and so on.
+export const art = (name: string, paint: number) => './plates/' + name + (paint || '') + '.webp'
 const btn = (action: string, text: string, cls = '', label = '') =>
   '<button class="' + cls + '"' + (label && ' aria-label="' + label + '"') + ' data-action="' + action + '">' + text + '</button>'
 const hot = (action: string, text: string) => btn(action, text, 'hot')
@@ -75,6 +76,9 @@ const back = btn('back', 'Back')
 const found = (g: Game) =>
   (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
   (g.toppers.length ? '<p class="discovery" role="status">New topper · ' + hats[g.toppers.at(-1)!] + '</p>' : '')
+// Only worth saying when it was the player's own doing.
+const blame = (g: Game) =>
+  g.stats.cause === 'own-shot' ? note('Hit by your own shot') : g.stats.cause === 'own-mine' ? note('Caught by your own mine') : ''
 export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys') {
   const classic = g.mode === 'classic',
     save = g.save
@@ -156,9 +160,9 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
   if (panel === 'garage')
     return card(
       title('Customize') +
-        '<div class="sample" style="--filter:' +
-        filters[save.paint] +
-        '"><i></i><b>' +
+        '<div class="sample" style="--sample:url(/plates/sample' +
+        save.paint +
+        '.webp)"><i></i><b>' +
         (save.hat ? '<img src="./plates/piece' + hatPiece(save.hat) + '.webp" alt="">' : '') +
         '</b></div>' +
         btn('paint', 'Paint · ' + finishes[save.paint]) +
@@ -362,13 +366,11 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
     const toy = (kind: string) =>
       '<div class="toy ' +
       kind +
-      '"><i></i><div style="filter:' +
-      (kind === 'blue' ? filters[save.paint] : 'none') +
-      '"><img src="./plates/' +
-      kind +
-      'body.webp" alt=""><img src="./plates/' +
-      kind +
-      'head.webp" alt=""></div>' +
+      '"><i></i><div><img src="' +
+      art(kind + 'body', kind === 'blue' ? save.paint : 0) +
+      '" alt=""><img src="' +
+      art(kind + 'head', kind === 'blue' ? save.paint : 0) +
+      '" alt=""></div>' +
       (kind === 'blue' && save.hat
         ? '<img class="topper" src="./plates/piece' + hatPiece(save.hat) + '.webp" alt="">'
         : '') +
@@ -428,6 +430,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
     return card(
       stage +
         title('Squashed!') +
+        blame(g) +
         (classic ? hearts : '') +
         row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Missions'), hot('next', 'Retry')),
     )

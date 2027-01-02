@@ -20,6 +20,8 @@ export const paints = {
   warden: '#a96229',
   king: '#21172f',
 }
+// What each player finish looks like, in both renderers and the menus.
+export const coats = ['#126ee8', '#e84990', '#13b7be', '#a276eb', '#d9a02c']
 export function model(parent: T.Object3D, kind: Kind, paint?: string) {
   const whole = group(parent),
     body = group(whole),
@@ -237,7 +239,7 @@ export function flora(parent: T.Object3D, biome: Biome, seed: number) {
   return { tree, flower, sprig, moss, rock }
 }
 
-export function brick(parent: T.Object3D, w: Wall, biome: Biome) {
+export function brick(parent: T.Object3D, w: Wall, biome: Biome, most = Infinity) {
   const x = w.x + w.w / 2,
     z = w.y + w.h / 2
   const g = group(parent, x, 0, z)
@@ -287,8 +289,9 @@ export function brick(parent: T.Object3D, w: Wall, biome: Biome) {
     bar(g, '#773923', -0.06, 0.58, w.h / 2, 0.07, 0.565, 0.03, 0.012, 0.004).rotation.z = -0.11
     for (const s of [-1, 1]) ball(g, '#ffb669', s * w.w * 0.293, height, 0, 0.082, 0.037, 0.085)
   }
-  shadow(g, 0, 0, w.w * 1.43 + 0.65, w.h * 1.43 + 0.65, 0.67)
-  shadow(g, 0.21, 0.175, w.w * 1.42 + 0.63, w.h * 1.42 + 0.63, 0.4)
+  // A sprite cell cuts off a wide shadow, so the baked sheet sets a limit.
+  shadow(g, 0, 0, Math.min(most, w.w * 1.43 + 0.65), w.h * 1.43 + 0.65, 0.67)
+  shadow(g, 0.21, 0.175, Math.min(most - 0.42, w.w * 1.42 + 0.63), w.h * 1.42 + 0.63, 0.4)
   return g
 }
 export function stage(scene: T.Scene, level: Level, walls: Wall[], index: number) {

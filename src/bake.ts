@@ -115,11 +115,11 @@ async function bake(index: number, w = 1920) {
 }
 Object.assign(window, { bake })
 
-import { model, paints, brick, pellet } from './models'
+import { model, paints, coats, brick, pellet } from './models'
 import { ball, bar, group, shadow, torus } from './clay'
 import { columns, units, sheetSize, pivot, colors, softSizes } from './atlas'
 import { sin, cos } from './lens'
-function bakeSheet(kind: keyof typeof paints | 'extras') {
+function bakeSheet(kind: keyof typeof paints | 'extras', coat = 0) {
   const scene = new T.Scene()
   const rows = kind === 'extras' ? 2 : 8,
     w = columns * units,
@@ -136,7 +136,7 @@ function bakeSheet(kind: keyof typeof paints | 'extras') {
   }
   lights(scene, false)
   if (kind !== 'extras') {
-    const m = model(new T.Group(), kind)
+    const m = model(new T.Group(), kind, coat ? coats[coat] : undefined)
     for (let i = 0; i < 128; i++) {
       const g = slot(i)
       if (i < 32) {
@@ -169,7 +169,7 @@ function bakeSheet(kind: keyof typeof paints | 'extras') {
     if (softSizes.length > 16) throw Error('Expand the extras sheet')
     softSizes.forEach((size, i) => {
       const [w, h] = size.split('x').map(Number)
-      brick(slot(i + 16), { x: -w / 2, y: -h / 2, w, h, soft: true, gone: false }, 'garden')
+      brick(slot(i + 16), { x: -w / 2, y: -h / 2, w, h, soft: true, gone: false }, 'garden', units)
     })
   }
   r.setSize(sheetSize * columns, sheetSize * rows, false)
@@ -212,16 +212,17 @@ function tankIcon(size: number) {
 }
 Object.assign(window, { tankIcon })
 
-function hero(kind: 'blue' | 'amber', part: 'body' | 'head') {
+function hero(kind: 'blue' | 'amber', part: 'body' | 'head', coat = 0) {
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 30)
   cam.position.set(0, 10, 0.001)
   cam.lookAt(0, 0, 0)
   lights(scene, false)
-  const tank = model(scene, kind)
+  const color = coat ? coats[coat] : paints[kind]
+  const tank = model(scene, kind, color)
   tank.body.visible = part === 'body'
   tank.head.visible = part === 'head'
-  ball(tank.head, paints[kind], 0, 0.7, 0, 0.27, 0.08, 0.27)
+  ball(tank.head, color, 0, 0.7, 0, 0.27, 0.08, 0.27)
   for (const s of [-1, 1]) {
     bar(tank.body, '#312923', 0, 0.31, 0.798 * s, 1.76, 0.6, 0.32, 0.145, 0.007)
     for (let i = -4; i <= 4; i++)

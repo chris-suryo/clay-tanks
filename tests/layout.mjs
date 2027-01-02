@@ -140,7 +140,7 @@ try {
       ])
         document.addEventListener(
           n,
-          (e) => ptr.push([n, e.target.tagName, e.target.dataset.action, qa.state().paused]),
+          (e) => ptr.push([n, e.target.tagName, e.target.dataset?.action, qa.state().paused]),
           true,
         )
     })

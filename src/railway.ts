@@ -132,6 +132,16 @@ export class Freight {
       }
     }
   }
+  // True while a car is standing over this point.
+  covers({ x, y }: Point) {
+    return this.cars.some((car) => {
+      const dx = x - car.x,
+        dy = y - car.y,
+        c = Math.cos(car.a),
+        s = Math.sin(car.a)
+      return Math.abs(dx * c + dy * s) < 1.25 && Math.abs(dy * c - dx * s) < 0.78
+    })
+  }
 }
 export function railway(
   c: CanvasRenderingContext2D,
@@ -205,10 +215,15 @@ export function railway(
       c.lineTo(0.15, 0.22)
       c.fill()
       c.restore()
-      c.fillStyle = '#fff2bc'
-      c.font = 'bold 0.22px sans-serif'
+      c.font = '800 0.42px Outfit, sans-serif'
       c.textAlign = 'center'
-      c.fillText(train.pos <= 1120 ? 'TRAIN' : 'NEXT', x, y + 0.34)
+      c.lineJoin = 'round'
+      c.lineWidth = 0.14
+      c.strokeStyle = '#201a16'
+      c.fillStyle = '#fff2bc'
+      const label = train.pos <= 1120 ? 'TRAIN' : 'NEXT'
+      c.strokeText(label, x, y - 0.68)
+      c.fillText(label, x, y - 0.68)
     }
     train.cars.forEach(({ x, y, a }, i) => {
       c.save()

@@ -30,6 +30,30 @@ try {
           'public/plates/' + kind + part + '.webp',
           Buffer.from(await page.evaluate(([k, p]) => window.hero(k, p), [kind, part]), 'base64'),
         )
+  // Every player finish: the full turntable, the title sculpture and a small
+  // body and turret for Customize.
+  if (process.argv.includes('paint'))
+    for (let coat = 0; coat < 5; coat++) {
+      const save = (name, data) => writeFile('public/plates/' + name + '.webp', Buffer.from(data, 'base64'))
+      const sheet = await page.evaluate((n) => window.bakeSheet('blue', n), coat)
+      await save(
+        'sample' + coat,
+        await page.evaluate(async (data) => {
+          const img = new Image()
+          img.src = 'data:image/webp;base64,' + data
+          await img.decode()
+          const c = Object.assign(document.createElement('canvas'), { width: 192, height: 384 })
+          c.getContext('2d').drawImage(img, 0, 0, 192, 192, 0, 0, 192, 192)
+          c.getContext('2d').drawImage(img, 0, 384, 192, 192, 0, 192, 192, 192)
+          return c.toDataURL('image/webp', 0.94).split(',')[1]
+        }, sheet),
+      )
+      if (!coat) continue
+      await save('blue' + coat, sheet)
+      for (const part of ['body', 'head'])
+        await save('blue' + part + coat, await page.evaluate(([p, n]) => window.hero('blue', p, n), [part, coat]))
+      console.log('paint', coat)
+    }
   if (process.argv.includes('icon')) {
     for (const size of [180, 192, 512])
       await writeFile(
