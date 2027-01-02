@@ -62,8 +62,10 @@ export type Shot = Point & {
   armed: boolean
   age: number
   turned?: boolean
+  // With the owner, tells one shell from another on every screen.
+  born?: number
 }
-export type Mine = Point & { owner?: number; enemy?: boolean; ttl: number; gone: boolean }
+export type Mine = Point & { owner?: number; enemy?: boolean; ttl: number; gone: boolean; born?: number }
 export type FX = Point & {
   type: 'pickup' | 'fire' | 'bounce' | 'pop' | 'boom' | 'place' | 'crack' | 'blast' | 'beep'
   kind?: Kind
@@ -80,6 +82,8 @@ export type Input = {
   // Sustained twin-stick fire keeps a cadence. Individual presses do not.
   hold?: boolean
   mine: boolean
+  // Counts an online player's steps.
+  seq?: number
 }
 export type Phase = 'menu' | 'brief' | 'play' | 'clear' | 'hit' | 'over' | 'victory'
 export const idle = (): Input => ({ x: 0, y: 0, aim: { x: 15, y: 4 }, fire: false, mine: false })
@@ -147,6 +151,12 @@ export class Game {
   pockets = [pockets()]
   coop: Progress | null = null
   battle: Battle | null = null
+  // Set while another computer runs this game and this one only shows it.
+  looks?: { paints: number[]; hat: number }
+  private stamp = 0
+  get hat() {
+    return this.looks ? this.looks.hat : this.save.hat
+  }
   tally: Partial<Record<Kind, number>> = {}
   taken = false
   stage = 0
@@ -202,7 +212,7 @@ export class Game {
   }
   // Team mates share a finish and tell each other apart by number.
   paint(seat = 0) {
-    return finish(this.save, this.battle ? this.battle.sides[seat] : seat)
+    return this.looks?.paints[seat] ?? finish(this.save, this.battle ? this.battle.sides[seat] : seat)
   }
   // Who sets off a mine: never its owner or their partners.
   private rival(m: Mine, t: Tank) {
@@ -521,6 +531,7 @@ export class Game {
       gone: false,
       armed: false,
       age: 0,
+      born: this.stamp,
     }
     if (boost) pocket.ammo--
     if (foe(t)) {
@@ -532,6 +543,7 @@ export class Game {
     t.cool = k === 'blue' ? CADENCE : specs[k].delay * (k === 'king' ? 0.45 + 0.1 * this.health : 0.76)
     this.travel(s, 0.99 / speed)
     this.emit('fire', s, k, t.aim)
+    this.events.at(-1)!.seat = t.seat
   }
   travel(s: Shot, dt: number) {
     for (let i = 0; dt > 0 && i < 4 && !s.gone; i++) {
@@ -605,7 +617,7 @@ export class Game {
       }
     if (s.armed && this.byPlayer(s.owner) && this.freight?.line === 'junction' && d(s, junctionSwitch) < junctionSwitch.radius + S) {
       // A quick second shell should not undo the first.
-      if (this.tick - this.switched >= 36) {
+      if (this.tick - this.switched >= 36 && !this.looks) {
         this.freight.switchRoute()
         this.switched = this.tick
       }
@@ -614,7 +626,7 @@ export class Game {
     }
   }
   kill(t: Tank, owner = -1, mine = false, bank = false) {
-    if (!t.alive) return
+    if (!t.alive || this.looks) return
     if (t.kind === 'king' && owner >= 0) {
       if (this.armor || owner === t.id) return
       this.detail.boss++
@@ -656,6 +668,7 @@ export class Game {
     this.emit('crack', { x: w.x + w.w / 2, y: w.y + w.h / 2 })
   }
   blast(m: Mine, initiator = m.owner ?? 0) {
+    if (this.looks) return
     m.gone = true
     this.emit('blast', m)
     for (const t of this.active) if (d(t, m) < MINE_BLAST) this.kill(t, initiator, true)
@@ -734,7 +747,7 @@ export class Game {
           t.trap = this.elapsed + (t.kind === 'warden' ? 2.4 : t.kind === 'gold' ? 3.9 : 5.5)
           t.heading = exit
           t.escapeUntil = this.tick + 173
-          this.mines.push({ x: t.x, y: t.y, owner: t.id, enemy: true, ttl: 4, gone: false })
+          this.mines.push({ x: t.x, y: t.y, owner: t.id, enemy: true, ttl: 4, gone: false, born: this.tick })
           this.stats.enemyMines++
           this.emit('place', t)
           return
@@ -805,7 +818,7 @@ export class Game {
     }
     if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
     const item = this.item
-    if (item && !this.taken && Math.hypot(p.x - item[1], p.y - item[2]) < 1) {
+    if (item && !this.taken && !this.looks && Math.hypot(p.x - item[1], p.y - item[2]) < 1) {
       this.taken = true
       if (item[0] === 'heart') this.lives = Math.min(5, this.lives + 1)
       else if (item[0] === 'shield') pocket.shield = true
@@ -821,7 +834,7 @@ export class Game {
       this.mines.filter((m) => !m.enemy && (m.owner ?? 0) === p.id).length < 2
     ) {
       this.stats.mines++
-      this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false, ...(p.seat ? { owner: p.id } : {}) })
+      this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false, born: this.stamp, ...(p.seat ? { owner: p.id } : {}) })
       pocket.mineCool = 0.68
       this.emit('place', p)
     }
@@ -841,6 +854,80 @@ export class Game {
     this.phase = b.wins[b.winner] >= goal ? 'victory' : 'clear'
   }
   // One input per player, in seat order.
+  // Rulers push whatever they can and wait for what they cannot.
+  private slide() {
+    for (const wall of this.walls) {
+      const rail = wall.rail
+      if (!rail) continue
+      const time = rail.time + STEP
+      const k = 0.5 - 0.5 * Math.cos((time * Math.PI * 2) / rail.period)
+      const next = { ...wall, x: rail.x + k * rail.dx, y: rail.y + k * rail.dy }
+      const dx = next.x - wall.x,
+        dy = next.y - wall.y
+      const actors = this.active
+      const pushed = actors.filter((tank) => distWall(tank, next) < R)
+      const original = pushed.map((tank) => ({ tank, x: tank.x, y: tank.y }))
+      const geometry = this.walls.filter((other) => other !== wall)
+      for (const tank of pushed) move(tank, dx, dy, geometry, actors)
+      // Roll back the entire push when another object or a tank blocks the ruler.
+      if (
+        actors.some((tank) => distWall(tank, next) < R - 0.00001) ||
+        pushed.some(
+          (tank) =>
+            geometry.some((other) => !other.gone && distWall(tank, other) < R - 0.00001) ||
+            actors.some((other) => other !== tank && d(other, tank) < 2 * R - 0.00001),
+        ) ||
+        this.mines.some((m) => distWall(m, next) < 0.31) ||
+        this.shots.some((s) => distWall(s, next) < S)
+      ) {
+        for (const { tank, x, y } of original) Object.assign(tank, { x, y })
+        rail.blocked = (rail.blocked ?? 0) + STEP
+        if (rail.blocked >= 6) {
+          // Reflect phase at the same position to back away from a jam.
+          rail.time = rail.period - (rail.time % rail.period)
+          rail.blocked = 0
+        }
+        continue
+      }
+      rail.blocked = 0
+      rail.time = time
+      wall.x = next.x
+      wall.y = next.y
+    }
+  }
+  // A guest's guess at the next step until the host's word arrives. Everybody
+  // keeps going the way they went. Only the host decides hits and enemy moves.
+  foresee(inputs: Input[], speeds: number[]) {
+    for (const w of this.wheels) w.advance(this.active, this.shots, this.mines, this.walls)
+    if (this.grace > 0) {
+      this.grace--
+      this.tick++
+      return
+    }
+    this.elapsed += STEP
+    this.freight?.advance(this.active, this.walls)
+    for (const pocket of this.pockets) pocket.mineCool -= STEP
+    this.slide()
+    for (const t of this.tanks) {
+      t.cool -= STEP
+      t.recoil = Math.max(0, t.recoil - STEP * 6)
+    }
+    for (const q of this.players)
+      if (q.alive) {
+        const input = inputs[q.seat ?? 0] ?? idle()
+        this.stamp = input.seq ?? this.tick
+        this.act(q, input)
+      }
+    for (const t of this.tanks) if (foe(t) && t.alive && speeds[t.id] > 0.2) this.drive(t, t.heading, speeds[t.id])
+    for (const s of this.shots)
+      if (!s.gone) {
+        s.age += STEP
+        this.travel(s, STEP)
+      }
+    for (const m of this.mines) m.ttl = Math.max(STEP, m.ttl - STEP)
+    this.shots = this.shots.filter((s) => !s.gone)
+    this.tick++
+  }
   step(...inputs: Input[]) {
     if (this.phase !== 'play' || this.paused) return
     if (this.mode === 'classic' && this.runStats) {
@@ -886,44 +973,7 @@ export class Game {
     this.elapsed += STEP
     this.freight?.advance(this.active, this.walls)
     for (const pocket of this.pockets) pocket.mineCool -= STEP
-    for (const wall of this.walls) {
-      const rail = wall.rail
-      if (!rail) continue
-      const time = rail.time + STEP
-      const k = 0.5 - 0.5 * Math.cos((time * Math.PI * 2) / rail.period)
-      const next = { ...wall, x: rail.x + k * rail.dx, y: rail.y + k * rail.dy }
-      const dx = next.x - wall.x,
-        dy = next.y - wall.y
-      const actors = this.active
-      const pushed = actors.filter((tank) => distWall(tank, next) < R)
-      const original = pushed.map((tank) => ({ tank, x: tank.x, y: tank.y }))
-      const geometry = this.walls.filter((other) => other !== wall)
-      for (const tank of pushed) move(tank, dx, dy, geometry, actors)
-      // Roll back the entire push when another object or a tank blocks the ruler.
-      if (
-        actors.some((tank) => distWall(tank, next) < R - 0.00001) ||
-        pushed.some(
-          (tank) =>
-            geometry.some((other) => !other.gone && distWall(tank, other) < R - 0.00001) ||
-            actors.some((other) => other !== tank && d(other, tank) < 2 * R - 0.00001),
-        ) ||
-        this.mines.some((m) => distWall(m, next) < 0.31) ||
-        this.shots.some((s) => distWall(s, next) < S)
-      ) {
-        for (const { tank, x, y } of original) Object.assign(tank, { x, y })
-        rail.blocked = (rail.blocked ?? 0) + STEP
-        if (rail.blocked >= 6) {
-          // Reflect phase at the same position to back away from a jam.
-          rail.time = rail.period - (rail.time % rail.period)
-          rail.blocked = 0
-        }
-        continue
-      }
-      rail.blocked = 0
-      rail.time = time
-      wall.x = next.x
-      wall.y = next.y
-    }
+    this.slide()
     for (const q of players)
       if (q.alive && inputs[q.seat ?? 0]?.detonate)
         for (const m of this.mines)
@@ -935,7 +985,13 @@ export class Game {
       t.recoil = Math.max(0, t.recoil - STEP * 6)
     }
     // Solo keeps the last step of a tank squashed above, so recorded runs still match.
-    for (const q of players) if (q.alive || this.crew === 1) this.act(q, inputs[q.seat ?? 0] ?? idle())
+    for (const q of players)
+      if (q.alive || this.crew === 1) {
+        const input = inputs[q.seat ?? 0] ?? idle()
+        this.stamp = input.seq ?? this.tick
+        this.act(q, input)
+      }
+    this.stamp = this.tick
     for (const t of this.tanks) if (foe(t) && t.alive && players.some((q) => q.alive)) this.ai(t)
     for (const s of this.shots)
       if (!s.gone) {
