@@ -59,8 +59,10 @@ export function makeRoom(store) {
       if (b.op === 'knock') {
         if (!code(b.code) || !token(b.id) || !sdp(b.offer)) return end(400)
         if (!(await store.get('room' + b.code))) return end(404)
-        const old = ((await store.get('knocks' + b.code)) ?? []).filter((k) => k.id !== b.id)
-        await store.delete('answer' + b.code + b.id)
+        const all = (await store.get('knocks' + b.code)) ?? [],
+          old = all.filter((k) => k.id !== b.id)
+        // The same knock again keeps its answer.
+        if (!all.some((k) => k.id === b.id && k.offer === b.offer)) await store.delete('answer' + b.code + b.id)
         await put('knocks' + b.code, [...old.slice(1 - most), { id: b.id, offer: b.offer }])
         return end(204)
       }

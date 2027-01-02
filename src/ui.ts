@@ -336,6 +336,8 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
     return card(
       tabs('mode-join') +
         '<label class="code" for="code">Room code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="····" value="' + (lobby.code ?? '') + '"></label>' +
+        // For a controller, which cannot type.
+        '<div class="letters">' + Array.from('BCDFGHJKMNPQRTVWXZ', (c) => '<button data-action="letter-' + c + '" data-letter="' + c + '">' + c + '</button>').join('') + '</div>' +
         row(btn('back', 'Back'), hot('enter', 'Join')),
     )
   if (panel === 'joining') return card(title('Joining ' + lobby.code) + '<p role="status">Connecting…</p>' + row(btn('mode-join', 'Cancel')))

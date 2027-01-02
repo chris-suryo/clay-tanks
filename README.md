@@ -31,6 +31,16 @@ The railway and kiln have distinct surfaces. Mission 25 restarts both waves and 
 
 Run `node tests/menus.mjs` for menu focus and safety with a simulated controller, `node tests/smooth.mjs` for frame pacing, overlapping taps, sound recovery and paint, and `node tests/faults.mjs` for blocked storage, damaged saves and lost graphics or audio. After building, run `node tests/inputs.mjs`, `node tests/touch.mjs`, `node tests/layout.mjs`, `node tests/mix.mjs` and `node tests/kiln.mjs`. The mobile tests simulate touch in Chromium. Layout uses CSS safe-area overrides and a capped simulation clock. Kiln audio checks skip waves using local QA controls. Replay uses standard player inputs and controlled frame timestamps.
 
+## Multiplayer
+
+Multiplayer on the home menu holds co-op (two players, all 25 missions) and battles (two to four, free for all or 2 v 2, first to three wins). Any mix of keyboard and mouse, touch, controllers and online players works. Co-op has no lives: a fallen tank returns on the next mission, and when both fall the run goes back to the last checkpoint. Team mates can hit each other. Co-op progress has its own storage key and solo saves never change.
+
+Online, Invite opens a room with a four-letter code, and Join takes one. Browsers connect directly over WebRTC. The host's computer runs the game at the usual fixed step, and guests show their own tank ahead of the host and correct it (`src/sync.ts`). `api/room.js` only passes the first offer and answer along, stored for 15 minutes in Vercel's Runtime Cache. It needs no environment variables and works locally through `vite.config.ts`. There is no relay, so some strict networks cannot connect. Players who connect directly can see each other's IP address. All players need the same version. `/api/room?check=1` reports whether codes can be stored.
+
+After building, run `node tests/multiplayer.mjs` for shared-screen play with simulated controllers and `node tests/online.mjs` for up to four browser pages over real local WebRTC links with simulated lag and loss.
+
+The helicopter flight between areas is drawn from art baked by `node tests/bake.mjs flight`. It is skipped with reduced motion.
+
 ## Private playtests
 
 On the production origin, Settings → Advanced → Playtest log → Enable sync queues future attempts locally. Only a device approved by the reviewer can upload. The server uses sensitive production variables CLAY_REVIEW and BLOB_READ_WRITE_TOKEN. Keep credentials outside the client and repository. Run `node --experimental-test-module-mocks tests/private.mjs` to test the API with mock storage.

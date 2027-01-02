@@ -176,3 +176,12 @@ Validation, all simulated: build, 73 automated tests, private API mock, full 25-
 - Not changed: enemies treat a ruler's first position as a wall in mission 13. Fixing it changes how missions 11 to 15 play.
 
 Controller, touch, Safari and display results above are simulated in Chromium. No physical device was used. Production stays at v1.4.11, `581f4792`, which is also the rollback.
+
+## v1.5.0 multiplayer and the flight between areas
+
+- Co-op campaign and battles on one screen or online. Rules are in README. Solo play was compared with v1.4.17 over 150 scripted runs and is identical at every step.
+- The slide between tables is replaced by a clay helicopter that carries the tanks through five distinct parts of the workshop, seen from above and from the side. A tank that fell is flown in fresh. Click, Enter, Space, Esc or A skips it.
+- Online uses a host with the real game and guests that predict. Only plain checked values from another computer reach the page or the game. A guest's saves and records never change.
+- Not yet tested: two real homes, real controllers, phones, Safari. Room codes on Vercel itself still need one check: `/api/room?check=1` should answer `{"store":true}`.
+- Wii Remotes are wanted later. A seat already owns its input source (`src/seats.ts`), so one more source beside `Pad` and `Post` is the place for it. WebHID is in Chrome and Edge only.
+- Rollback: v1.4.17 on `claude/friendly-knuth-8mqqhr`.

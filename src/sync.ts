@@ -12,7 +12,7 @@ const k = (n: number) => Math.round(n * 1000),
 const finite = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0)
 // Nothing from another computer reaches the page except plain numbers.
 const plain = (v: unknown): boolean =>
-  v === null || Number.isFinite(v) || v === '' || v === 'fire' || v === 'bounce' || (Array.isArray(v) && v.length < 600 && v.every(plain))
+  v === null || Number.isFinite(v) || v === '' || v === 'fire' || v === 'bank' || (Array.isArray(v) && v.length < 600 && v.every(plain))
 const whole = (v: unknown, lo: number, hi: number) => Math.round(finite(v, lo, hi))
 const list = (v: unknown, most: number, lo: number, hi: number) => (Array.isArray(v) ? v : []).slice(0, most).map((n) => whole(n, lo, hi))
 // The host's screen, as a guest may show it.
@@ -48,6 +48,7 @@ export function scene(m: any) {
     now: m.now as Snap | undefined,
   }
 }
+const rows = (v: unknown, most: number, width: number) => Array.isArray(v) && v.length <= most && v.every((r) => Array.isArray(r) && r.length === width)
 export type Snap = ReturnType<Feed['read']> & { k: 's'; a: number }
 type Run = [number, number, number, number, number, number, number]
 export type Packet = { k: 'i'; n: number; q: number; r: Run[] }
@@ -81,7 +82,7 @@ export class Feed {
       n: g.serial,
       t: g.tick,
       e: k(g.elapsed),
-      w: [g.wave, g.health, g.armor, g.grace],
+      w: [g.wave, g.health, g.armor, g.grace, Number(g.taken)],
       T: g.tanks.map((t, i) => [Number(t.alive), k(t.x), k(t.y), k(t.body), k(t.aim), k(t.heading), k(last.speed[i]), k(Math.max(-1, t.cool)), k(t.recoil), k(t.wind), k(t.distance)]),
       S: g.shots.map((s) => [s.owner, s.born ?? 0, k(s.x), k(s.y), k(s.vx), k(s.vy), s.bounces, Number(!!s.hot) + 2 * Number(s.armed) + 4 * Number(!!s.turned), k(s.age)]),
       M: g.mines.map((m) => [m.owner ?? -1, m.born ?? 0, k(m.x), k(m.y), k(m.ttl), Number(!!m.enemy)]),
@@ -195,8 +196,17 @@ export class Mirror {
   take(s: Snap) {
     if (s.n !== this.serial || s.t <= this.tick || (this.latest && s.t <= this.latest.t)) return
     if (!Object.entries(s).every(([name, v]) => name === 'k' || plain(v)) || s.T?.length !== this.game.tanks.length) return
-    if (![s.w, s.S, s.M, s.G, s.R, s.W, s.P, s.I].every(Array.isArray)) return
+    const g = this.game,
+      n = g.tanks.length,
+      owned = (r: (number | string)[]) => g.tanks.some((t) => t.id === r[0]) || r[0] === -1
+    if (!rows(s.T, n, 11) || !rows(s.S, 300, 9) || !rows(s.M, 100, 6) || !rows(s.W, 9, 2) || !rows(s.P, 4, 4) || !rows(s.I, 4, 5)) return
+    if (![s.w, s.G, s.R].every(Array.isArray) || !s.S.every(owned) || !s.M.every(owned)) return
+    if (s.F && !(s.F.length === 3 && g.freight?.routes[s.F[1]] && (s.F[2] < 0 || g.freight.routes[s.F[2]]))) return
     this.latest = s
+  }
+  // After a break in the line, what was pressed before it no longer counts.
+  forget() {
+    this.past = []
   }
   // Takes the host's picture as it is, for a start, a stop or a return.
   settle(s: Snap) {
@@ -266,6 +276,7 @@ export class Mirror {
     g.tick = s.t
     g.elapsed = u(s.e)
     ;[g.wave, g.health, g.armor, g.grace] = s.w
+    g.taken = !!s.w[4]
     s.T.forEach(([alive, x, y, body, aim, heading, speed, cool, recoil, wind, distance], i) => {
       const t = g.tanks[i]
       Object.assign(t, { alive: !!alive, x: u(x), y: u(y), body: u(body), aim: u(aim), heading: u(heading), cool: u(cool), recoil: u(recoil), wind: u(wind), distance: u(distance) })

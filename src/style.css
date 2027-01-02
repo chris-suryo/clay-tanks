@@ -1784,6 +1784,19 @@ body {
   text-align: center;
   text-transform: uppercase;
 }
+.letters {
+  display: none;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0.5cqw;
+  margin: 0 1cqw 1.4cqw;
+}
+.pad .letters {
+  display: grid;
+}
+.card .letters button {
+  min-width: 0;
+  padding: 0.5cqw 0.9cqw;
+}
 .seat .key strong {
   display: block;
   margin-top: 0.8cqw;

@@ -157,7 +157,7 @@ async function plate(id: number, serial: number) {
   document.body.style.setProperty('--backdrop', 'url(' + image.src + ')')
   ready = true
   updateStart()
-  if (visit && id >= 0) visit.link?.send({ k: 'r', n: visit.mirror.serial })
+  loaded()
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
   if (id % 5 === 4 && game.mode !== 'practice' && !game.battle) loadFlight((id - 4) / 5)
@@ -209,8 +209,8 @@ function focusDefault() {
 }
 function refresh() {
   if (game.phase === 'menu' && !/^(lobby|coop-fresh)$/.test(panel)) {
-    seats = []
     closeRoom()
+    seats = []
   }
   resetInput()
   endFlight(false)
@@ -356,6 +356,19 @@ function pause() {
   else sound.resume()
   refresh()
 }
+// Tells the host that this screen has the mission.
+function loaded() {
+  if (visit && ready && game.phase !== 'menu' && scene === game.serial) visit.link?.send({ k: 'r', n: visit.mirror.serial })
+}
+// Redraws without letting go of what the player is already holding.
+function held(change: () => void) {
+  const directions = [...keys],
+    thumb = touch.left
+  touch.left = undefined
+  change()
+  for (const code of directions) keys.add(code)
+  touch.left = thumb
+}
 // Hosting. Guests see the host's screens and send their controls.
 async function invite() {
   if (room || visit) return
@@ -387,7 +400,12 @@ async function invite() {
       link.onclose = () => seat.link === link && drop(seat)
       sound.play('press')
       if (game.phase !== 'menu') say('Player ' + (seats.indexOf(seat) + 1) + ' is back.')
-      refresh()
+      if (playing()) tell()
+      else {
+        // The count starts over once everyone has loaded.
+        count = 0
+        refresh()
+      }
     }
   }
   refresh()
@@ -417,8 +435,8 @@ function drop(seat: Seat) {
   say('Player ' + (i + 1) + ' left.')
   if (game.phase === 'menu') seats.splice(i, 1)
   else {
+    // Their own place stays theirs.
     seat.away = true
-    seat.who = ''
     count = 0
     if (playing()) {
       pause()
@@ -435,13 +453,18 @@ function hear(seat: Seat, m: any) {
     updateStart()
   } else if (m.k === 'bye') seat.link?.close()
   else if (m.k === 'do' && m.n === game.serial && !delay) {
+    // Nothing starts while the host is away, in a menu or still in the air.
+    if (!(m.a === 'pause' && m.on) && (document.hidden || field.inert || flight || panel !== 'main')) {
+      seat.link?.send({ k: 'wait' })
+      return
+    }
     if (m.a === 'pause') {
       if (count && m.on) {
         count = 0
         refresh()
       } else if (!!m.on !== game.paused) pause()
     } else if (m.a === 'skip' && count) action('skip')
-    else if (m.a === 'next' && m.phase === game.phase && /brief|clear|victory/.test(game.phase) && !count && panel === 'main') action('next')
+    else if (m.a === 'next' && m.phase === game.phase && /brief|clear|victory/.test(game.phase) && !count) action('next')
     else if (m.a === 'checkpoint' && game.phase === 'over' && game.mode === 'coop') action('checkpoint')
   }
 }
@@ -472,6 +495,7 @@ function tell() {
 // Visiting.
 const trouble: Record<string, string> = {
   missing: 'No game has that code.',
+  quiet: 'Player 1 isn’t answering. Try again.',
   full: 'That game is full.',
   failed: 'Couldn’t connect. Try another network.',
   offline: 'Can’t go online right now.',
@@ -549,7 +573,8 @@ function follow(v: NonNullable<typeof visit>, news: any) {
   if (m.k === 's') v.mirror.take(m)
   else if (m.k === 'e') {
     if (m.n === v.mirror.serial) v.inbox.push(...openEvents(m.l).filter((e) => e.type !== 'bounce' && !(/fire|place/.test(e.type) && e.seat === v.you)))
-  } else if (m.k === 'bye') depart(trouble[m.why] ?? trouble.over)
+  } else if (m.k === 'wait') say('Waiting for Player 1.')
+  else if (m.k === 'bye') depart(trouble[m.why] ?? trouble.over)
   else if (news.k === 'g') {
     const back = v.away || panel === 'joining'
     if (back) say('')
@@ -582,7 +607,9 @@ function follow(v: NonNullable<typeof visit>, news: any) {
       game.phase = 'brief'
     }
     Object.assign(game, { tally: m.tally, lives: m.lives, battle: m.battle })
-    if (m.now && m.phase !== game.phase) v.mirror.settle(m.now)
+    const live = playing() && m.phase === 'play' && !m.paused && !back
+    if (back) v.mirror.forget()
+    if (m.now && (back || m.phase !== game.phase)) v.mirror.settle(m.now)
     const ended = playing() && /clear|over|victory/.test(m.phase)
     if (game.paused !== m.paused) {
       if (m.paused) sound.interrupt()
@@ -600,15 +627,19 @@ function follow(v: NonNullable<typeof visit>, news: any) {
       status.innerHTML = ''
       return
     }
-    if (delay > 0) return
+    loaded()
+    // Someone else came or went. This player is still driving.
+    if (delay > 0 || live) return
+    if (playing() && (document.hidden || field.inert)) request('pause', true)
     if (m.count > 0) {
       endFlight(false)
+      if (scene !== game.serial) held(refresh)
       if (!count) countdown()
       count = m.count
       return
     }
     count = 0
-    if (!flight || m.phase !== 'brief') refresh()
+    if (!flight || m.phase !== 'brief') held(refresh)
   }
 }
 // What a guest may do here. The rest is asked of the host.
@@ -636,6 +667,12 @@ function action(a: string) {
   if (a !== 'screen') auto = count = 0
   if (game.phase === 'menu' && panel === 'main') opened = a
   if (visit && visiting(a)) return
+  if (a.startsWith('letter-')) {
+    typed = (typed.length > 3 ? '' : typed) + a.at(-1)
+    if (typed.length < 4) refresh()
+    else void enter(typed)
+    return
+  }
   switch (a) {
     case 'developer': {
       if (game.phase !== 'menu') return
@@ -703,6 +740,7 @@ function action(a: string) {
     case 'players':
       game.menu()
       panel = 'lobby'
+      seats = seats.filter((s) => !s.away || s.pad)
       break
     case 'mode-coop':
     case 'mode-battle':
@@ -712,7 +750,6 @@ function action(a: string) {
       if (!lobby.battle) for (const s of seats.splice(2)) dismiss(s, 'full')
       break
     case 'mode-join':
-      seats = []
       typed = ''
       panel = 'join'
       break
@@ -813,14 +850,11 @@ function action(a: string) {
       break
     case 'skip':
       if (game.phase === 'brief' && set()) {
-        const directions = [...keys],
-          thumb = touch.left
-        touch.left = undefined
-        sound.play('go')
-        game.next()
-        refresh()
-        for (const code of directions) keys.add(code)
-        touch.left = thumb
+        held(() => {
+          sound.play('go')
+          game.next()
+          refresh()
+        })
         return
       }
       break
@@ -1247,7 +1281,7 @@ function padMenu(button: boolean[]) {
     item.click()
     return
   }
-  if (item instanceof HTMLInputElement && (button[14] || button[15])) {
+  if (item instanceof HTMLInputElement && item.type === 'range' && (button[14] || button[15])) {
     item.valueAsNumber += button[14] ? -5 : 5
     item.dispatchEvent(new Event('input', { bubbles: true }))
     return
@@ -1255,6 +1289,12 @@ function padMenu(button: boolean[]) {
   const dir = button[12] || button[14] ? -1 : button[13] || button[15] ? 1 : 0
   if (!dir) return
   auto = 0
+  // Letters sit in two rows of nine.
+  const below = item.dataset.letter && (button[12] || button[13]) ? items[index + dir * 9] : undefined
+  if (below?.dataset.letter) {
+    below.focus()
+    return
+  }
   const list = ui.querySelector('.guide-list')
   if (list && (button[12] || button[13])) {
     list.scrollBy({ top: dir * list.clientHeight * 0.4 })
@@ -1375,7 +1415,8 @@ function frame(now: number) {
         requestAnimationFrame(frame)
         return
       } else if (old !== Math.ceil(count / 0.8)) {
-        ui.querySelector('strong')!.textContent = String(Math.ceil(count / 0.8))
+        const number = ui.querySelector('.count strong')
+        if (number) number.textContent = String(Math.ceil(count / 0.8))
         sound.play('beep')
       }
     }
@@ -1446,7 +1487,15 @@ function frame(now: number) {
           seat.input.fire = seat.shots > 0
           if (seat.shots) seat.shots--
         }
-      if (visit) visit.mirror.step(input)
+      if (visit) {
+        try {
+          visit.mirror.step(input)
+        } catch {
+          // Only a broken host sends what cannot be played.
+          depart('Connection lost.')
+          break
+        }
+      }
       else game.step(...inputs)
       if (game.wave !== wave) sound.play('go')
       acc -= STEP

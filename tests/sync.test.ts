@@ -149,8 +149,8 @@ test('a guest shows only plain values from a host', () => {
   const g = pair(1, 3, { loss: 0 })
   for (let n = 0; n < 40; n++) g.frame(n)
   const s = JSON.parse(JSON.stringify({ k: 's', a: 1e9, ...new Feed().read(g.host, [idle(), idle()]), t: g.host.tick + 999 }))
-  for (const w of [[bad, 1, 1, 0], null, [NaN]]) {
-    g.mirror.take({ ...s, w } as any)
+  for (const part of [{ w: [bad, 1, 1, 0] }, { w: null }, { T: s.T.map(() => 1) }, { S: [[999, 1, 1, 1, 1, 1, 1, 1, 1]] }, { S: [1] }, { M: [[]] }, { P: [null] }, { F: [1, 9, 9] }]) {
+    g.mirror.take({ ...s, ...part } as any)
     g.mirror.step(idle())
     assert.ok(Number.isFinite(g.guest.health) && Number.isFinite(g.guest.wave))
   }

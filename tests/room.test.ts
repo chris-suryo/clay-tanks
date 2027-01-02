@@ -37,6 +37,11 @@ test('a room introduces a guest to its host', async () => {
   await a.post({ op: 'answer', code, key, id: id(2), full: true })
   assert.deepEqual((await a.get({ code, id: id(1) })).body, { answer: 'v=0 yes' })
   assert.deepEqual((await a.get({ code, id: id(2) })).body, { full: true })
+  // The same knock again must not lose the answer. A new one starts over.
+  await a.post({ op: 'knock', code, id: id(1), offer: 'v=0 again' })
+  assert.equal((await a.get({ code, id: id(1) })).status, 200)
+  await a.post({ op: 'knock', code, id: id(1), offer: 'v=0 new' })
+  assert.equal((await a.get({ code, id: id(1) })).status, 204)
   assert.equal((await a.post({ op: 'close', code, key })).status, 204)
   assert.equal((await a.post({ op: 'knock', code, id: id(1), offer: 'v=0' })).status, 404)
 })

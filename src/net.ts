@@ -10,7 +10,7 @@ const ice: RTCIceServer[] = [
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export class RoomError extends Error {
-  constructor(readonly why: 'missing' | 'full' | 'failed' | 'offline') {
+  constructor(readonly why: 'missing' | 'full' | 'failed' | 'offline' | 'quiet') {
     super(why)
   }
 }
@@ -159,18 +159,22 @@ export class Room {
   }
   private async meet({ id, offer }: { id: string; offer: string }) {
     this.seen.set(id, offer)
+    let link: Link | undefined
     const reply = (body: object) => ask('', { op: 'answer', code: this.code, key: this.key, id, ...body })
     try {
       if (!this.welcome(id)) {
         await reply({ full: true })
         return
       }
-      const link = new Link()
-      link.onopen = () => (this.closed ? link.close() : this.onguest(id, link))
-      await reply({ answer: await link.answer(offer) })
-      setTimeout(() => link.open || link.close(), 20000)
-    } catch {
-      this.seen.delete(id)
+      const made = (link = new Link())
+      made.onopen = () => (this.closed ? made.close() : this.onguest(id, made))
+      const answer = await made.answer(offer)
+      setTimeout(() => made.open || made.close(), 20000)
+      await reply({ answer })
+    } catch (e) {
+      link?.close()
+      // Try again only if the answer got lost. A bad offer stays bad.
+      if (e instanceof RoomError) this.seen.delete(id)
     }
   }
   close() {
@@ -190,8 +194,10 @@ export async function knock(code: string, stopped = () => false): Promise<Link> 
     link.close()
     return new RoomError(why)
   }
-  let answered = false
-  for (let i = 0; i < 22 && !opened; i++) {
+  // The host may be in another app, sending the code. Give them a while.
+  let answered = false,
+    until = performance.now() + 60000
+  for (let i = 0; performance.now() < until && !opened; i++) {
     if (stopped()) throw give('failed')
     try {
       // Two guests can knock at once and one gets lost, so knock again.
@@ -201,6 +207,7 @@ export async function knock(code: string, stopped = () => false): Promise<Link> 
         if (r?.full) throw new RoomError('full')
         if (typeof r?.answer === 'string') {
           answered = true
+          until = performance.now() + 15000
           await link.accept(r.answer)
         }
       }
@@ -209,6 +216,6 @@ export async function knock(code: string, stopped = () => false): Promise<Link> 
     }
     await Promise.race([sleep(900), new Promise<void>((r) => (link.onopen = () => ((opened = true), r())))])
   }
-  if (!opened) throw give('failed')
+  if (!opened) throw give(answered ? 'failed' : 'quiet')
   return link
 }
