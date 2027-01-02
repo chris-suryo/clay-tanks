@@ -1,5 +1,5 @@
 import type { Game, Tank } from './game'
-import { R, S, trace, visible, d, angle, clamp, type Point } from './physics'
+import { R, S, trace, visible, d, angle, clamp, type Point, type Routes } from './physics'
 import { W, H } from './levels'
 
 export const blank = () => ({ samples: 0, still: 0, edge: 0, left: 0, right: 0 })
@@ -16,6 +16,8 @@ const ahead = (p: Point, a: number, l: number) => ({
   x: p.x + l * Math.cos(a),
   y: p.y + l * Math.sin(a),
 })
+// Players are the blue kind, whichever finish or seat they use.
+export const foe = (t: { kind: string }) => t.kind !== 'blue'
 // Validate each leg of an actual pellet trajectory. Reject occupied lanes and near returns.
 export function safe(g: Game, t: Tank, a: number, bounces: number) {
   let origin: Point = t,
@@ -27,12 +29,12 @@ export function safe(g: Game, t: Tank, a: number, bounces: number) {
       const u = clamp((m.x - origin.x) * dx + (m.y - origin.y) * dy, 0, h.t)
       if (
         d(m, { x: origin.x + u * dx, y: origin.y + u * dy }) < 0.5 &&
-        g.tanks.some((o) => o.alive && o.id && d(o, m) < 3)
+        g.tanks.some((o) => o.alive && foe(o) && d(o, m) < 3)
       )
         return false
     }
     for (const ally of g.tanks) {
-      if (!ally.id || !ally.alive || (!i && ally === t)) continue
+      if (!foe(ally) || !ally.alive || (!i && ally === t)) continue
       const x = ally.x - origin.x,
         y = ally.y - origin.y
       const along = clamp(x * dx + y * dy, 0, h.t)
@@ -60,13 +62,26 @@ export class Squad {
   focus: Point
   nextAttack = 0
 
-  constructor(p: Point) {
+  // The first player shares the game's habits and routes. Every other player has
+  // their own, so enemies can hunt two tanks in different places.
+  constructor(
+    p: Point,
+    public seat = 0,
+    readonly ownHabits?: Habits,
+    readonly ownRoutes?: Routes,
+  ) {
     this.last = this.focus = { x: p.x, y: p.y }
   }
+  private habits(g: Game) {
+    return this.ownHabits ?? g.habits
+  }
+  private routes(g: Game) {
+    return this.ownRoutes ?? g.routes
+  }
   observe(g: Game) {
-    const p = g.player,
-      h = g.habits
-    if (g.tanks.some((t) => t.id && t.alive && visible(t, p, g.walls))) {
+    const p = g.players[this.seat],
+      h = this.habits(g)
+    if (g.tanks.some((t) => foe(t) && t.alive && visible(t, p, g.walls))) {
       const recent = g.tick - this.seen === 24
       const vx = recent ? (p.x - this.last.x) * 5 : 0,
         vy = recent ? (p.y - this.last.y) * 5 : 0
@@ -75,7 +90,7 @@ export class Squad {
         if (Math.hypot(vx, vy) < 0.4) h.still++
         if (Math.min(p.x, p.y, W - p.x, H - p.y) < 2.6) h.edge++
         for (const s of g.shots)
-          if (s.owner && d(p, s) < 6 && s.vx * (p.x - s.x) + s.vy * (p.y - s.y) > 0) {
+          if (!g.byPlayer(s.owner) && d(p, s) < 6 && s.vx * (p.x - s.x) + s.vy * (p.y - s.y) > 0) {
             const side = s.vx * vy - s.vy * vx
             if (Math.abs(side) > 6) {
               if (side > 0) h.right++
@@ -98,11 +113,11 @@ export class Squad {
             { x: 4, y: 3 },
             { x: 20, y: 11 },
           ][Math.floor((g.tick - 300) / 480) % 5] ?? this.last)
-    g.routes.build(this.focus, g.walls)
+    this.routes(g).build(this.focus, g.walls)
   }
   aim(g: Game, t: Tank, speed: number) {
     const p = this.last,
-      h = g.habits
+      h = this.habits(g)
     if (g.tick - this.seen > 150) return
     const lead = t.kind === 'brown' ? 0 : Math.min(0.85, (d(p, t) / speed) * 0.52 + 0.16)
     const bias = ((h.right - h.left) / (10 + h.left + h.right)) * lead * 1.5
@@ -159,11 +174,11 @@ export class Squad {
     const p = this.focus,
       direct = angle(t, p),
       range = d(t, p)
-    const h = g.habits,
+    const h = this.habits(g),
       press = h.still / (h.samples + 8),
       edge = h.edge / (h.samples + 8)
-    const route = g.routes.toward(t, p, g.walls)
-    const ally = g.tanks.find((o) => o.id && o.alive && o !== t && d(o, p) < range)
+    const route = this.routes(g).toward(t, p, g.walls)
+    const ally = g.tanks.find((o) => foe(o) && o.alive && o !== t && d(o, p) < range)
     const flank = ally && range < 9 && visible(t, p, g.walls, R, true)
     const ideal =
       t.kind === 'oracle'
@@ -192,7 +207,7 @@ export class Squad {
       const q = ahead(t, a, 1.1)
       let score = 0.44 * Math.cos(t.heading - a) + 2 * Math.cos(off) + 0.65 * Math.cos(route - a)
       for (const other of g.tanks)
-        if (other.id && other.alive && other !== t) score -= Math.max(0, 3 - d(q, other)) * 1.8
+        if (foe(other) && other.alive && other !== t) score -= Math.max(0, 3 - d(q, other)) * 1.8
       for (const m of g.mines) score -= Math.max(0, 3.3 - d(q, m)) * 9
       for (const s of g.shots) {
         const dt = clamp(

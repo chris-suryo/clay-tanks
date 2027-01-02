@@ -742,3 +742,34 @@ levels[18].foes = [
   ['warden', 21, 9],
   ['plum', 27, 8],
 ]
+
+// Where the second player starts each mission, in table units. Chosen clear of
+// trains, rulers and wheels, out of player one's first shot, and about as safe
+// as player one alone. tests/coop.test.ts checks all of them.
+export const partners: [number, number][] = [
+  [1.5, 15],
+  [2.5, 11.5],
+  [5.75, 14.5],
+  [1.75, 5],
+  [1.5, 11.5],
+  [11, 14.25],
+  [4.25, 10.75],
+  [1, 11.75],
+  [12.5, 10],
+  [2, 11.5],
+  [2, 11.25],
+  [5.25, 13],
+  [1.5, 5],
+  [1.5, 5.25],
+  [1.5, 5.5],
+  [5.5, 15],
+  [2, 15],
+  [1.5, 2],
+  [3.75, 5],
+  [2, 5.25],
+  [3, 12],
+  [2.5, 7],
+  [12.75, 10.5],
+  [1.25, 15.5],
+  [3, 11.5],
+]

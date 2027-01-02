@@ -2,8 +2,9 @@ import { newStats, saveRecord, type RunStats } from './records'
 import { devMode } from './save'
 import { Wheel } from './wheel'
 import { Freight, junctionSwitch } from './railway'
-import { blank, sanitized, Squad, safe } from './tactics'
-import { levels, W, H, type Enemy } from './levels'
+import { blank, foe, sanitized, Squad, safe } from './tactics'
+import type { Progress } from './coop'
+import { levels, partners, W, H, type Enemy } from './levels'
 import {
   Routes,
   R,
@@ -42,7 +43,13 @@ export type Tank = Point & {
   strafe: number
   recoil: number
   distance: number
+  // Which player drives it. Enemies have none.
+  seat?: number
+  // The player an enemy is after when there is more than one.
+  mark?: number
 }
+// What each player carries.
+const pockets = () => ({ shield: false, ammo: 0, power: '', mineCool: 0, cause: 'none' })
 export type Shot = Point & {
   owner: number
   vx: number
@@ -132,11 +139,12 @@ export class Game {
   stats = metrics()
   phase: Phase = 'menu'
   paused = false
-  mode: 'classic' | 'practice' = 'classic'
+  mode: 'classic' | 'practice' | 'coop' = 'classic'
+  // Players in this mission. Everything below follows from it.
+  crew = 1
+  pockets = [pockets()]
+  coop: Progress | null = null
   tally: Partial<Record<Kind, number>> = {}
-  shield = false
-  ammo = 0
-  power = ''
   taken = false
   stage = 0
   lives = 3
@@ -148,7 +156,7 @@ export class Game {
   armor = 0
   grace = 0
   get waveEnd() {
-    return this.level.waves?.[this.wave] ?? this.tanks.length - 1
+    return this.level.waves?.[this.wave] ?? this.tanks.length - this.crew
   }
   setWave(dead: number[]) {
     this.wave = 0
@@ -159,7 +167,7 @@ export class Game {
       this.tanks.slice(1, this.waveEnd + 1).every((t) => dead.includes(t.id))
     )
       this.wave++
-    for (const t of this.tanks) if (t.id) t.alive = t.id <= this.waveEnd && !dead.includes(t.id)
+    for (const t of this.tanks) if (foe(t)) t.alive = t.id <= this.waveEnd && !dead.includes(t.id)
     if (this.level.waves)
       for (const w of this.wheels) {
         w.clock = this.wave * 540
@@ -172,7 +180,6 @@ export class Game {
   elapsed = 0
   bonus = false
   serial = 0
-  mineCool = 0
   routes = new Routes()
   tanks: Tank[] = []
   walls: Wall[] = []
@@ -181,6 +188,69 @@ export class Game {
   events: FX[] = []
   get player() {
     return this.tanks[0]
+  }
+  // The first tank is always player one. Partners follow the enemies, so enemy
+  // numbers, waves and saved damage stay the same with any number of players.
+  get players() {
+    return this.crew === 1 ? [this.tanks[0]] : this.tanks.filter((t) => t.seat !== undefined)
+  }
+  byPlayer(owner: number | undefined) {
+    return owner === undefined || this.tanks[owner]?.kind === 'blue'
+  }
+  get shield() {
+    return this.pockets[0].shield
+  }
+  set shield(v) {
+    this.pockets[0].shield = v
+  }
+  get ammo() {
+    return this.pockets[0].ammo
+  }
+  set ammo(v) {
+    this.pockets[0].ammo = v
+  }
+  get power() {
+    return this.pockets[0].power
+  }
+  set power(v) {
+    this.pockets[0].power = v
+  }
+  get mineCool() {
+    return this.pockets[0].mineCool
+  }
+  set mineCool(v) {
+    this.pockets[0].mineCool = v
+  }
+  // There are no lives to add in co-op, so a heart is a shield there.
+  get item(): readonly [string, number, number] | undefined {
+    const item = this.level.pickup
+    return item && this.mode === 'coop' && item[0] === 'heart' ? ['shield', item[1], item[2]] : item
+  }
+  // Player one's squad also times the attacks of all enemies.
+  private others: Squad[] = []
+  regroup() {
+    this.squad = new Squad(this.player)
+    this.others = this.players
+      .slice(1)
+      .map((p, i) => new Squad(p, i + 1, this.others[i]?.ownHabits ?? blank(), this.others[i]?.ownRoutes ?? new Routes()))
+  }
+  // Each enemy hunts one player: a near one it can see, without flickering.
+  hunt(t: Tank) {
+    if (this.crew === 1) return this.squad
+    const squads = [this.squad, ...this.others],
+      players = this.players
+    if (t.mark === undefined || !players[t.mark]?.alive || this.tick % 48 === t.id % 48) {
+      let best = Infinity
+      players.forEach((p, i) => {
+        if (!p.alive) return
+        const score = d(t, p) + (visible(t, p, this.walls) ? 0 : 6) - (t.mark === i ? 2 : 0)
+        if (score < best) {
+          best = score
+          t.mark = i
+        }
+      })
+    }
+    return squads[t.mark ?? 0]
   }
   get level() {
     return levels[this.stage]
@@ -207,6 +277,7 @@ export class Game {
     this.tally = {}
     this.habits = blank()
     this.mode = mode
+    this.crew = 1
     this.lives = 3
     this.stage = stage
     if (mode === 'classic') {
@@ -216,6 +287,27 @@ export class Game {
       this.record(stage)
       this.write()
     }
+    this.load()
+  }
+  // Two players, no lives. A mission lasts until both are down.
+  startCoop(resume = false) {
+    const last = resume ? this.coop : null
+    this.discoveryStage = -1
+    this.habits = blank()
+    this.others = []
+    this.mode = 'coop'
+    this.crew = 2
+    this.lives = 1
+    this.runStats = null
+    this.stage = last ? (last.over ? Math.floor(last.stage / 5) * 5 : last.stage) : 0
+    this.tally = { ...(last?.over ? last.checkpoint : last?.tally) }
+    this.coop = {
+      stage: this.stage,
+      over: false,
+      tally: { ...this.tally },
+      checkpoint: { ...last?.checkpoint },
+    }
+    this.write()
     this.load()
   }
   record(stage: number, retry = false) {
@@ -239,6 +331,7 @@ export class Game {
     const r = this.save.run
     if (!r) return
     this.mode = 'classic'
+    this.crew = 1
     this.runStats = !devMode ? (r.stats ? {...r.stats} : newStats(this.save.nickname, false)) : null
     if (this.runStats?.active) { this.runStats.history = false; this.runStats.active = false }
     if (!r.lives && this.runStats) {
@@ -255,7 +348,7 @@ export class Game {
     if (r.lives) {
       if (this.tanks.some((t) => t.id && !r.dead.includes(t.id))) {
         this.setWave(r.dead)
-        this.squad = new Squad(this.player)
+        this.regroup()
         this.stats = metrics()
         this.player.aim = this.player.body = angle(this.player, this.active[1])
       }
@@ -282,15 +375,13 @@ export class Game {
       ? this.tanks.filter((t) => t.id <= this.waveEnd && !t.alive && t.id).map((t) => t.id)
       : []
     const level = this.level
-    this.shield = false
-    this.ammo = 0
-    this.power = ''
+    this.pockets = Array.from({ length: this.crew }, pockets)
     if (!carry) this.taken = false
     if (this.mode === 'practice') this.tally = {}
     this.phase = 'brief'
     this.paused = false
     this.serial++
-    this.tick = this.elapsed = this.mineCool = 0
+    this.tick = this.elapsed = 0
     this.switched = -36
     this.events = []
     this.shots = []
@@ -335,10 +426,19 @@ export class Game {
         return t
       }),
     ]
+    this.player.seat = 0
+    for (let seat = 1; seat < this.crew; seat++) {
+      const [x, y] = this.spawn(seat)
+      this.tanks.push({ ...tank('blue', this.tanks.length, x, y, 0), cool: 0, seat })
+    }
     this.setWave(dead)
-    this.squad = new Squad(this.player)
+    this.regroup()
     this.stats = metrics()
-    this.player.aim = this.player.body = angle(this.player, this.active[1])
+    const first = this.active.find(foe)
+    for (const p of this.players) p.aim = p.body = first ? angle(p, first) : 0
+  }
+  spawn(seat: number) {
+    return seat ? partners[this.stage] : this.level.start
   }
   next() {
     if (this.paused) return
@@ -349,15 +449,16 @@ export class Game {
     if (this.phase === 'hit')
       this.load(!this.level.waves && this.mode === 'classic' && this.active.length > 0)
     else if (this.phase === 'clear') {
-      if (this.mode === 'classic') this.stage++
+      if (this.mode !== 'practice') this.stage++
       this.load()
-    } else if (this.phase === 'over' || this.phase === 'victory') this.start('classic')
+    } else if (this.phase === 'over' || this.phase === 'victory') this.restart()
   }
   pause() {
     if (this.phase === 'play') this.paused = !this.paused
   }
   restart() {
     if (this.mode === 'practice') this.load()
+    else if (this.mode === 'coop') this.startCoop()
     else this.start('classic')
   }
   menu() {
@@ -370,7 +471,8 @@ export class Game {
   }
   shoot(t: Tank) {
     const k = t.kind,
-      boost = k === 'blue' && this.ammo > 0 ? this.power : '',
+      pocket = this.pockets[t.seat ?? 0],
+      boost = k === 'blue' && pocket.ammo > 0 ? pocket.power : '',
       speed = k === 'blue' ? (boost === 'fire' ? 12 : 8.5) : specs[k].shot
     const vx = Math.cos(t.aim),
       vy = Math.sin(t.aim)
@@ -389,8 +491,8 @@ export class Game {
       armed: false,
       age: 0,
     }
-    if (boost) this.ammo--
-    if (t.id) {
+    if (boost) pocket.ammo--
+    if (foe(t)) {
       this.stats.enemyShots++
       this.detail.byType[k] = (this.detail.byType[k] ?? 0) + 1
     } else this.stats.shots++
@@ -448,7 +550,7 @@ export class Game {
   // Quick presses leave the barrel close together. Those outbound player shells
   // must not cancel each other until one of them has rebounded.
   volley(a: Shot, b: Shot) {
-    return !a.owner && !b.owner && !a.turned && !b.turned && Math.abs(a.age - b.age) < CADENCE
+    return a.owner === b.owner && this.byPlayer(a.owner) && !a.turned && !b.turned && Math.abs(a.age - b.age) < CADENCE
   }
   contacts(s: Shot) {
     if (!s.armed && d(s, this.tanks[s.owner]) > R + S) s.armed = true
@@ -459,7 +561,7 @@ export class Game {
         return
       }
     for (const m of this.mines)
-      if (!m.gone && d(m, s) < 0.46 && (s.armed || s.owner !== 0)) {
+      if (!m.gone && d(m, s) < 0.46 && (s.armed || !this.byPlayer(s.owner))) {
         s.gone = true
         this.blast(m, s.owner)
         return
@@ -470,7 +572,7 @@ export class Game {
         this.kill(t, s.owner, false, s.bounces === 0)
         return
       }
-    if (s.owner === 0 && s.armed && this.freight?.line === 'junction' && d(s, junctionSwitch) < junctionSwitch.radius + S) {
+    if (s.armed && this.byPlayer(s.owner) && this.freight?.line === 'junction' && d(s, junctionSwitch) < junctionSwitch.radius + S) {
       // A quick second shell should not undo the first.
       if (this.tick - this.switched >= 36) {
         this.freight.switchRoute()
@@ -495,15 +597,18 @@ export class Game {
         return
       }
     }
-    if (!t.id && this.shield) {
-      this.shield = false
+    const pocket = foe(t) ? undefined : this.pockets[t.seat ?? 0]
+    if (pocket?.shield) {
+      pocket.shield = false
       this.emit('pop', t)
       return
     }
-    if (!t.id)
-      this.stats.cause =
-        (owner === 0 ? 'own' : (this.tanks[owner]?.kind ?? 'other')) + (mine ? '-mine' : '-shot')
-    else if (owner === 0) {
+    if (pocket) {
+      pocket.cause =
+        (owner === t.id ? 'own' : this.byPlayer(owner) ? 'mate' : (this.tanks[owner]?.kind ?? 'other')) +
+        (mine ? '-mine' : '-shot')
+      if (!t.seat) this.stats.cause = pocket.cause
+    } else if (owner >= 0 && this.byPlayer(owner)) {
       this.stats.kills++
       if (bank) this.stats.bankHits++
     } else if (owner === t.id) {
@@ -511,7 +616,7 @@ export class Game {
       if (mine) this.stats.ownMine++
       else this.stats.ownShot++
     } else if (owner > 0) this.stats.friendly++
-    if (t.id) this.tally[t.kind] = (this.tally[t.kind] ?? 0) + 1
+    if (foe(t)) this.tally[t.kind] = (this.tally[t.kind] ?? 0) + 1
     t.alive = false
     this.emit('boom', t, t.kind)
   }
@@ -528,10 +633,11 @@ export class Game {
     for (const n of this.mines) if (!n.gone && d(n, m) < MINE_BLAST) this.blast(n, initiator)
   }
   lock(t: Tank) {
-    return t.kind === 'blue' ? undefined : this.squad.aim(this, t, specs[t.kind].shot)
+    return t.kind === 'blue' ? undefined : this.hunt(t).aim(this, t, specs[t.kind].shot)
   }
   ai(t: Tank) {
     if (t.kind === 'blue') return
+    const squad = this.hunt(t)
     const cfg = specs[t.kind],
       speed = cfg.speed + (t.kind === 'king' ? (3 - this.health) * 0.38 : 0),
       budget =
@@ -541,7 +647,7 @@ export class Game {
         this.tick % 12 === 0 &&
         trace(t, Math.cos(t.heading), Math.sin(t.heading), this.walls, R, 0.36, true).hit
       )
-        t.heading = this.squad.steer(this, t)
+        t.heading = squad.steer(this, t)
       this.drive(t, t.heading, speed)
       return
     }
@@ -553,7 +659,7 @@ export class Game {
       this.shots.some((s) => {
         const gap = d(t, s)
         return (
-          s.owner === 0 &&
+          this.byPlayer(s.owner) &&
           gap < 5.8 &&
           gap > 1.2 &&
           (t.x - s.x) * s.vx + (t.y - s.y) * s.vy > 0 &&
@@ -561,7 +667,7 @@ export class Game {
         )
       })
     ) {
-      t.heading = this.squad.steer(this, t)
+      t.heading = squad.steer(this, t)
       t.escapeUntil = this.tick + 34
       t.wind = 0
       t.cool = 0.12
@@ -588,11 +694,11 @@ export class Game {
       if (
         (t.kind === 'gold' || t.kind === 'coal' || t.kind === 'warden') &&
         this.elapsed >= (t.trap ?? 2.1) &&
-        d(t, this.squad.focus) < 9 &&
+        d(t, squad.focus) < 9 &&
         !this.shots.some((s) => d(s, t) < 5) &&
         !this.mines.some((m) => d(m, t) < 4)
       ) {
-        const exit = this.squad.escape(this, t)
+        const exit = squad.escape(this, t)
         if (exit !== undefined) {
           t.trap = this.elapsed + (t.kind === 'warden' ? 2.4 : t.kind === 'gold' ? 3.9 : 5.5)
           t.heading = exit
@@ -619,7 +725,7 @@ export class Game {
           this.squad.nextAttack = this.tick + 22
           return
         }
-      } else t.aim = turn(t.aim, angle(t, this.squad.focus), 0.38)
+      } else t.aim = turn(t.aim, angle(t, squad.focus), 0.38)
       if (speed) {
         const danger = this.shots.some(
           (s) => d(s, t) < 3 && (t.x - s.x) * s.vx + (t.y - s.y) * s.vy > 0,
@@ -634,7 +740,7 @@ export class Game {
           true,
         ).hit
         if (this.tick >= (t.commit ?? 0) || danger || blocked) {
-          const choice = this.squad.steer(this, t)
+          const choice = squad.steer(this, t)
           if (!danger && !blocked && Math.cos(choice - t.heading) < -0.6) t.velocity = 0
           t.heading = choice
           t.commit = this.tick + (danger ? 18 : 36)
@@ -658,7 +764,45 @@ export class Game {
     }
     t.distance += Math.hypot(t.x - x, t.y - y)
   }
-  step(input: Input) {
+  act(p: Tank, input: Input) {
+    const pocket = this.pockets[p.seat ?? 0],
+      prevDistance = p.distance
+    if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86 * (input.moveScale ?? 1))
+    if (!p.seat) {
+      this.stats.distance = p.distance
+      if (p.distance === prevDistance) this.stats.stationary++
+    }
+    if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
+    const item = this.item
+    if (item && !this.taken && Math.hypot(p.x - item[1], p.y - item[2]) < 1) {
+      this.taken = true
+      if (item[0] === 'heart') this.lives = Math.min(5, this.lives + 1)
+      else if (item[0] === 'shield') pocket.shield = true
+      else {
+        pocket.power = item[0]
+        pocket.ammo = 5
+      }
+      this.emit('pickup', p)
+    }
+    if (
+      input.mine &&
+      pocket.mineCool <= 0 &&
+      this.mines.filter((m) => !m.enemy && (m.owner ?? 0) === p.id).length < 2
+    ) {
+      this.stats.mines++
+      this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false, ...(p.seat ? { owner: p.id } : {}) })
+      pocket.mineCool = 0.68
+      this.emit('place', p)
+    }
+    if (
+      input.fire &&
+      (!input.hold || p.cool <= 0) &&
+      this.shots.filter((s) => s.owner === p.id && !s.gone).length < 5
+    )
+      this.shoot(p)
+  }
+  // One input per player, in seat order.
+  step(...inputs: Input[]) {
     if (this.phase !== 'play' || this.paused) return
     if (this.mode === 'classic' && this.runStats) {
       if (!this.runStats.active) {
@@ -672,7 +816,7 @@ export class Game {
         this.write()
       }
     }
-    const found = this.active.filter((t) => t.id && !this.save.encountered.includes(t.kind as Enemy))
+    const found = this.active.filter((t) => foe(t) && !this.save.encountered.includes(t.kind as Enemy))
     if (found.length) {
       for (const t of found) {
         const kind = t.kind as Enemy
@@ -683,7 +827,8 @@ export class Game {
       }
       this.write()
     }
-    const p = this.player
+    const p = this.player,
+      players = this.players
     for (const w of this.wheels) w.advance(this.active, this.shots, this.mines, this.walls)
     if (this.grace > 0) {
       this.grace--
@@ -691,17 +836,17 @@ export class Game {
       return
     }
     this.detail.phases[this.wave]++
-    if (this.tick % 12 === 0 && !this.active.some((t) => t.id && visible(t, p, this.walls)))
+    if (this.tick % 12 === 0 && !this.active.some((t) => foe(t) && visible(t, p, this.walls)))
       this.detail.inCover++
     for (const s of this.shots)
-      if (s.owner && !s.near && d(s, p) < 1.45 && (s.x - p.x) * s.vx + (s.y - p.y) * s.vy > 0) {
+      if (!this.byPlayer(s.owner) && !s.near && d(s, p) < 1.45 && (s.x - p.x) * s.vx + (s.y - p.y) * s.vy > 0) {
         s.near = true
         this.detail.near++
       }
     if (this.armor) this.armor--
     this.elapsed += STEP
     this.freight?.advance(this.active, this.walls)
-    this.mineCool -= STEP
+    for (const pocket of this.pockets) pocket.mineCool -= STEP
     for (const wall of this.walls) {
       const rail = wall.rail
       if (!rail) continue
@@ -740,42 +885,19 @@ export class Game {
       wall.x = next.x
       wall.y = next.y
     }
-    if (input.detonate)
-      for (const m of this.mines) if (!m.enemy && !m.gone && m.ttl <= 3.35) this.blast(m)
-    if (this.tick % 24 === 0) this.squad.observe(this)
+    for (const q of players)
+      if (q.alive && inputs[q.seat ?? 0]?.detonate)
+        for (const m of this.mines)
+          if (!m.enemy && (m.owner ?? 0) === q.id && !m.gone && m.ttl <= 3.35) this.blast(m)
+    if (this.tick % 24 === 0)
+      for (const squad of [this.squad, ...this.others]) if (players[squad.seat].alive || this.crew === 1) squad.observe(this)
     for (const t of this.tanks) {
       t.cool -= STEP
       t.recoil = Math.max(0, t.recoil - STEP * 6)
     }
-    const prevDistance = p.distance
-    if (input.x || input.y) this.drive(p, Math.atan2(input.y, input.x), 3.86 * (input.moveScale ?? 1))
-    this.stats.distance = p.distance
-    if (p.distance === prevDistance) this.stats.stationary++
-    if (d(input.aim, p) > 0.04) p.aim = angle(p, input.aim)
-    const item = this.level.pickup
-    if (item && !this.taken && Math.hypot(p.x - item[1], p.y - item[2]) < 1) {
-      this.taken = true
-      if (item[0] === 'heart') this.lives = Math.min(5, this.lives + 1)
-      else if (item[0] === 'shield') this.shield = true
-      else {
-        this.power = item[0]
-        this.ammo = 5
-      }
-      this.emit('pickup', p)
-    }
-    if (input.mine && this.mineCool <= 0 && this.mines.filter((m) => !m.enemy).length < 2) {
-      this.stats.mines++
-      this.mines.push({ x: p.x, y: p.y, ttl: 3.6, gone: false })
-      this.mineCool = 0.68
-      this.emit('place', p)
-    }
-    if (
-      input.fire &&
-      (!input.hold || p.cool <= 0) &&
-      this.shots.filter((s) => s.owner === 0 && !s.gone).length < 5
-    )
-      this.shoot(p)
-    for (const t of this.tanks) if (t.alive && p.alive && t !== p) this.ai(t)
+    // Solo keeps the last step of a tank squashed above, so recorded runs still match.
+    for (const q of players) if (q.alive || this.crew === 1) this.act(q, inputs[q.seat ?? 0] ?? idle())
+    for (const t of this.tanks) if (foe(t) && t.alive && players.some((q) => q.alive)) this.ai(t)
     for (const s of this.shots)
       if (!s.gone) {
         s.age += STEP
@@ -793,7 +915,13 @@ export class Game {
         const gold = m.enemy && this.tanks[m.owner ?? -1]?.kind === 'gold'
         if (
           m.ttl < 3.0 &&
-          this.active.some((t) => t.id !== (m.owner ?? 0) && d(m, t) < (gold && !t.id ? 2.5 : 2.05))
+          // A partner does not set off your mine, though its blast still hurts.
+          this.active.some(
+            (t) =>
+              t.id !== (m.owner ?? 0) &&
+              (m.enemy || foe(t)) &&
+              d(m, t) < (gold && !foe(t) ? 2.5 : 2.05),
+          )
         )
           m.ttl = Math.min(m.ttl, 0.34)
         if (m.ttl <= 0) this.blast(m)
@@ -802,28 +930,31 @@ export class Game {
     this.shots = this.shots.filter((s) => !s.gone)
     this.mines = this.mines.filter((m) => !m.gone)
     this.tick++
-    if (!this.active.some((t) => t.id) && this.waveEnd < this.tanks.length - 1) {
+    const down = players.every((q) => !q.alive),
+      cleared = !this.active.some(foe)
+    if (cleared && this.waveEnd < this.tanks.length - this.crew) {
       const previous = this.waveEnd
       this.wave++
       this.shots = []
       this.mines = []
-      p.x = this.level.start[0]
-      p.y = this.level.start[1]
-      p.cool = 0
+      for (const q of players) {
+        ;[q.x, q.y] = this.spawn(q.seat ?? 0)
+        q.cool = 0
+      }
       for (const t of this.tanks.slice(previous + 1, this.waveEnd + 1)) {
         t.alive = true
         t.cool = 0.95
       }
       for (const w of this.wheels) w.clock = Math.max(w.clock, Math.floor(w.clock / 540) * 540 + 390)
       this.grace = this.wave === 2 ? 300 : 240
-      this.squad = new Squad(p)
-      if (p.alive) return
+      this.regroup()
+      if (!down) return
     }
-    if (!p.alive) {
+    if (down) {
       // These tanks all come back, so squashing them again must not count twice.
       if (this.level.waves || this.active.length === 0) {
         for (const t of this.tanks)
-          if (t.id <= this.waveEnd && t.id && !t.alive && this.tally[t.kind]) {
+          if (foe(t) && t.id <= this.waveEnd && !t.alive && this.tally[t.kind]) {
             if (!--this.tally[t.kind]!) delete this.tally[t.kind]
           }
       }
@@ -839,8 +970,13 @@ export class Game {
         this.record(this.stage, true)
         this.write()
       }
+      if (this.mode === 'coop') {
+        this.lives = 0
+        if (this.coop) this.coop = { ...this.coop, over: true }
+        this.write()
+      }
       this.phase = this.lives ? 'hit' : 'over'
-    } else if (this.active.length === 1) {
+    } else if (!this.active.some(foe)) {
       this.phase = 'clear'
       const owned = available(this.save)
       if (this.mode === 'classic') {
@@ -867,6 +1003,21 @@ export class Game {
         }
         this.toppers = available(this.save).filter((i) => !owned.includes(i))
         if (this.phase === 'clear') this.record(this.stage + 1)
+        this.write()
+      }
+      if (this.mode === 'coop') {
+        if (this.stage === levels.length - 1) {
+          this.phase = 'victory'
+          this.coop = null
+        } else {
+          const stage = this.stage + 1
+          this.coop = {
+            stage,
+            over: false,
+            tally: { ...this.tally },
+            checkpoint: stage % 5 === 0 ? { ...this.tally } : { ...this.coop?.checkpoint },
+          }
+        }
         this.write()
       }
     }
