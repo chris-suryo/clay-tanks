@@ -1760,7 +1760,7 @@ body {
 .score i.full {
   background: #ff8a1f;
 }
-.card:has(.modes) {
+.card:has(.seats, .code) {
   animation: none;
 }
 
@@ -1784,9 +1784,14 @@ body {
   text-align: center;
   text-transform: uppercase;
 }
-.card .room {
-  background: var(--ink);
-  color: #ffe7bc;
+.seat .key strong {
+  display: block;
+  margin-top: 0.8cqw;
+  font: 400 4.6cqw/1 Block;
+  letter-spacing: 0.5cqw;
+}
+.open:has(.key) .ride {
+  display: none;
 }
 
 /* The flight between chapters */

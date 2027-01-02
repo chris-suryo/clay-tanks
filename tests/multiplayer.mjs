@@ -101,7 +101,7 @@ try {
   await g.q(() => (window.pads = [null, null, makePad(2)]))
   await g.two()
   await g.tap(2, A)
-  assert.deepEqual((await g.q(() => qa.state().seats))[1], { id: 2, away: false })
+  assert.deepEqual(await g.q(() => [qa.state().seats[1].id, qa.state().seats[1].away]), [2, false])
   if (await g.q(() => qa.state().paused)) await g.hit('pause')
   await g.q(() => qa.end(true))
   await g.p.waitForFunction(() => qa.state().phase === 'clear' && !qa.state().delay)

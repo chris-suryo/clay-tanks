@@ -33,6 +33,31 @@ export function available(save: Save) {
 export function earned(save: Save) {
   return available(save).length
 }
+// Squashed tanks by kind, and nothing else.
+export const counts = (v: unknown): Counts =>
+  Object.fromEntries(
+    Object.entries(v && typeof v === 'object' ? (v as Counts) : {}).filter(
+      ([k, n]) =>
+        [
+          'brown',
+          'gold',
+          'ivory',
+          'coal',
+          'amber',
+          'red',
+          'mint',
+          'plum',
+          'viper',
+          'oracle',
+          'guard',
+          'king',
+          'warden',
+        ].includes(k) &&
+        Number.isInteger(n) &&
+        n > 0 &&
+        n < 10000,
+    ),
+  )
 function readRun(r: Run): Run | null {
   if (
     !r ||
@@ -43,30 +68,6 @@ function readRun(r: Run): Run | null {
     r.lives > 5
   )
     return null
-  const counts = (v: Counts) =>
-    Object.fromEntries(
-      Object.entries(v || {}).filter(
-        ([k, n]) =>
-          [
-            'brown',
-            'gold',
-            'ivory',
-            'coal',
-            'amber',
-            'red',
-            'mint',
-            'plum',
-            'viper',
-            'oracle',
-            'guard',
-            'king',
-            'warden',
-          ].includes(k) &&
-          Number.isInteger(n) &&
-          n > 0 &&
-          n < 10000,
-      ),
-    )
   const ids = (a: number[]) => (Array.isArray(a) ? a.filter(Number.isInteger) : [])
   return {
     stats: readStats(r.stats) ?? undefined,

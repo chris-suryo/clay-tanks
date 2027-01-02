@@ -162,6 +162,8 @@ try {
   await h.hit('teams')
   await others[2].see('2 v 2')
   await h.hit('teams')
+  await h.shot('battle-full')
+  await others[2].p.waitForTimeout(300)
   await others[2].shot('battle-guest')
   await h.hit('battle')
   await h.until(() => document.querySelector('[data-action=next]')?.disabled === false)

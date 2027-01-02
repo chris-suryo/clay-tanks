@@ -356,9 +356,11 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
       if (seats[i] === 'online') return '<div class="seat">' + top + '<p>Online</p></div>'
       if (seats[i]) return '<div class="seat">' + top + controls(save.twin, seats[i], false) + '</div>'
       if (guest) return '<div class="seat open">' + top + '<p>Open</p></div>'
+      // The code sits in the next free place.
+      const code = lobby.code && i === seats.length ? '<p class="key">Room code<strong>' + lobby.code + '</strong></p>' : ''
       return here
-        ? '<div class="seat open">' + top + '<p>Press A on a controller</p></div>'
-        : '<button class="seat open" data-action="join">' + top + '<p>Press A or click here</p></button>'
+        ? '<div class="seat open">' + top + code + '<p>' + (code ? 'or press' : 'Press') + ' A on a controller</p></div>'
+        : '<button class="seat open" data-action="join">' + top + code + '<p>' + (code ? 'or press' : 'Press') + ' A or click here</p></button>'
     })
     const arena = 'Arena · ' + (lobby.arena < 0 ? 'Mixed' : levels[arenas[lobby.arena].stage].name)
     if (guest)
@@ -379,7 +381,9 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
           lobby.code === undefined
             ? btn('invite', 'Invite online')
             : lobby.code
-              ? btn('copy', 'Code · ' + lobby.code, 'room', 'Copy invite link for ' + lobby.code)
+              ? seats.length < places.length
+                ? btn('copy', 'Copy link')
+                : ''
               : '<button disabled>Opening…</button>',
           hot(
             battle ? 'battle' : 'coop',

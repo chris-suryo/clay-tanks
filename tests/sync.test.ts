@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Game, idle, type Input } from '../src/game'
 import { angle, d, visible } from '../src/physics'
 import { initial } from '../src/save'
-import { Feed, Mirror, Post, openEvents, packEvents } from '../src/sync'
+import { Feed, Mirror, Post, openEvents, packEvents, scene } from '../src/sync'
 const random = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 // A host and a guest in one process, with a slow and lossy line between them.
 export function pair(stage: number, seed: number, { lag = 5, jitter = 2, loss = 0.05, mode = 'coop' as 'coop' | 'battle' } = {}) {
@@ -138,4 +138,20 @@ test('events survive the trip', () => {
   const e = [{ type: 'boom' as const, x: 3.25, y: 4, kind: 'red' as const, dir: undefined, seat: undefined }]
   assert.deepEqual(openEvents(JSON.parse(JSON.stringify(packEvents(e)))), e)
   assert.deepEqual(openEvents('no'), [])
+})
+test('a guest shows only plain values from a host', () => {
+  const bad = '<img src=x onerror=alert(1)>'
+  const m = scene({ away: [0, bad], you: bad, phase: bad, mode: bad, stage: bad, lives: bad, count: bad, n: bad, tally: { [bad]: 1, red: bad, mint: 2 }, battle: { sides: [bad], wins: bad, winner: bad, arena: 99, teams: bad }, looks: { paints: [bad, 9], hat: bad }, lobby: { arena: bad } })!
+  assert.ok(!JSON.stringify(m).includes('<'))
+  assert.deepEqual(m.tally, { mint: 2 })
+  assert.equal(m.phase, 'menu')
+  assert.equal(scene({}), undefined)
+  const g = pair(1, 3, { loss: 0 })
+  for (let n = 0; n < 40; n++) g.frame(n)
+  const s = JSON.parse(JSON.stringify({ k: 's', a: 1e9, ...new Feed().read(g.host, [idle(), idle()]), t: g.host.tick + 999 }))
+  for (const w of [[bad, 1, 1, 0], null, [NaN]]) {
+    g.mirror.take({ ...s, w } as any)
+    g.mirror.step(idle())
+    assert.ok(Number.isFinite(g.guest.health) && Number.isFinite(g.guest.wave))
+  }
 })

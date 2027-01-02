@@ -3,10 +3,51 @@
 // that, so its tank answers at once, and quietly corrects it.
 import { idle, type FX, type Game, type Input, type Kind, type Mine, type Shot, type Tank } from './game'
 import { foe } from './tactics'
+import { arenas, type Battle } from './battle'
+import { levels } from './levels'
+import { counts } from './save'
 import { d } from './physics'
 const k = (n: number) => Math.round(n * 1000),
   u = (n: number) => n / 1000
 const finite = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0)
+// Nothing from another computer reaches the page except plain numbers.
+const plain = (v: unknown): boolean =>
+  v === null || Number.isFinite(v) || v === '' || v === 'fire' || v === 'bounce' || (Array.isArray(v) && v.length < 600 && v.every(plain))
+const whole = (v: unknown, lo: number, hi: number) => Math.round(finite(v, lo, hi))
+const list = (v: unknown, most: number, lo: number, hi: number) => (Array.isArray(v) ? v : []).slice(0, most).map((n) => whole(n, lo, hi))
+// The host's screen, as a guest may show it.
+export function scene(m: any) {
+  const modes = ['coop', 'battle'] as const,
+    phases = ['menu', 'brief', 'play', 'hit', 'clear', 'over', 'victory'] as const,
+    away = (Array.isArray(m.away) ? m.away : []).slice(0, 4).map(Boolean) as boolean[]
+  const rules = (v: any) => ({ teams: !!v?.teams, arena: whole(v?.arena, -1, arenas.length - 1) })
+  if (!away.length) return
+  const battle: Battle | null = m.battle
+    ? {
+        ...rules(m.battle),
+        sides: list(m.battle.sides, 4, 0, 3),
+        round: whole(m.battle.round, 0, 9999),
+        wins: list(m.battle.wins, 4, 0, 99),
+        winner: whole(m.battle.winner, -1, 3),
+      }
+    : null
+  return {
+    n: whole(m.n, 0, 1e9),
+    you: whole(m.you, 0, away.length - 1),
+    phase: phases.find((p) => p === m.phase) ?? 'menu',
+    paused: !!m.paused,
+    mode: battle ? modes[1] : modes[0],
+    stage: whole(m.stage, 0, levels.length - 1),
+    battle,
+    tally: counts(m.tally),
+    lives: whole(m.lives, 0, 9),
+    count: finite(m.count, 0, 3),
+    away,
+    looks: { paints: list(m.looks?.paints, 4, 0, 4), hat: whole(m.looks?.hat, 0, 99) },
+    lobby: m.lobby ? { ...rules(m.lobby), battle: !!m.lobby.battle } : undefined,
+    now: m.now as Snap | undefined,
+  }
+}
 export type Snap = ReturnType<Feed['read']> & { k: 's'; a: number }
 type Run = [number, number, number, number, number, number, number]
 export type Packet = { k: 'i'; n: number; q: number; r: Run[] }
@@ -18,7 +59,7 @@ export const openEvents = (list: unknown): FX[] =>
     type: fxTypes[type] ?? 'pop',
     x: u(x),
     y: u(y),
-    kind: (kind || undefined) as Kind | undefined,
+    kind: (/^[a-z]{1,12}$/.test(kind) ? kind : undefined) as Kind | undefined,
     dir: dir === null ? undefined : u(dir),
     seat: seat < 0 ? undefined : seat,
   }))
@@ -153,7 +194,8 @@ export class Mirror {
   }
   take(s: Snap) {
     if (s.n !== this.serial || s.t <= this.tick || (this.latest && s.t <= this.latest.t)) return
-    if (!Array.isArray(s.T) || s.T.length !== this.game.tanks.length) return
+    if (!Object.entries(s).every(([name, v]) => name === 'k' || plain(v)) || s.T?.length !== this.game.tanks.length) return
+    if (![s.w, s.S, s.M, s.G, s.R, s.W, s.P, s.I].every(Array.isArray)) return
     this.latest = s
   }
   // Takes the host's picture as it is, for a start, a stop or a return.

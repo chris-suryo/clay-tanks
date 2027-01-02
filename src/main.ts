@@ -4,7 +4,7 @@ import { sin } from './lens'
 import { Pad, Joiner, MenuStick, unsupportedPad } from './pad'
 import { Seat } from './seats'
 import { Link, Room, RoomError, edition, knock, weather } from './net'
-import { Feed, Mirror, Post, openEvents, packEvents } from './sync'
+import { Feed, Mirror, Post, openEvents, packEvents, scene as screenOf } from './sync'
 import { loadCoop, saveCoop, coopKey } from './coop'
 import { arenas, arenaFor, seconds } from './battle'
 import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
@@ -543,13 +543,16 @@ function depart(words = '') {
 }
 const request = (a: string, on?: boolean) => visit?.link?.send({ k: 'do', a, on, phase: game.phase, n: visit.mirror.serial })
 // The host's word on what is happening.
-function follow(v: NonNullable<typeof visit>, m: any) {
+function follow(v: NonNullable<typeof visit>, news: any) {
+  const m = news.k === 'g' ? screenOf(news) : news
+  if (!m) return
   if (m.k === 's') v.mirror.take(m)
   else if (m.k === 'e') {
     if (m.n === v.mirror.serial) v.inbox.push(...openEvents(m.l).filter((e) => e.type !== 'bounce' && !(/fire|place/.test(e.type) && e.seat === v.you)))
   } else if (m.k === 'bye') depart(trouble[m.why] ?? trouble.over)
-  else if (m.k === 'g') {
+  else if (news.k === 'g') {
     const back = v.away || panel === 'joining'
+    if (back) say('')
     v.away = false
     v.you = m.you
     game.looks = m.looks
