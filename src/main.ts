@@ -146,7 +146,7 @@ async function plate(id: number, serial: number) {
   updateStart()
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
-  if (id % 5 === 4) loadFlight()
+  if (id % 5 === 4 && game.mode !== 'practice' && !game.battle) loadFlight((id - 4) / 5)
   // Fetch the likely next mission while this screen is up.
   view.warm(
     id < 0 ? (settings.run?.stage ?? 0) : game.battle ? arenaFor(game.battle, game.battle.round + 1).stage : id + 1,
@@ -459,7 +459,8 @@ function action(a: string) {
         const crossing =
           (game.stage === 4 || game.stage === 9 || game.stage === 14 || game.stage === 19) &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
-        const riders = crossing && flightReady() && game.players.map(
+        const area = Math.floor(game.stage / 5),
+          riders = crossing && flightReady(area) && game.players.map(
           (t): Rider => ({
             paint: game.paint(t.seat),
             topper: !t.seat && settings.hat ? 'piece' + hatPiece(settings.hat) : undefined,
@@ -470,7 +471,7 @@ function action(a: string) {
         game.next()
         refresh()
         if (riders && table) {
-          flight = new Airlift(view, table, riders)
+          flight = new Airlift(view, table, area, riders)
           flight.canvas.onclick = () => endFlight(true)
           field.append(flight.canvas)
           quiet = sound.rotor()

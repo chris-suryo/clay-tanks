@@ -55,7 +55,7 @@ try {
       console.log('paint', coat)
     }
   if (process.argv.includes('flight'))
-    for (const part of ['heli', 'rotor', 'bench'])
+    for (const part of process.argv[3]?.split(',') ?? ['heli', 'rotor', 'riders', 'near', ...['desk', 'wall', 'bench'].flatMap((name) => [0, 1, 2, 3, 4].map((n) => name + n))])
       await writeFile('public/plates/' + part + '.webp', Buffer.from(await page.evaluate((p) => window.flight(p), part), 'base64'))
   if (process.argv.includes('icon')) {
     for (const size of [180, 192, 512])

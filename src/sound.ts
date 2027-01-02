@@ -216,8 +216,8 @@ export class Foley {
       low = a.createGain()
     level.gain.setValueAtTime(0.0001, t)
     level.gain.linearRampToValueAtTime(0.34, t + 1)
-    level.gain.setValueAtTime(0.34, t + 4.9)
-    level.gain.linearRampToValueAtTime(0.0001, t + 5.8)
+    level.gain.setValueAtTime(0.34, t + 7)
+    level.gain.linearRampToValueAtTime(0.0001, t + 7.9)
     beat.gain.value = 0.5
     chop.type = 'sawtooth'
     chop.frequency.value = 12.5

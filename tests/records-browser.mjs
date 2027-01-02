@@ -20,7 +20,7 @@ try {
   await p.keyboard.press('Escape')
   await p.waitForSelector('[data-action=tab-advanced].active')
   await p.locator('[data-action=back]').click()
-  assert.deepEqual(await p.locator('#bench button').allInnerTexts(),['Classic','Missions','Settings','Field Guide','Customize'])
+  assert.deepEqual(await p.locator('#bench button').allInnerTexts(),['Classic','Missions','Multiplayer','Settings','Field Guide','Customize'])
   await p.locator('[data-action=classic]').click()
   await p.locator('[data-action=next]').click();await p.locator('[data-action=skip]').click()
   await p.waitForFunction(()=>qa.state().elapsed>0.1)
