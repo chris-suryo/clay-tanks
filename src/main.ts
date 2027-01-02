@@ -252,6 +252,7 @@ function refresh() {
   }
   screen = now
   if (same) ui.querySelector<HTMLElement>('[data-action="' + same + '"]')?.focus({ preventScroll: true })
+  if (panel === 'join' && device === 'keys') ui.querySelector<HTMLElement>('#code')?.focus({ preventScroll: true })
   if ((focused || device === 'pad') && !ui.contains(document.activeElement)) focusDefault()
   status.innerHTML = playing() ? hud(game) : ''
   if (playing()) updateHUD()
@@ -510,7 +511,7 @@ async function meet(v: NonNullable<typeof visit>, tries: number) {
         count = delay = 0
         endFlight(false)
         refresh()
-        void meet(v, 3)
+        void meet(v, 2)
       }
       link.send({ k: 'hi', v: edition })
       return
@@ -536,6 +537,7 @@ function depart(words = '') {
   count = delay = 0
   game.menu()
   panel = joined ? 'main' : 'join'
+  typed = ''
   refresh()
   if (words) say(words)
 }
@@ -708,6 +710,7 @@ function action(a: string) {
       break
     case 'mode-join':
       seats = []
+      typed = ''
       panel = 'join'
       break
     case 'enter':
@@ -1099,6 +1102,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {
     e.preventDefault()
     if (count) {
+      if (visit) {
+        request('pause', true)
+        return
+      }
       count = 0
       refresh()
       return
@@ -1201,7 +1208,7 @@ function padMenu(button: boolean[]) {
     ui.querySelector<HTMLElement>('.hot:enabled, [data-action=skip]')?.click()
     return
   }
-  const items = Array.from(ui.querySelectorAll<HTMLElement>('button:enabled:not([data-action=join]),input[type=range]')).filter(
+  const items = Array.from(ui.querySelectorAll<HTMLElement>('button:enabled:not([data-action=join]),#code,input[type=range]')).filter(
     (e) => e.offsetWidth,
   )
   if (!items.length) return
@@ -1506,6 +1513,11 @@ if (devMode) {
   game.start('classic', 10)
 }
 refresh()
+// Closing the page tells the others at once.
+window.addEventListener('pagehide', () => {
+  closeRoom()
+  visit?.link?.send({ k: 'bye' })
+})
 // An invite link goes straight in.
 const invited = new URLSearchParams(location.search).get('join')?.toUpperCase()
 if (invited) {

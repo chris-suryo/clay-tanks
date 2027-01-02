@@ -19,6 +19,8 @@ async function ask(query: string, body?: object) {
     method: body ? 'POST' : 'GET',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body && JSON.stringify(body),
+    // Lets a goodbye finish after the page has closed.
+    keepalive: !!body && JSON.stringify(body).length < 9000,
     cache: 'no-store',
   }).catch(() => undefined)
   if (r?.status === 404) throw new RoomError('missing')
@@ -134,7 +136,7 @@ export class Room {
   // Whether there is a place for whoever knocks.
   welcome: (id: string) => boolean = () => true
   onguest: (id: string, link: Link) => void = () => {}
-  // Only looks for knocks while this says so.
+  // With no place free it looks less often, to tell people so.
   waiting = () => true
   async open() {
     Object.assign(this, await ask('', { op: 'open' }))
@@ -146,7 +148,7 @@ export class Room {
       await sleep(1400)
       if (this.closed) return
       const keep = this.polls++ % 40 === 0
-      if (!this.waiting() && !keep) continue
+      if (!this.waiting() && this.polls % 4 && !keep) continue
       try {
         const { knocks } = await ask('?code=' + this.code + '&key=' + this.key + (keep ? '&keep=1' : ''))
         for (const k of Array.isArray(knocks) ? knocks : []) if (this.seen.get(k.id) !== k.offer) void this.meet(k)
