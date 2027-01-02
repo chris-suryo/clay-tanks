@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, idle, STEP, type Input, type Shot } from '../src/game'
 import { levels, partners, W, H } from '../src/levels'
-import { R, d, distWall, visible } from '../src/physics'
+import { R, d, distWall } from '../src/physics'
 import { initial } from '../src/save'
 import { coopKey, loadCoop, saveCoop } from '../src/coop'
 const foes = (g: Game) => g.tanks.filter((t) => t.kind !== 'blue')
@@ -162,9 +162,9 @@ test('every mission gives player two a clear, safe start', () => {
       name = 'mission ' + (i + 1)
     assert.ok(b.x >= R + 0.1 && b.x <= W - R - 0.1 && b.y >= R + 0.1 && b.y <= H - R - 0.1, name)
     assert.ok(g.walls.every((w) => distWall(b, w) > R + 0.1), name + ' is blocked')
-    const gap = d(a, b)
-    assert.ok(gap > 2.2 && gap < 5.1, name + ' gap ' + gap)
-    assert.ok(visible(a, b, g.walls), name + ' splits the players')
+    assert.ok(d(a, b) > 6.3, name + ' starts the players too close: ' + d(a, b))
+    for (const t of foes(g).filter((t) => t.alive)) assert.ok(d(b, t) > 5, name + ' starts next to an enemy')
+    for (const w of g.wheels) assert.ok(d(b, w) > 4, name + ' starts on a turntable')
     // Nobody moves. No one should fall faster than solo's own quickest opening.
     const still = g.players.map((p) => ({ ...idle(), aim: { x: p.x + Math.cos(p.aim) * 5, y: p.y + Math.sin(p.aim) * 5 } }))
     run(g, 1.6, ...still)

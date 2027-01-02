@@ -1,4 +1,4 @@
-// Two-player co-op with scripted controllers. Simulated pads, not real ones.
+// Co-op and battles on one device with scripted controllers. Simulated pads, not real ones.
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
@@ -165,8 +165,58 @@ try {
     await t.shot(name)
   }
   await t.p.close()
+
+  // Four controllers: a free for all, then 2 v 2 to the end of a match.
+  const f = await open(4)
+  await f.hit('lobby')
+  await f.hit('mode-battle')
+  for (let i = 0; i < 3; i++) await f.tap(i, A)
+  await f.shot('battle-lobby-4')
+  await f.hit('teams')
+  await f.hit('arena')
+  await f.shot('battle-lobby-teams')
+  assert.equal(await f.p.locator('.seat .controls').count(), 4)
+  await f.hit('battle')
+  await f.p.waitForFunction(() => qa.state().ready)
+  await f.shot('battle-brief')
+  const fell = async (ids) => {
+    await f.p.waitForFunction(() => qa.state().phase === 'play')
+    await f.q((ids) => { for (const t of qa.state().tanks) if (ids.includes(t.id)) t.alive = false }, ids)
+    await f.p.waitForFunction(() => /clear|victory/.test(qa.state().phase) && !qa.state().delay)
+  }
+  await f.hit('next')
+  await f.hit('skip')
+  await f.p.waitForTimeout(300)
+  await f.shot('battle-play')
+  was = await f.players()
+  await f.axes(0, [0, -1, 0, 0])
+  await f.axes(2, [0, 1, 0, 0])
+  await f.p.waitForTimeout(350)
+  await f.axes(0, [0, 0, 0, 0])
+  await f.axes(2, [0, 0, 0, 0])
+  now = await f.players()
+  assert.deepEqual(now.map((t, i) => Math.abs(t.y - was[i].y) + Math.abs(t.x - was[i].x) > 0.1), [false, true, false, true], 'pads 1 and 3 drive players 2 and 4')
+  await fell([2, 3])
+  assert.match(await f.p.locator('.card h1').innerText(), /team scores/i)
+  await f.shot('battle-round')
+  for (let i = 0; i < 2; i++) {
+    await f.hit('next')
+    await f.p.waitForFunction(() => qa.state().phase === 'brief' && qa.state().ready)
+    await f.hit('next')
+    await f.hit('skip')
+    await fell([2, 3])
+  }
+  assert.equal(await f.q(() => qa.state().phase), 'victory')
+  await f.shot('battle-won')
+  await f.hit('players')
+  assert.equal(await f.p.locator('.seat .controls').count(), 4, 'everyone keeps their seat')
+  await f.hit('mode-coop')
+  assert.equal(await f.p.locator('.seat .controls').count(), 2)
+  await f.hit('back')
+  assert.equal(await f.q(() => qa.state().save.run), null)
+  await f.p.close()
   assert.deepEqual(errors, [])
-  console.log('co-op browser PASS (simulated controllers)')
+  console.log('multiplayer browser PASS (simulated controllers)')
 } finally {
   await b.close()
   await s.close()

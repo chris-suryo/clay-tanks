@@ -743,33 +743,34 @@ levels[18].foes = [
   ['plum', 27, 8],
 ]
 
-// Where the second player starts each mission, in table units. Chosen clear of
-// trains, rulers and wheels, out of player one's first shot, and about as safe
-// as player one alone. tests/coop.test.ts checks all of them.
+// Where the second player starts each mission, in table units. Chosen well away
+// from player one and every enemy, clear of trains, rulers and wheels, out of
+// player one's first shot, and about as safe as player one is alone.
+// tests/coop.test.ts checks all of them.
 export const partners: [number, number][] = [
-  [1.5, 15],
-  [2.5, 11.5],
-  [5.75, 14.5],
-  [1.75, 5],
-  [1.5, 11.5],
-  [11, 14.25],
-  [4.25, 10.75],
-  [1, 11.75],
-  [12.5, 10],
-  [2, 11.5],
-  [2, 11.25],
-  [5.25, 13],
-  [1.5, 5],
-  [1.5, 5.25],
-  [1.5, 5.5],
-  [5.5, 15],
+  [10.75, 15],
+  [10, 14.25],
+  [8.75, 8.5],
+  [9.75, 2],
+  [1.75, 15.25],
+  [5.25, 15],
+  [2, 2],
+  [14.25, 14.25],
+  [20.5, 15],
+  [2.25, 15.5],
   [2, 15],
-  [1.5, 2],
-  [3.75, 5],
-  [2, 5.25],
-  [3, 12],
-  [2.5, 7],
-  [12.75, 10.5],
-  [1.25, 15.5],
-  [3, 11.5],
+  [9.75, 8.5],
+  [9.75, 8.25],
+  [5.5, 9.25],
+  [1.75, 1.75],
+  [2, 2],
+  [10.75, 12.25],
+  [2, 14.5],
+  [13, 13],
+  [1.5, 1.5],
+  [8.5, 15],
+  [2, 13],
+  [5.25, 10.25],
+  [13.25, 1.75],
+  [9.75, 14.25],
 ]
