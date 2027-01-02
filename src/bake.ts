@@ -236,3 +236,113 @@ function hero(kind: 'blue' | 'amber', part: 'body' | 'head', coat = 0) {
   return img
 }
 Object.assign(window, { hero })
+
+// The chapter flight: a helicopter seen by the game camera, its rotor from
+// straight above, and the clutter on the bench between two tables.
+import { pipe } from './clay'
+function flight(part: 'heli' | 'rotor' | 'bench') {
+  const scene = new T.Scene()
+  const [w, h, px] = part === 'heli' ? [8, 5, 96] : part === 'rotor' ? [6.4, 6.4, 90] : [22, 22, 54]
+  const cam = camera.clone()
+  if (part === 'rotor') {
+    cam.position.set(0, 10, 0.001)
+    cam.lookAt(0, 0, 0)
+  }
+  Object.assign(cam, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 })
+  cam.updateProjectionMatrix()
+  lights(scene, false)
+  const orange = '#ff8a2b',
+    cream = '#ffe9c4',
+    dark = '#4a3a36'
+  if (part === 'rotor') {
+    for (let i = 0; i < 4; i++) {
+      const arm = group(scene)
+      arm.rotation.y = (i * Math.PI) / 2
+      bar(arm, dark, 1.58, 0, 0, 2.9, 0.09, 0.34, 0.04, 0.01)
+      bar(arm, cream, 2.8, 0.03, 0, 0.56, 0.16, 0.39, 0.05, 0.004)
+    }
+    ball(scene, orange, 0, 0.16, 0, 0.34, 0.16, 0.34)
+  } else if (part === 'heli') {
+    const g = group(scene, 0.55)
+    ball(g, orange, 0, 0, 0, 1.62, 0.98, 1, 40, 0.012)
+    ball(g, '#7fcfe6', 0.86, 0.16, 0, 0.86, 0.74, 0.83, 36, 0.006)
+    bar(g, orange, 1.02, 0.42, 0, 1.2, 1.02, 0.16, 0.07, 0.006)
+    const band = torus(g, cream, -0.42, 0, 0, 0.96, 0.1)
+    band.rotation.y = Math.PI / 2
+    for (const s of [-1, 1]) bar(g, '#7fcfe6', -0.02, 0.5, 0.74 * s, 0.56, 0.42, 0.34, 0.12, 0.006)
+    bar(g, cream, -0.1, 0.96, 0, 0.9, 0.26, 0.72, 0.12, 0.01)
+    pipe(g, orange, -2.05, 0.18, 0, 0.19, 2.5, 0.42).rotation.z = Math.PI / 2
+    bar(g, cream, -3.25, 0.5, 0, 0.56, 1.15, 0.17, 0.08, 0.012).rotation.z = 0.25
+    bar(g, orange, -3.0, 0.24, 0, 0.42, 0.11, 1.35, 0.05, 0.01)
+    torus(g, dark, -3.3, 0.4, 0.2, 0.34, 0.055)
+    ball(g, cream, -3.3, 0.4, 0.24, 0.1, 0.1, 0.08)
+    for (const s of [-1, 1]) {
+      pipe(g, dark, 0.05, -1.12, 0.86 * s, 0.1, 2.7).rotation.z = Math.PI / 2
+      ball(g, dark, 1.4, -1.06, 0.86 * s, 0.14, 0.14, 0.12)
+      for (const x of [-0.6, 0.7]) pipe(g, dark, x, -0.85, 0.72 * s, 0.07, 0.62).rotation.x = -0.42 * s
+    }
+    pipe(g, dark, 0, 1.06, 0, 0.13, 0.5)
+  } else {
+    const clutter = group(scene, 0, 0, 0)
+    const put = (x: number, z: number, turn = 0) => {
+      const g = group(clutter, x, 0, z)
+      g.rotation.y = turn
+      return g
+    }
+    // Jars of brushes, loaves of clay, a cutter, a sponge and a tin of glaze.
+    const jar = (x: number, z: number, color: string, r = 1.15) => {
+      const g = put(x, z)
+      pipe(g, color, 0, 0.8, 0, r, 1.6, r * 0.86)
+      torus(g, cream, 0, 1.6, 0, r * 0.9, 0.13).rotation.x = Math.PI / 2
+      pipe(g, '#3a2a28', 0, 1.6, 0, r * 0.82, 0.04)
+      shadow(g, 0.5, 0.4, r * 3.4, r * 3, 0.6)
+      return g
+    }
+    const pot = jar(-6.6, -6.2, '#3d6ea8', 1.3)
+    ;['#e8b56b', '#d9683f', '#f1d39a', '#8c5a3a'].forEach((c, i) => {
+      const a = i * 1.5 + 0.4,
+        b = group(pot, Math.cos(a) * 0.45, 1.6, Math.sin(a) * 0.45)
+      b.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)
+      pipe(b, c, 0, 1.1, 0, 0.13, 2.4)
+      ball(b, '#54352c', 0, 2.45, 0, 0.24, 0.5, 0.24)
+    })
+    jar(7.4, 7.6, '#5b9c8e', 1.05)
+    ball(put(7.4, 7.6), '#e8f0d8', 0, 1.62, 0, 0.84, 0.1, 0.84)
+    for (const [x, z, c, a] of [[-6.8, 4.9, '#126ee8', 0.25], [-4.5, 6.3, '#ffc229', -0.3], [-7, 7.9, '#ea4c35', 0.1]] as const) {
+      const g = put(x, z, a)
+      bar(g, c, 0, 0.55, 0, 3, 1.1, 1.5, 0.4, 0.05, 4)
+      shadow(g, 0.35, 0.3, 4.4, 2.9, 0.6)
+    }
+    const ruler = put(3.4, -7.2, -0.16)
+    bar(ruler, '#f0c65a', 0, 0.12, 0, 10.5, 0.22, 1.25, 0.08, 0.01)
+    for (let i = -24; i <= 24; i++) bar(ruler, '#5b3a22', i * 0.21, 0.24, 0.42 - (i % 5 ? 0 : 0.1), 0.035, 0.02, i % 5 ? 0.3 : 0.5, 0.004, 0)
+    shadow(ruler, 0.2, 0.25, 11.6, 2.3, 0.5)
+    const pencil = put(1.4, 7.3, 0.34)
+    pipe(pencil, '#ef8a32', 0, 0.3, 0, 0.3, 7).rotation.z = Math.PI / 2
+    pipe(pencil, '#f4d9ad', 3.9, 0.3, 0, 0.3, 0.9, 0.06).rotation.z = Math.PI / 2
+    pipe(pencil, '#ea8f93', -3.8, 0.3, 0, 0.31, 0.7).rotation.z = Math.PI / 2
+    shadow(pencil, 0.2, 0.3, 9, 1.5, 0.5)
+    const star = put(8.2, -4.1, 0.3)
+    torus(star, '#c9ced6', 0, 0.35, 0, 1.05, 0.13).rotation.x = Math.PI / 2
+    shadow(star, 0.2, 0.2, 3, 2.7, 0.5)
+    ;[[-2.6, -9.3, '#4f9794', 0.5], [-3.2, -8.1, '#e84990', 0.34], [4.9, 5.1, '#a276eb', 0.42], [8.9, 3.4, '#ffc229', 0.3]].forEach(([x, z, c, s]) => {
+      const g = put(x as number, z as number)
+      ball(g, c as string, 0, (s as number) * 0.8, 0, s as number, (s as number) * 0.85, s as number)
+      shadow(g, 0.15, 0.12, (s as number) * 3.3, (s as number) * 2.8, 0.6)
+    })
+  }
+  const W = Math.round(w * px),
+    H = Math.round(h * px),
+    big = 2
+  r.setSize(W * big, H * big, false)
+  r.shadowMap.enabled = false
+  r.setClearColor(0x000000, 0)
+  r.render(scene, cam)
+  const out = canvas(W, H),
+    c = out.getContext('2d')!
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(r.domElement, 0, 0, W, H)
+  disposeTree(scene)
+  return out.toDataURL('image/webp', 0.94).split(',')[1]
+}
+Object.assign(window, { flight })

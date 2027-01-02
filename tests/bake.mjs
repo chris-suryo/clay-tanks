@@ -54,6 +54,9 @@ try {
         await save('blue' + part + coat, await page.evaluate(([p, n]) => window.hero('blue', p, n), [part, coat]))
       console.log('paint', coat)
     }
+  if (process.argv.includes('flight'))
+    for (const part of ['heli', 'rotor', 'bench'])
+      await writeFile('public/plates/' + part + '.webp', Buffer.from(await page.evaluate((p) => window.flight(p), part), 'base64'))
   if (process.argv.includes('icon')) {
     for (const size of [180, 192, 512])
       await writeFile(

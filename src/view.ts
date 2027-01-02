@@ -523,6 +523,50 @@ export class View {
       c.restore()
     }
   }
+  // One frame of a baked sheet, for drawing outside the table.
+  sprite(c: CanvasRenderingContext2D, name: string, frame: number, x: number, y: number, p: number, size = 1) {
+    const img = this.sheets.get(name)
+    if (!img?.naturalWidth || size <= 0) return
+    const a = units * p * size
+    c.drawImage(
+      img,
+      (frame % columns) * sheetSize,
+      Math.floor(frame / columns) * sheetSize,
+      sheetSize,
+      sheetSize,
+      x - a / 2,
+      y - a * pivot,
+      a,
+      a,
+    )
+  }
+  tankAt(c: CanvasRenderingContext2D, paint: number, x: number, y: number, p: number, body: number, aim: number, topper?: string) {
+    const turn = (a: number, n: number) => ((Math.round((a * n) / (Math.PI * 2)) % n) + n) % n
+    this.sprite(c, coat(paint), turn(body, 32), x, y, p)
+    this.sprite(c, coat(paint), 32 + turn(aim, 96), x, y, p)
+    const hat = topper && this.sheets.get(topper)
+    if (hat && hat.naturalWidth) c.drawImage(hat, x - 0.62 * p, y - (1.75 * cos + 0.57) * p, p * 1.24, p * 1.24)
+  }
+  // A flat picture of the table without the players on it.
+  still(game: Game) {
+    const players = game.players,
+      alive = players.map((t) => t.alive),
+      events = game.events
+    game.events = []
+    for (const t of players) t.alive = false
+    this.render(game, 0)
+    const out = document.createElement('canvas')
+    out.width = this.fx.width
+    out.height = this.fx.height
+    const c = out.getContext('2d')!
+    for (const layer of this.worldLayer.children)
+      if ((layer instanceof HTMLImageElement || layer instanceof HTMLCanvasElement) && !layer.hidden && layer.width)
+        c.drawImage(layer, 0, 0, out.width, out.height)
+    players.forEach((t, i) => (t.alive = alive[i]))
+    this.render(game, 0)
+    game.events = events
+    return out
+  }
   private drawFloorProps(c: CanvasRenderingContext2D, game: Game) {
     const p = this.px
     // A mine about to go off shows how far it reaches, walls included.

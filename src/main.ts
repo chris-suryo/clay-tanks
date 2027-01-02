@@ -10,9 +10,10 @@ import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { available, load, persist, initial, key as saveKey } from './save'
+import { available, load, persist, initial, hatPiece, key as saveKey } from './save'
 import { controls, art, overlay, hud, type Device, type Panel } from './ui'
 import { View } from './view'
+import { Airlift, loadFlight, flightReady, type Rider } from './airlift'
 import { Foley } from './sound'
 const pad = new Pad()
 const menuStick = new MenuStick()
@@ -145,6 +146,7 @@ async function plate(id: number, serial: number) {
   updateStart()
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
+  if (id % 5 === 4) loadFlight()
   // Fetch the likely next mission while this screen is up.
   view.warm(
     id < 0 ? (settings.run?.stage ?? 0) : game.battle ? arenaFor(game.battle, game.battle.round + 1).stage : id + 1,
@@ -194,7 +196,7 @@ function focusDefault() {
 function refresh() {
   if (game.phase === 'menu' && !/^(lobby|coop-fresh)$/.test(panel)) seats = []
   resetInput()
-  field.querySelector('.crossing')?.remove()
+  endFlight(false)
   const focused = ui.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined
   const menu = game.phase === 'menu',
     id = menu ? -1 : game.serial
@@ -284,6 +286,18 @@ function updateHUD() {
     settings.learned |= 1 << game.stage
     save()
   }
+}
+// The flight between chapters. The next briefing waits underneath.
+let flight: Airlift | undefined,
+  quiet = () => {}
+function endFlight(go: boolean) {
+  if (!flight) return
+  flight.canvas.remove()
+  flight = undefined
+  quiet()
+  if (!go) return
+  if (!ui.querySelector('.tip')) auto = 1.65
+  if (device === 'pad') focusDefault()
 }
 function pause() {
   if (delay > 0 || game.phase !== 'play') return
@@ -445,24 +459,24 @@ function action(a: string) {
         const crossing =
           (game.stage === 4 || game.stage === 9 || game.stage === 14 || game.stage === 19) &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
-        const old = bg.src
+        const riders = crossing && flightReady() && game.players.map(
+          (t): Rider => ({
+            paint: game.paint(t.seat),
+            topper: !t.seat && settings.hat ? 'piece' + hatPiece(settings.hat) : undefined,
+            from: t.alive ? { x: t.x, y: t.y, body: t.body, aim: t.aim } : undefined,
+          }),
+        )
+        const table = riders && view.still(game)
         game.next()
         refresh()
-        if (crossing) {
-          const slide = document.createElement('div')
-          slide.className = 'crossing'
-          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i>${game.players.map((t) => `<b><img src="${art('bluebody', game.paint(t.seat))}" alt=""><img src="${art('bluehead', game.paint(t.seat))}" alt=""></b>`).join('')}</div><img src="./plates/spawn${game.stage}.webp" alt="">`
-          field.append(slide)
-          slide.onclick = () => {
-            slide.remove()
-            if (auto) auto = Math.min(auto, 1.4)
-          }
-          slide.onanimationend = (event) => {
-            if (event.target === slide) slide.remove()
-          }
-          setTimeout(() => slide.remove(), 3800)
+        if (riders && table) {
+          flight = new Airlift(view, table, riders)
+          flight.canvas.onclick = () => endFlight(true)
+          field.append(flight.canvas)
+          quiet = sound.rotor()
+          return
         }
-        auto = ui.querySelector('.tip') ? 0 : crossing ? 4.9 : 1.65
+        auto = ui.querySelector('.tip') ? 0 : 1.65
         return
       }
       if (game.phase === 'brief') {
@@ -705,6 +719,7 @@ document.addEventListener('fullscreenchange', () => {
 function blur() {
   menuStick.reset()
   sound.interrupt()
+  endFlight(false)
   auto = 0
   if (count) {
     count = 0
@@ -995,6 +1010,14 @@ function frame(now: number) {
   sound.themeFor(game.phase === 'menu' ? -1 : game.stage, game.wave)
   const dt = Math.min(0.12, Math.max(0, (now - last) / 1000))
   last = now
+  if (flight && !document.hidden) {
+    if (ready && !flight.landed)
+      flight.land(
+        view.still(game),
+        game.players.map(({ x, y, body, aim }) => ({ x, y, body, aim })),
+      )
+    if (!flight.step(dt)) endFlight(true)
+  }
   if (!document.hidden && ready) {
     if (!delay && auto > 0 && (auto -= dt) <= 0) action('next')
     else if (count > 0) {

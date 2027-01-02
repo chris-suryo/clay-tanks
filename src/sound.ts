@@ -200,6 +200,50 @@ export class Foley {
       void this.ctx.resume().catch(() => {})
     this.mix()
   }
+  // Helicopter: a low beat under soft noise until the returned stop is called.
+  rotor() {
+    const a = this.ctx,
+      out = this.master
+    if (!a || !out || !this.noise || a.state !== 'running' || this.settings.muted || !this.settings.sfx) return () => {}
+    const t = a.currentTime,
+      level = a.createGain(),
+      beat = a.createGain(),
+      chop = a.createOscillator(),
+      depth = a.createGain(),
+      air = a.createBufferSource(),
+      tone = a.createBiquadFilter(),
+      hum = a.createOscillator(),
+      low = a.createGain()
+    level.gain.setValueAtTime(0.0001, t)
+    level.gain.linearRampToValueAtTime(0.34, t + 1)
+    level.gain.setValueAtTime(0.34, t + 4.9)
+    level.gain.linearRampToValueAtTime(0.0001, t + 5.8)
+    beat.gain.value = 0.5
+    chop.type = 'sawtooth'
+    chop.frequency.value = 12.5
+    depth.gain.value = -0.5
+    air.buffer = this.noise
+    air.loop = true
+    tone.type = 'lowpass'
+    tone.frequency.value = 520
+    hum.type = 'triangle'
+    hum.frequency.value = 62
+    low.gain.value = 0.5
+    chop.connect(depth).connect(beat.gain)
+    air.connect(tone).connect(beat)
+    hum.connect(low).connect(beat)
+    beat.connect(level).connect(out)
+    for (const n of [chop, air, hum]) {
+      n.start(t)
+      n.stop(t + 9)
+    }
+    return () => {
+      const now = a.currentTime
+      level.gain.cancelScheduledValues(now)
+      level.gain.setTargetAtTime(0, now, 0.05)
+      for (const n of [chop, air, hum]) n.stop(now + 0.3)
+    }
+  }
   play(event: FX['type'] | 'press' | 'win' | 'lost' | 'go' | 'tread', blue = false) {
     const a = this.ctx,
       out = this.master

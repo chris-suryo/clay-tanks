@@ -913,8 +913,7 @@ body {
   background: #112d28;
 }
 #bench,
-#missions,
-.crossing {
+#missions {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -1189,18 +1188,6 @@ body {
   justify-content: flex-end;
   margin-top: 1.7cqw;
 }
-.crossing {
-  z-index: 15;
-  background: #975632;
-  display: flex;
-  width: 220%;
-  gap: 20cqw;
-  animation: transfer 3.4s linear forwards;
-  pointer-events: auto;
-}
-.crossing img {
-  width: 100cqw;
-}
 .toy.blue i {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 55% 100%, 55% 40%, 0 40%);
 }
@@ -1222,115 +1209,6 @@ body {
   scale: 1;
   translate: none;
   mask-image: none;
-}
-.crossing {
-  background: repeating-linear-gradient(0deg, #9d623d, #bf8956 0.3cqw, #b5794c 5cqw, #875437 5.1cqw);
-  transform-origin: left center;
-}
-
-.crossing {
-  overflow: visible;
-  cursor: pointer;
-}
-.crossing:before {
-  content: '';
-  position: absolute;
-  inset: -60% -30%;
-  background: inherit;
-  z-index: -1;
-}
-.crossing > img {
-  flex: none;
-  box-shadow: 0 1cqw 2cqw #36180788;
-}
-.bridge {
-  position: absolute;
-  left: 100cqw;
-  width: 20cqw;
-  height: 100%;
-  background: repeating-linear-gradient(90deg, #49230666 0 0.4cqw, transparent 0.4cqw 0.74cqw) center /
-    100% 4cqw no-repeat;
-  mask-image: none;
-}
-.bridge:after,
-.bridge:before {
-  content: '';
-  position: absolute;
-  width: 6cqw;
-  height: 30cqw;
-  background:
-    repeating-linear-gradient(#422d20 0 0.1cqw, transparent 0.1cqw 0.8cqw) left/24% 100% no-repeat,
-    #eed3a0;
-  box-shadow: 0.5cqw 0.5cqw 0.7cqw #3219;
-  transform: rotate(-13deg);
-  left: 6cqw;
-  bottom: 66%;
-  border-radius: 0.3cqw;
-}
-.bridge:after {
-  top: 66%;
-  transform: rotate(19deg);
-  width: 2.4cqw;
-  background: linear-gradient(90deg, #a94c1f, #ef9344, #ffca50, #db781c);
-  border-radius: 50% 50% 0.2cqw 0.2cqw / 14% 14% 0.2cqw 0.2cqw;
-}
-.bridge b {
-  position: absolute;
-  top: 40%;
-  width: 12cqw;
-  animation: drive 3.4s linear both;
-}
-.bridge b img {
-  position: absolute;
-  width: 100%;
-}
-@keyframes drive {
-  0%,
-  30% {
-    left: -14cqw;
-    opacity: 0;
-  }
-  40%,
-  60% {
-    opacity: 1;
-  }
-  70%,
-  100% {
-    left: 22cqw;
-    opacity: 0;
-  }
-}
-@keyframes transfer {
-  0% {
-    opacity: 0;
-  }
-  9% {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-  25% {
-    transform: translateX(15cqw) scale(0.7);
-  }
-  34% {
-    transform: translateX(4cqw) scale(0.64);
-  }
-  46% {
-    transform: translateX(-13cqw) scale(0.64);
-  }
-  58% {
-    transform: translateX(-28cqw) scale(0.64);
-  }
-  72% {
-    transform: translateX(-58.8cqw) scale(0.64);
-  }
-  91%,
-  100% {
-    transform: translateX(-120cqw);
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
 }
 #missions .index {
   bottom: 2cqw;
@@ -1683,19 +1561,6 @@ body {
   height: 2.1cqw;
   filter: drop-shadow(0 0.14cqw #ae5033);
 }
-.crossing {
-  background: repeating-linear-gradient(0deg, #875332, #bd8858 0.3cqw, #a76f47 5cqw, #73452e 5.1cqw);
-}
-.bridge {
-  background: linear-gradient(#285746, #38745c);
-  box-shadow: inset 0 0 2cqw #173f3399;
-}
-.bridge:before {
-  opacity: 0.75;
-}
-.bridge:after {
-  opacity: 0.8;
-}
 .ammo.spent {
   outline: 2px solid #dd6d34;
   outline-offset: 1px;
@@ -1841,9 +1706,6 @@ body {
   filter: grayscale(1);
   opacity: 0.45;
 }
-.bridge b:has(+ b) {
-  animation-delay: -0.48s;
-}
 .seats.n3 {
   gap: 1.2cqw;
 }
@@ -1900,4 +1762,17 @@ body {
 }
 .card:has(.modes) {
   animation: none;
+}
+
+/* The flight between chapters */
+.crossing {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+#field:has(.crossing) :is(#ui, #hud) {
+  visibility: hidden;
 }
