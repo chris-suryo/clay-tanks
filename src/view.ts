@@ -57,14 +57,14 @@ export class View {
       !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
     )
   }
-  private names(stage: number, save: Save, paints = [save.paint]) {
+  private names(stage: number, save: Save, paints = [save.paint], topper = save.hat) {
     const level = levels[stage]
     return [
       ...new Set([
         'extras',
         ...(stage === 24 ? ['piece15'] : []),
         'cover' + stage,
-        ...(save.hat ? ['piece' + hatPiece(save.hat)] : []),
+        ...(topper ? ['piece' + hatPiece(topper)] : []),
         ...(level.pickup ? ['piece' + itemIndex[level.pickup[0]]] : []),
         ...paints.map(coat),
         ...level.foes.map((f) => f[0]),
@@ -93,7 +93,7 @@ export class View {
   }
   async prepare(game: Game) {
     // Stage-specific silhouettes and player finishes are large. Only keep the current ones.
-    const wanted = this.names(game.stage, game.save, game.players.map((t) => game.paint(t.seat)))
+    const wanted = this.names(game.stage, game.save, game.players.map((t) => game.paint(t.seat)), game.hat)
     for (const name of this.sheets.keys())
       if (
         (name.startsWith('cover') && name !== 'cover' + game.stage) ||
@@ -843,9 +843,9 @@ export class View {
         const a = this.screen(t)
         ring(a.x, a.y, p * 1.29, '#95f3ff', 0.06 * p, 0.86)
       }
-    if (game.player.alive && game.save.hat) {
+    if (game.player.alive && game.hat) {
       const a = this.screen(game.player, 1.75)
-      const hat = this.sheets.get('piece' + hatPiece(game.save.hat))
+      const hat = this.sheets.get('piece' + hatPiece(game.hat))
       if (hat?.naturalWidth) {
         c.save()
         c.shadowColor = '#23150970'
@@ -912,7 +912,7 @@ export class View {
         a.x,
         Math.max(
           0.65 * p,
-          a.y - p * ((game.save.hat && !seat ? 2.15 : 1.57) + Math.sin(this.clock * 4) * 0.038),
+          a.y - p * ((game.hat && !seat ? 2.15 : 1.57) + Math.sin(this.clock * 4) * 0.038),
         ),
       )
       c.scale(p, p)

@@ -1764,6 +1764,31 @@ body {
   animation: none;
 }
 
+.code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1cqw;
+  margin: 2cqw 3cqw;
+  font: 600 2cqw Outfit;
+}
+.card .code input {
+  width: 30cqw;
+  padding: 0.6cqw 0 0.6cqw 1.4cqw;
+  border: 0.28cqw solid var(--ink);
+  border-radius: 1.4cqw;
+  background: #fff6e2;
+  color: var(--ink);
+  font: 400 6.4cqw/1.1 Block;
+  letter-spacing: 1.4cqw;
+  text-align: center;
+  text-transform: uppercase;
+}
+.card .room {
+  background: var(--ink);
+  color: #ffe7bc;
+}
+
 /* The flight between chapters */
 .crossing {
   position: absolute;

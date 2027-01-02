@@ -12,12 +12,12 @@ declare const __VERSION__: string
 declare const __BUILD_ID__: string
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
-  'lobby' | 'coop-fresh' | 'records' | 'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave' | 'wipe'
+  'lobby' | 'join' | 'joining' | 'lost' | 'coop-fresh' | 'records' | 'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave' | 'wipe'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
   '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
-export type Device = 'keys' | 'pad' | 'touch'
+export type Device = 'keys' | 'pad' | 'touch' | 'online'
 const kbd = (s: string) => '<kbd>' + s + '</kbd>'
 export const controls = (twin: boolean, device: Device, pause = true) => {
   const rows =
@@ -85,7 +85,8 @@ const coopStage = (g: Game) =>
 const badge = (seat: number, paint: number) =>
   '<em style="background:' + coats[paint] + '">' + (seat + 1) + '</em>'
 // The join screen: who is in, and what they are about to play.
-export type Lobby = { seats: Device[]; battle: boolean; teams: boolean; arena: number }
+// Online, `code` is the room, `you` the place of a guest, `gone` who dropped out.
+export type Lobby = { seats: Device[]; battle: boolean; teams: boolean; arena: number; code?: string; you?: number; gone?: number }
 function score(g: Game) {
   const b = g.battle!
   return (
@@ -102,7 +103,7 @@ function score(g: Game) {
   )
 }
 const sideName = (g: Game, side: number) =>
-  g.battle!.teams ? finishes[finish(g.save, side)] + ' team' : 'Player ' + (side + 1)
+  g.battle!.teams ? finishes[g.coat(side)] + ' team' : 'Player ' + (side + 1)
 // Only worth saying when it was the player's own doing.
 const blame = (g: Game) =>
   g.stats.cause === 'own-shot' ? note('Hit by your own shot') : g.stats.cause === 'own-mine' ? note('Caught by your own mine') : ''
@@ -110,6 +111,9 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
   const classic = g.mode !== 'practice',
     coop = g.mode === 'coop',
     save = g.save
+  const guest = lobby.you !== undefined,
+    // Anyone who dropped out can come back with the same code.
+    gone = lobby.gone !== undefined && lobby.code ? note('Player ' + (lobby.gone + 1) + ' can rejoin · ' + lobby.code) : ''
   const stage =
     '<h2>' +
     (classic
@@ -322,32 +326,61 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         ) +
         row(hot('settings', 'Back'), btn('confirmReset', 'Erase data')),
     )
+  const tabs = (on: string) =>
+    '<nav class="modes">' +
+    [['mode-coop', 'Co-op'], ['mode-battle', 'Battle'], ['mode-join', 'Join']]
+      .map(([action, label]) => btn(action, label, on === action ? 'active' : '').replace('<button', '<button aria-pressed="' + (on === action) + '"'))
+      .join('') +
+    '</nav>'
+  if (panel === 'join')
+    return card(
+      tabs('mode-join') +
+        '<label class="code" for="code">Room code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="····" value="' + (lobby.code ?? '') + '"></label>' +
+        row(btn('back', 'Back'), hot('enter', 'Join')),
+    )
+  if (panel === 'joining') return card(title('Joining ' + lobby.code) + '<p role="status">Connecting…</p>' + row(btn('mode-join', 'Cancel')))
+  if (panel === 'lost') return card(title('Connection lost') + '<p role="status">Reconnecting…</p>' + row(btn('menu', 'Main menu')))
   if (panel === 'lobby') {
     const { seats, battle } = lobby,
       stage = battle ? 0 : coopStage(g),
-      here = seats.some((s) => s !== 'pad'),
+      here = seats.some((s) => s === 'keys' || s === 'touch'),
       teams = battle && lobby.teams && seats.length === 4
     // One empty place at a time. Co-op has two, a battle up to four.
     const places = Array.from({ length: Math.min(battle ? 4 : 2, Math.max(2, seats.length + 1)) }, (_, i) => {
-      const paint = finish(save, teams ? Number(i > 1) : i)
+      const look = teams ? Number(i > 1) : i,
+        paint = g.looks?.paints[look] ?? finish(save, look)
       const top =
         '<h2>' + badge(i, paint) + 'Player ' + (i + 1) + '</h2>' +
         '<div class="ride"><img src="' + art('bluebody', paint) + '" alt=""><img src="' + art('bluehead', paint) + '" alt=""></div>'
+      if (i === lobby.you) return '<div class="seat">' + top + controls(save.twin, device, false) + '</div>'
+      if (seats[i] === 'online') return '<div class="seat">' + top + '<p>Online</p></div>'
       if (seats[i]) return '<div class="seat">' + top + controls(save.twin, seats[i], false) + '</div>'
+      if (guest) return '<div class="seat open">' + top + '<p>Open</p></div>'
       return here
         ? '<div class="seat open">' + top + '<p>Press A on a controller</p></div>'
         : '<button class="seat open" data-action="join">' + top + '<p>Press A or click here</p></button>'
     })
-    const mode = (name: string, label: string, on: boolean) =>
-      btn('mode-' + name, label, on ? 'active' : '').replace('<button', '<button aria-pressed="' + on + '"')
+    const arena = 'Arena · ' + (lobby.arena < 0 ? 'Mixed' : levels[arenas[lobby.arena].stage].name)
+    if (guest)
+      return card(
+        '<h2>' + (battle ? 'Battle' + (teams ? ' &nbsp;·&nbsp; 2 v 2' : '') + ' &nbsp;·&nbsp; ' + arena : 'Co-op') + '</h2>' +
+          '<div class="seats n' + places.length + '">' + places.join('') + '</div>' +
+          note('Waiting for Player 1') +
+          row(btn('menu', 'Leave')),
+      )
     return card(
-      '<nav class="modes">' + mode('coop', 'Co-op', !battle) + mode('battle', 'Battle', battle) + '</nav>' +
+      tabs(battle ? 'mode-battle' : 'mode-coop') +
         '<div class="seats n' + places.length + '">' + places.join('') + '</div>' +
         row(
           btn('back', 'Back'),
           stage ? btn('coop-fresh', 'New run') : '',
           battle && seats.length === 4 ? btn('teams', teams ? '2 v 2' : 'Free for all') : '',
-          battle ? btn('arena', 'Arena · ' + (lobby.arena < 0 ? 'Mixed' : levels[arenas[lobby.arena].stage].name)) : '',
+          battle ? btn('arena', arena) : '',
+          lobby.code === undefined
+            ? btn('invite', 'Invite online')
+            : lobby.code
+              ? btn('copy', 'Code · ' + lobby.code, 'room', 'Copy invite link for ' + lobby.code)
+              : '<button disabled>Opening…</button>',
           hot(
             battle ? 'battle' : 'coop',
             stage ? (g.coop?.over ? 'Checkpoint · ' : 'Mission ') + num(stage + 1) : 'Start',
@@ -466,26 +499,26 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
     if (g.paused)
       return card(
         head +
-          title('Paused') +
-          '<div class="stack">' + hot('pause', 'Resume') + btn('settings', 'Settings') + btn('again', 'New match') + leave + '</div>',
+          title('Paused') + gone +
+          '<div class="stack">' + hot('pause', 'Resume') + btn('settings', 'Settings') + (guest ? '' : btn('again', 'New match')) + leave + '</div>',
       )
     if (g.phase === 'brief')
       return card(head + title('Round ' + (b.round + 1)) + (b.round ? '' : note('First to ' + goal + ' wins')) + score(g) + row(leave, hot('next', 'Start')))
     if (g.phase === 'clear')
       return card(head + title(b.winner < 0 ? 'Draw!' : sideName(g, b.winner) + ' scores!') + score(g) + row(leave, hot('next', 'Next round')))
     if (g.phase === 'victory')
-      return card(head + title(sideName(g, b.winner) + ' wins!') + score(g) + row(leave, btn('players', 'Players'), hot('next', 'Rematch')))
+      return card(head + title(sideName(g, b.winner) + ' wins!') + score(g) + row(leave, guest ? '' : btn('players', 'Players'), hot('next', 'Rematch')))
     return ''
   }
   if (g.paused)
     return card(
       stage +
-        title('Paused') +
+        title('Paused') + gone +
         '<div class="stack">' +
         hot('pause', 'Resume') +
         btn('settings', 'Settings') +
-        btn(classic ? 'restart' : 'again', classic ? 'New run' : 'Retry mission') +
-        btn(classic ? 'leave' : 'choose', classic ? 'Main menu' : 'Missions') +
+        (guest ? '' : btn(classic ? 'restart' : 'again', classic ? 'New run' : 'Retry mission')) +
+        btn(guest ? 'menu' : classic ? 'leave' : 'choose', classic ? 'Main menu' : 'Missions') +
         '</div>',
     )
   const enemies = g.active.filter(foe).length + g.tanks.length - g.crew - g.waveEnd
@@ -540,7 +573,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         totals +
         row(
           btn('menu', 'Main menu'),
-          btn(coop ? 'again' : 'classic', 'New run'),
+          guest ? '' : btn(coop ? 'again' : 'classic', 'New run'),
           hot(coop ? 'checkpoint' : 'continue', 'Checkpoint · ' + num(Math.floor(g.stage / 5) * 5 + 1)),
         ),
     )

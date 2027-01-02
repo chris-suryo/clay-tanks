@@ -1,14 +1,22 @@
 import { idle, type Input } from './game'
 import { Pad } from './pad'
 import type { Device } from './ui'
-// One seat per player on this device. A seat owns its controller and its input,
-// so nobody else's device can move that tank. Online players would be seats too.
+import type { Link } from './net'
+import { Post } from './sync'
+// One seat per player. A seat owns its controller and its input, so nobody
+// else's device can move that tank. An online player's input comes by post.
 export class Seat {
   // Trigger presses waiting for the next simulation step.
   shots = 0
   state?: ReturnType<Pad['read']>
   away = false
   pad?: Pad
+  online = false
+  // On the host: who sits here, their line, and the mission they have loaded.
+  who = ''
+  link?: Link
+  post?: Post
+  loaded = -1
   constructor(
     readonly input: Input,
     public id?: number,
@@ -17,6 +25,16 @@ export class Seat {
   }
   static controller(id: number) {
     return new Seat(idle(), id)
+  }
+  static remote(away = false) {
+    const seat = new Seat(idle())
+    seat.online = true
+    seat.away = away
+    return seat
+  }
+  // Keyboard, mouse or touch on this screen.
+  get here() {
+    return !this.pad && !this.online
   }
   // A controller can return under another number after it was unplugged.
   adopt(id: number) {
@@ -33,8 +51,10 @@ export class Seat {
     this.shots = 0
     Object.assign(this.input, { x: 0, y: 0, fire: false, mine: false, detonate: false })
     if (this.pad) this.pad.blocked = true
+    this.post?.clear()
   }
   device(local: Device): Device {
+    if (this.online) return 'online'
     return this.pad ? 'pad' : local === 'touch' ? 'touch' : 'keys'
   }
   // Left stick drives, right stick aims, RT fires, LB drops a mine, RB pops it.

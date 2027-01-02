@@ -214,6 +214,10 @@ export class Game {
   paint(seat = 0) {
     return this.looks?.paints[seat] ?? finish(this.save, this.battle ? this.battle.sides[seat] : seat)
   }
+  // The finish of a whole side.
+  coat(side: number) {
+    return this.looks ? this.paint(this.battle!.sides.indexOf(side)) : finish(this.save, side)
+  }
   // Who sets off a mine: never its owner or their partners.
   private rival(m: Mine, t: Tank) {
     const owner = m.owner ?? 0

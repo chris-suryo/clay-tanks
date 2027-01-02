@@ -156,6 +156,15 @@ export class Mirror {
     if (!Array.isArray(s.T) || s.T.length !== this.game.tanks.length) return
     this.latest = s
   }
+  // Takes the host's picture as it is, for a start, a stop or a return.
+  settle(s: Snap) {
+    this.past = []
+    this.tick = -1
+    this.latest = undefined
+    this.take(s)
+    this.correct()
+    this.drift.clear()
+  }
   // Steps the host may not have yet, newest last.
   packet(): Packet {
     const r: Run[] = []
