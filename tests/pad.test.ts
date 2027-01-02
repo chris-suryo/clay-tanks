@@ -43,3 +43,51 @@ test('menu stick uses threshold, hysteresis and time-based repeat', () => {
   assert.equal(stick.read(0.2, 0, 510), undefined)
   assert.equal(stick.read(0, -0.8, 520), 12)
 })
+
+test('a stick held across a screen change waits, and diagonals do not race', () => {
+  const stick = new MenuStick()
+  stick.reset(true)
+  assert.equal(stick.read(-1, 0, 0), undefined)
+  assert.equal(stick.read(-1, 0, 900), undefined)
+  assert.equal(stick.read(0, 0, 910), undefined)
+  assert.equal(stick.read(-1, 0, 920), 14)
+  stick.reset()
+  let moves = 0
+  for (let i = 0; i < 24; i++)
+    if (stick.read(0.7 + (i % 2 ? 0.03 : -0.03), 0.7, 2000 + i * 16) !== undefined) moves++
+  assert.equal(moves, 1)
+  // A clear change of direction still counts at once.
+  assert.equal(stick.read(0.1, 0.9, 2400) ?? stick.read(0.9, 0.1, 2401), 15)
+})
+
+test('the controller being pressed takes over, and losing it is reported', () => {
+  const make = (index: number) => ({
+    index,
+    connected: true,
+    mapping: 'standard',
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  })
+  let pads = [make(0), make(1)]
+  const second = pads[1]
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { getGamepads: () => pads },
+    configurable: true,
+  })
+  const pad = new Pad()
+  pad.read()
+  second.buttons[0].pressed = true
+  assert.equal(pad.read().pressed[0], true)
+  assert.equal(pad.read().pressed[0], false)
+  // The other controller holds A while the active one drops out.
+  second.buttons[0].pressed = false
+  pad.read()
+  pads[0].buttons[0].pressed = true
+  second.buttons[1].pressed = true
+  pad.read()
+  pads = [pads[0]]
+  const after = pad.read()
+  assert.equal(after.lost, true)
+  assert.equal(after.pressed[0], false)
+  assert.equal(pad.read().lost, false)
+})

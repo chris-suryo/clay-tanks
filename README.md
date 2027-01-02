@@ -17,7 +17,7 @@ Run `node tests/dev.mjs` after building to verify the dev link and save isolatio
 | Trigger armed mines | RB | E |
 | Pause | Menu | Esc |
 
-Pair the controller first, click the page to enable sound and press a controller button. Use the D-pad and A to choose, B to go back. Disconnecting an active controller pauses play. Landscape touch uses the stick, tap to fire immediately and drag to aim, Mine to place and Pop to trigger. Mines arm for remote use after 0.25 seconds and retain their fuse. Get clear first.
+Pair the controller first, click the page to enable sound and press a controller button. Use the D-pad or left stick and A to choose, Menu to start or resume, B to go back. The right stick scrolls long lists. The controller being pressed takes over when two are connected. Disconnecting the active one pauses play or stops the countdown. Landscape touch uses the stick, tap to fire immediately and drag to aim, Mine to place and Pop to trigger. Mines arm for remote use after 0.25 seconds and retain their fuse. Get clear first.
 
 Run `npm test`, then `node tests/replay.mjs` for a clean keyboard and mouse campaign and `node tests/drafting.mjs` for simulated standard controller and touch inputs. Use `node tests/workbench.mjs` for touch and checkpoint coverage. Browser tests use Chromium. Run `npm run balance -- --record` only when intentionally updating the replay fixture. Rebuild changed stage art with `node tests/bake.mjs 10 11 12 13 14` and previews with `node tests/spawns.mjs 10`. See CREDITS.md for asset provenance.
 
@@ -29,17 +29,17 @@ Each click, tap, F or RT press fires one shot at once while fewer than five are 
 
 The railway and kiln have distinct surfaces. Mission 25 restarts both waves and the three-hit duel after a loss. Each color shares a behavior profile across chapters. For balance sampling, run `npx --no-install tsx tests/profiles.ts 12`. Each line reports stage, profile, attempts, clears, hits, timeouts, shots, ticks, stationary ticks, duel entries and damage. These are synthetic players with imperfect reactions and aim but full map knowledge.
 
-After building, run `node tests/inputs.mjs`, `node tests/touch.mjs`, `node tests/layout.mjs`, `node tests/mix.mjs` and `node tests/kiln.mjs`. The mobile tests simulate touch in Chromium. Layout uses CSS safe-area overrides and a capped simulation clock. Kiln audio checks skip waves using local QA controls. Replay uses standard player inputs and controlled frame timestamps.
+Run `node tests/menus.mjs` for menu focus and safety with a simulated controller, `node tests/smooth.mjs` for frame pacing, overlapping taps, sound recovery and paint, and `node tests/faults.mjs` for blocked storage, damaged saves and lost graphics or audio. After building, run `node tests/inputs.mjs`, `node tests/touch.mjs`, `node tests/layout.mjs`, `node tests/mix.mjs` and `node tests/kiln.mjs`. The mobile tests simulate touch in Chromium. Layout uses CSS safe-area overrides and a capped simulation clock. Kiln audio checks skip waves using local QA controls. Replay uses standard player inputs and controlled frame timestamps.
 
 ## Private playtests
 
-On the production origin, Settings → Advanced → Playtest → Enable sync queues future attempts locally. Only a device approved by the reviewer can upload. The server uses sensitive production variables CLAY_REVIEW and BLOB_READ_WRITE_TOKEN. Keep credentials outside the client and repository. Run `node --experimental-test-module-mocks tests/private.mjs` to test the API with mock storage.
+On the production origin, Settings → Advanced → Playtest log → Enable sync queues future attempts locally. Only a device approved by the reviewer can upload. The server uses sensitive production variables CLAY_REVIEW and BLOB_READ_WRITE_TOKEN. Keep credentials outside the client and repository. Run `node --experimental-test-module-mocks tests/private.mjs` to test the API with mock storage.
 
 For local-only testing use `npm run lab` after building and visit http://127.0.0.1:4194. Sign in as tester using the temporary password printed in your terminal. The dashboard is at /dashboard on that host. Future attempt statistics sync until you stop sync or clear the log. Stopping deletes pending attempts and leaves existing totals on the host. Public static deployments have browser-local history only. Use `?practice=15` for Master Plan with separate progress.
 
 ## Earlier release notes · Alpha 2.2
 
-Ten-mission preview from Alpha 2.1 plus mobile fix 531ad00. [Review the new arenas](review/arenas.jpg) and [audio controls](review/settings.png). Independent of the live 20-stage edition. No account, external analytics provider or hosted database required. See CREDITS.md for original asset sources. Earlier QA.md, BETA-AUDIT.md, STATUS.md and BACKLOG.md describe the previous game. Earlier smoke, flow, window, audit, fault, layout and stress scripts target its maps and saves. Use the commands below for this build.
+Ten-mission preview from Alpha 2.1 plus mobile fix 531ad00. [Review the new arenas](review/arenas.jpg) and [audio controls](review/settings.png). Independent of the live 20-stage edition. No account, external analytics provider or hosted database required. See CREDITS.md for original asset sources. Earlier QA.md, BETA-AUDIT.md, STATUS.md and BACKLOG.md describe the previous game. Earlier smoke, flow, window, audit, interruption and stress scripts target its maps and saves. Use the commands below for this build.
 
 ## Play
 

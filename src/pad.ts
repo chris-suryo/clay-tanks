@@ -4,9 +4,19 @@ export class Pad {
   connected = false
   active = false
   blocked = false
+  private index?: number
   read() {
-    const p = standardPad()
-    const lost = this.connected && !p && this.active
+    const pads = standardPads()
+    const down = (q: Gamepad) => q.buttons.some((b) => b.pressed)
+    const held = this.connected ? pads.find((q) => q.index === this.index) : undefined
+    const lost = this.connected && !held && this.active
+    // Whichever controller is pressed takes over once the other is idle.
+    const other = held && !down(held) ? pads.find((q) => q !== held && down(q)) : undefined
+    const p = other ?? held ?? pads[0]
+    if (other) this.previous = []
+    // Buttons already down on a replacement are not new presses.
+    else if (p && !held) this.previous = Array.from(p.buttons, (b) => this.connected && b.pressed)
+    this.index = p?.index
     this.connected = !!p
     // RT stays down until nearly released so an analog wobble is not a second press.
     const buttons = p
@@ -29,7 +39,7 @@ export class Pad {
       aim = stick(2)
     const used = !!(move || aim || buttons.some(Boolean))
     if (used) this.active = true
-    if (!p) this.active = false
+    if (!p || (lost && !used)) this.active = false
     return { move, aim, lost, used, pressed, held: buttons, fire: !!pressed[7] && !this.blocked }
   }
 }
@@ -38,23 +48,31 @@ export class Pad {
 export class MenuStick {
   private direction = -1
   private next = 0
-  reset() { this.direction = -1; this.next = 0 }
+  private waiting = false
+  // A stick still held from the last screen does nothing until it is let go.
+  reset(wait = false) { this.direction = -1; this.next = 0; this.waiting = wait }
   read(x: number, y: number, now: number): number | undefined {
     const magnitude = Math.hypot(x, y)
     if (magnitude < 0.35) { this.reset(); return undefined }
-    if (this.direction < 0 && magnitude < 0.6) return undefined
-    const direction = Math.abs(x) > Math.abs(y) ? (x < 0 ? 14 : 15) : (y < 0 ? 12 : 13)
+    if (this.waiting || (this.direction < 0 && magnitude < 0.6)) return undefined
+    // Near a diagonal, stay on the axis already in use.
+    const bias = this.direction < 0 ? 1 : this.direction > 13 ? 1.3 : 1 / 1.3
+    const direction = Math.abs(x) * bias > Math.abs(y) ? (x < 0 ? 14 : 15) : (y < 0 ? 12 : 13)
     if (direction !== this.direction) { this.direction = direction; this.next = now + 420; return direction }
     if (now >= this.next) { this.next = now + 160; return direction }
     return undefined
   }
 }
-export function standardPad() {
+function connectedPads() {
   try {
-    return Array.from(navigator.getGamepads?.() ?? []).find(
-      (p) => p?.connected && p.mapping === 'standard',
-    )
+    return Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p?.connected)
   } catch {
-    return undefined
+    return []
   }
+}
+const standardPads = () => connectedPads().filter((p) => p.mapping === 'standard')
+// Someone is pressing a controller this browser cannot describe.
+export const unsupportedPad = () => {
+  const pads = connectedPads()
+  return pads.every((p) => p.mapping !== 'standard') && pads.some((p) => p.buttons.some((b) => b.pressed))
 }

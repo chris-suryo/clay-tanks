@@ -98,6 +98,93 @@ try {
     await p.click('[data-action=classic]')
     await p.click('[data-action=back]')
     assert.ok(await p.locator('#missions').count())
+    await p.click('[data-action=back]')
+    // Reconnect. Directions follow the mission picture and the settings columns.
+    await p.evaluate(() => {
+      window.pad = {
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      }
+      qa.state().save.unlocked = 25
+    })
+    await press(12)
+    await go('choose')
+    assert.equal(await focus(), 'pick-24')
+    await press(12)
+    await press(12)
+    await press(15)
+    assert.equal(await focus(), 'stage-22')
+    await press(14)
+    assert.equal(await focus(), 'pick-22')
+    await press(14)
+    assert.equal(await focus(), 'pick-22')
+    for (let i = 0; i < 3; i++) await press(12)
+    assert.equal(await focus(), 'chapter-4')
+    await press(13)
+    assert.equal(await focus(), 'pick-22')
+    await press(1)
+    await go('settings')
+    await press(15)
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'sfx')
+    await press(13)
+    assert.equal(await focus(), 'mute')
+    await press(14)
+    assert.equal(await focus(), 'tab-audio')
+    await press(1)
+    // The Field Guide scrolls although Back is its only button.
+    await p.setViewportSize({ width: 1920, height: 1080 })
+    await p.evaluate(() => (qa.state().save.encountered = ['brown', 'amber', 'red', 'mint', 'plum', 'gold', 'ivory', 'coal', 'viper', 'oracle', 'warden', 'guard', 'king']))
+    await go('guide')
+    const list = () =>
+      p.locator('.guide-list').evaluate((e) => [e.scrollTop, e.scrollHeight - e.clientHeight])
+    for (let i = 0; i < 6; i++) await press(13)
+    const [top, end] = await list()
+    assert.ok(end < 4 || top >= end - 2, 'guide did not reach its end')
+    await press(1)
+    await p.setViewportSize({ width: 1280, height: 720 })
+    // Menu starts a mission. Losing the controller stops the countdown.
+    await p.evaluate(() => qa.stage(7))
+    await p.waitForFunction(() => qa.state().ready)
+    await press(9)
+    await p.locator('.count').waitFor()
+    await p.evaluate(() => {
+      window.saved = window.pad
+      window.pad = null
+    })
+    await p.waitForFunction(() => !document.querySelector('.count'))
+    assert.equal(await p.evaluate(() => qa.state().phase), 'brief')
+    await p.evaluate(() => (window.pad = window.saved))
+    await tick()
+    await press(9)
+    await p.locator('.count').waitFor()
+    await press(9)
+    await p.waitForFunction(() => qa.state().phase === 'play')
+    // A stick held through the hit leaves the choice alone until it is let go.
+    await p.evaluate(() => {
+      window.pad.axes[0] = -1
+      qa.end(false)
+    })
+    await p.waitForFunction(() => qa.state().phase === 'hit' && !qa.state().delay)
+    await p.waitForTimeout(700)
+    assert.equal(await focus(), 'next')
+    await p.evaluate(() => (window.pad.axes[0] = 0))
+    await tick()
+    await press(14)
+    assert.equal(await focus(), 'menu')
+    await press(15)
+    await press(0)
+    await p.waitForFunction(() => qa.state().phase === 'brief' && qa.state().ready)
+    await press(9)
+    await press(9)
+    await p.waitForFunction(() => qa.state().phase === 'play')
+    await press(9)
+    await go('leave')
+    assert.equal(await title(), 'Leave Classic?')
+    assert.equal(await focus(), 'back')
+    await press(9)
+    assert.equal(await title(), 'Paused')
     assert.deepEqual(errors, [])
     console.log('PASS controller focus, safe defaults, live instructions, game over, back')
     await p.close()

@@ -1,7 +1,7 @@
 import { cleanName, checkpointFree } from './records'
 import { devMode } from './save'
 import { sin } from './lens'
-import { Pad, MenuStick } from './pad'
+import { Pad, MenuStick, unsupportedPad } from './pad'
 import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
@@ -35,7 +35,7 @@ function setup() {
     return new View(field, el('world'), el('fx') as HTMLCanvasElement)
   } catch (e) {
     ui.innerHTML =
-      '<div class="shade"><div class="card"><h1>Graphics unavailable</h1><p>Enable graphics acceleration and reload in a desktop browser.</p></div></div>'
+      '<div class="shade"><div class="card"><h1>Couldn’t start</h1><p>Reload the page, or try another browser.</p></div></div>'
     throw e
   }
 }
@@ -65,6 +65,7 @@ let panel: Panel = 'main',
   acc = 0,
   loadFailed = false,
   ready = false
+let refused = false
 let frames = 0,
   auto = 0,
   count = 0
@@ -121,7 +122,7 @@ async function plate(id: number, serial: number) {
   } catch {
     if (scene !== serial) return
     loadFailed = true
-    if (id < 0) say('Title art unavailable. You can still play.')
+    if (id < 0) say('Menu picture missing. You can still play.')
     updateStart()
     return
   }
@@ -154,6 +155,7 @@ function using(next: Device) {
   field.classList.toggle('pad', next === 'pad')
   const list = ui.querySelector('.controls')
   if (list) list.outerHTML = controls(settings.twin, device)
+  if (next === 'pad' && !playing() && !ui.contains(document.activeElement)) focusDefault()
 }
 function focusDefault() {
   const pick = (s: string) => ui.querySelector<HTMLElement>(s + ':not(:disabled)')
@@ -191,6 +193,7 @@ function refresh() {
   // Redrawing a screen must not lose the player's place on it.
   const now = [game.phase, game.paused, panel, game.serial].join()
   const same = now === screen && focused?.dataset.action
+  if (now !== screen) menuStick.reset(true)
   screen = now
   if (same) ui.querySelector<HTMLElement>('[data-action="' + same + '"]')?.focus({ preventScroll: true })
   if ((focused || device === 'pad') && !ui.contains(document.activeElement)) focusDefault()
@@ -209,16 +212,20 @@ function updateHUD() {
   if (remote) remote.hidden = !game.mines.some((m) => !m.enemy && m.ttl <= 3.35)
   const n = 5 - game.shots.filter((s) => !s.owner).length
   status.classList.toggle('slots-full', n === 0)
+  const mines = 2 - game.mines.filter((m) => !m.enemy).length
+  const left = n + (n === 1 ? ' shot, ' : ' shots, ') + mines + (mines === 1 ? ' mine left' : ' mines left')
+  const ammo = status.querySelector('.ammo')
+  if (ammo && ammo.ariaLabel !== left) ammo.ariaLabel = left
   if (coarse.matches) status.classList.toggle('recharging', settings.twin && game.player.cool > 0)
   status
     .querySelectorAll('i')
     .forEach((e, i) =>
-      e.classList.toggle('empty', i < 5 ? i >= n : i >= 7 - game.mines.filter((m) => !m.enemy).length),
+      e.classList.toggle('empty', i < 5 ? i >= n : i >= 5 + mines),
     )
   const power = el('power')
   const text =
     (game.shield ? 'Shield  ' : '') +
-    (game.ammo ? (game.power === 'fire' ? 'Fire ' : 'Bank ') + game.ammo : '')
+    (game.ammo ? (game.power === 'fire' ? 'Fire ' : 'Bounce ') + game.ammo : '')
   if (power && power.textContent !== text) power.textContent = text
   // A tip lives in the briefing only. Remember the matching action or a clear.
   const learned = ['fire', 'bounce', 'crack', 'place'][game.stage]
@@ -267,9 +274,13 @@ function action(a: string) {
     case 'export':
       download()
       return
+    case 'wipe':
+      panel = 'wipe'
+      break
     case 'erase':
       if (!devMode) clearLog()
       game.paired = false
+      panel = 'lab'
       break
     case 'records':
       panel = 'records'
@@ -436,7 +447,7 @@ function action(a: string) {
       resize()
       sound.wake()
       panel = 'settings'
-      say('Local progress and settings cleared.')
+      say('Progress and settings erased.')
       break
     default:
       if (a.startsWith('tab-')) {
@@ -584,7 +595,7 @@ window.addEventListener('keydown', (e) => {
       refresh()
       return
     }
-    if (panel !== 'main') action(/reset|records|lab/.test(panel) ? 'settings' : 'back')
+    if (panel !== 'main') action(panel === 'wipe' ? 'lab' : /reset|records|lab/.test(panel) ? 'settings' : 'back')
     else if (/brief|hit|clear|over|victory/.test(game.phase)) {
       if (!delay) action(game.mode === 'practice' ? 'choose' : 'menu')
     } else pause()
@@ -645,7 +656,9 @@ function aim(e: PointerEvent) {
   pointer = { x: e.clientX, y: e.clientY }
 }
 field.addEventListener('pointermove', (e) => {
-  if (playing() && e.pointerType !== 'touch') aim(e)
+  if (!playing() || e.pointerType === 'touch') return
+  if (e.movementX || e.movementY) using('keys')
+  aim(e)
 })
 field.addEventListener('pointerdown', (e) => {
   if (
@@ -669,8 +682,12 @@ function padMenu(button: boolean[]) {
     if (button[0]) crossing.click()
     return
   }
-  if (button[1] || button[9]) {
+  if (button[1] || (button[9] && (panel !== 'main' || game.paused))) {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+    return
+  }
+  if (button[9]) {
+    ui.querySelector<HTMLElement>('.hot:enabled, [data-action=skip]')?.click()
     return
   }
   const items = Array.from(ui.querySelectorAll<HTMLElement>('button:enabled,input[type=range]')).filter(
@@ -690,7 +707,11 @@ function padMenu(button: boolean[]) {
     if (button[15] || (button[0] && item.matches('[aria-pressed=true]'))) {
       const play = ui.querySelector<HTMLButtonElement>('[data-action^="stage-"]')
       if (button[0]) play?.click()
-      else play?.focus()
+      else {
+        // The highlighted mission is the one that gets played.
+        item.click()
+        ui.querySelector<HTMLButtonElement>('[data-action^="stage-"]')?.focus()
+      }
       return
     }
     if (button[0]) {
@@ -709,17 +730,42 @@ function padMenu(button: boolean[]) {
     return
   }
   const dir = button[12] || button[14] ? -1 : button[13] || button[15] ? 1 : 0
-  if (dir) items[(index + dir + items.length) % items.length].focus()
+  if (!dir) return
+  auto = 0
+  const list = ui.querySelector('.guide-list')
+  if (list && (button[12] || button[13])) {
+    list.scrollBy({ top: dir * list.clientHeight * 0.4 })
+    return
+  }
+  // Follow the picture where a row or column sits beside another.
+  const beside = item.matches('.tile')
+    ? button[14] && item
+    : item.matches('.chapters button')
+      ? button[12]
+        ? ui.querySelector('[data-action=back]')
+        : button[13] && (ui.querySelector('.tile[aria-pressed=true]:enabled') ?? item)
+      : item.matches('[data-action^="stage-"]')
+        ? button[14] && ui.querySelector('.tile[aria-pressed=true]')
+        : item.matches('.prefs nav button')
+          ? button[15] && ui.querySelector('.prefs section :is(button,input):enabled')
+          : item.matches('.prefs section button') &&
+            (button[14] ? ui.querySelector('.prefs nav .active') : button[15] && item)
+  if (beside) (beside as HTMLElement).focus()
+  else items[(index + dir + items.length) % items.length].focus()
 }
 function frame(now: number) {
   const controller = pad.read()
   if (!document.hidden && document.hasFocus()) {
     if (controller.used) using('pad')
+    else if (!refused && unsupportedPad()) {
+      refused = true
+      say('This browser doesn’t support that controller.')
+    }
     if (controller.lost) {
       using(coarse.matches ? 'touch' : 'keys')
       say('Controller disconnected.')
     }
-    if (controller.lost && playing()) pause()
+    if (controller.lost && (playing() || count || auto)) blur()
     else {
       if (playing()) {
         menuStick.reset()
@@ -730,8 +776,15 @@ function frame(now: number) {
         }
       } else {
         const menuButtons = controller.pressed.slice()
-        const direction = menuStick.read(controller.move?.x ?? 0, controller.move?.y ?? 0, now)
-        if (direction !== undefined && !controller.held.slice(12, 16).some(Boolean)) menuButtons[direction] = true
+        // The D-pad repeats like the stick.
+        const [up, down, left, right] = controller.held.slice(12, 16).map(Number)
+        menuButtons.fill(false, 12, 16)
+        const direction =
+          up || down || left || right
+            ? menuStick.read(right - left, down - up, now)
+            : menuStick.read(controller.move?.x ?? 0, controller.move?.y ?? 0, now)
+        if (direction !== undefined) menuButtons[direction] = true
+        if (controller.aim) ui.querySelector('.guide-list, .log')?.scrollBy(0, controller.aim.y * (now - last) * 0.7)
         if (menuButtons.some(Boolean)) padMenu(menuButtons)
       }
     }
@@ -813,7 +866,8 @@ function frame(now: number) {
     sound.tread(game.player.distance, game.serial)
     for (const e of game.events) sound.play(e.type, e.kind === 'blue')
     if (game.phase !== lastPhase) {
-      log(game, say)
+      // A failed save matters more than a failed log entry.
+      log(game, (s) => unsaved || say(s))
       // Arm once on victory so blur during the impact can cancel advancement.
       // The 4.5 seconds only start counting once the results are visible.
       if (game.phase === 'clear' && game.mode === 'classic') auto = 4.5

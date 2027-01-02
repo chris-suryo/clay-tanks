@@ -948,7 +948,7 @@ export class View {
         if (crown?.naturalWidth) c.drawImage(crown, -1.73, -4.1, 3.46, 3.46)
       }
       c.font = '1.32px Block'
-      c.fillText(game.wave === 2 ? 'THE SOVEREIGN' : 'WAVE II', 0, 0.46)
+      c.fillText(game.wave === 2 ? 'THE SOVEREIGN' : 'WAVE 2', 0, 0.46)
       c.restore()
     }
   }

@@ -130,10 +130,10 @@ export class Foley {
       this.resume()
       song
         .play()
-        .then(() => this.notify('Local track selected'))
+        .then(() => this.notify('Playing your file'))
         .catch(() => {
           this.select()
-          this.notify('Try another file.')
+          this.notify('Can’t play that file.')
         })
     }
     input.click()

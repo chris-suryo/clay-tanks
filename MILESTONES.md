@@ -134,3 +134,27 @@ Without the cooldown, two player shells fired under about 42 ms apart (75 ms whi
 `tests/fixtures/classic.json` is unchanged. 820 of its 1,243 presses fall within 25 ticks of the previous one and relied on being ignored. Played raw, 19 of 25 stages diverge under the new rules. The replay now clicks only when 25 ticks have passed since its last shot and an ammunition lamp is lit, and the checkpoint reload test uses the sustained cadence. In a headless comparison this gave the same final tank positions, aim and shot counts in all 25 stages on v1.4.11 and this version. Replay assertions are unchanged. The mobile test's expected count changed because a quick second tap now fires. Results from `tests/balance.ts`, `profiles.ts` and `trials.ts` are not comparable with earlier samples because those bots also relied on the cooldown.
 
 Validation, all simulated: build, 73 automated tests, private API mock, full 25-stage browser replay, and the inputs, touch, mobile, drafting, layout, guide, records and new firing browser checks in software-rendered Chromium. Not tested on a physical iPhone, iPad, Safari, hardware GPU or Xbox controller. Rollback target: 581f4792ced94e69be9c17ce7a3a8d61b8039695.
+
+## v1.4.13 menus, guidance and misleading walls
+
+- Dangerous questions highlight the safe answer. Escape and B leave every result screen. Instructions follow the input last used. Mission 01 explains the rules and briefings with a tip wait for Start.
+- The Citadel's front seam is wide enough to drive. Two cracked blocks in Freight Yard that led nowhere are solid. The Junction sign ignores a repeat hit for 0.3 seconds. Plates, covers and previews 5 and 18 were rebuilt, and the mission 25 preview now shows its cracked walls.
+- The recorded campaign inputs still clear the same missions at the same ticks.
+
+## v1.4.14 speed and sound
+
+- The clay texture is built only for Quality. Performance loads the same picture as a lossless file. On a throttled Chromium the title was usable in 0.3 s instead of 2.1 s.
+- Play rounds to the nearest simulation step. With timestamps rounded to 1 ms, a 60 Hz display alternated between 1, 2 and 3 steps per frame. It now always runs 2.
+- The next mission downloads while the current one is open. Performance no longer builds 3D debris, and Quality builds earlier splats and bricks when it is switched on.
+- Paint is applied once per color to the tank sheet, without the canvas filter that Safari lacks. Check a painted tank on a real iPhone.
+- In Tap to fire, a second finger fires while the first is still down. Twin stick still keeps one aiming finger.
+- Sound restarts after the system stops it, without a backlog. A failed music download is tried again on resume. Blocked storage is reported once.
+
+## v1.4.15 controller menus and wording
+
+- A stick held across a screen change waits until it is released. Diagonals no longer race. Left and right follow the picture in Missions and Settings. Menu starts a mission. Long lists scroll. A second controller takes over when pressed. Losing the controller stops the countdown.
+- Leave Classic highlights Back. Erasing the Playtest log asks first.
+- Wording uses one term for each thing: New run, Erase, Playtest log, bounce, fast, stays put, roams. Records, Customize and Leave Classic now describe what the game really does.
+- `tests/faults.mjs`, `tests/audit.mjs` and `tests/loading.mjs` used an old save key or a one-shot first mission. Faults and loading now run against this build.
+
+Controller, touch, Safari and display results above are simulated in Chromium. No physical device was used. Production stays at v1.4.11, `581f4792`, which is also the rollback.

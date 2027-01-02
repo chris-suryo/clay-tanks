@@ -59,7 +59,7 @@ export function pairing() {
   if (!token) return
   void crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then((hash) => {
     const el = document.getElementById('pair')
-    if (el && enabled()) el.textContent = 'Pair device · ' + hex(new Uint8Array(hash)).slice(0, 24)
+    if (el && enabled()) el.textContent = 'Device code · ' + hex(new Uint8Array(hash)).slice(0, 24)
   })
 }
 export const privateLab =
@@ -170,7 +170,7 @@ export function log(g: Game, notice: (text: string) => void) {
   try {
     localStorage.setItem(key, JSON.stringify([...historyRows().slice(-199), row]))
   } catch {
-    notice('No space for playtest history.')
+    notice('Couldn’t log this result.')
   }
   if (!sharing || !enabled()) return
   try {
@@ -211,7 +211,7 @@ export function log(g: Game, notice: (text: string) => void) {
     )
     void flush()
   } catch {
-    notice('Could not queue this result. Check browser storage.')
+    notice('Couldn’t queue this result for sync.')
   }
 }
 export function download() {
