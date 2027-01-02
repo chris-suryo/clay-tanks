@@ -98,6 +98,7 @@ export class Foley {
   }
   resume() {
     this.enabled = true
+    this.failed = ''
     this.wake()
     if (this.local?.paused && !this.settings.musicOff) void this.local.play().catch(() => {})
   }
@@ -199,6 +200,12 @@ export class Foley {
     const a = this.ctx,
       out = this.master
     if (!a || !out || this.settings.muted || !this.settings.sfx) return
+    // A call or a system prompt can stop the audio clock. Queued voices would
+    // all sound at once later, so restart the clock and drop this one.
+    if (a.state !== 'running' && a.currentTime > 0 && event !== 'press' && event !== 'go') {
+      this.wake()
+      return
+    }
     const pitch = 0.97 + 0.06 * Math.random()
     function puff(
       from: number,

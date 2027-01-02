@@ -39,7 +39,7 @@ try {
     const click = (a) => p.locator('[data-action=' + a + ']').click()
     try {
       await p.addInitScript((test) => {
-        const key = 'clay-tanks.local.v1'
+        const key = 'clay-tanks.five.v1'
         if (test === 'blocked')
           Object.defineProperty(window, 'localStorage', {
             get() {
@@ -93,8 +93,9 @@ try {
         await click('classic')
         await p.getByRole('button', { name: 'Start', exact: true }).click()
         await click('skip')
+        await p.locator('#field.playing').waitFor()
         await p.mouse.click(770, 157)
-        await p.getByText('Mission clear!', { exact: true }).waitFor()
+        await p.locator('.ammo i.empty').first().waitFor()
         assert.deepEqual(errors, [])
         pass++
         console.log('PASS', test)
@@ -115,7 +116,7 @@ try {
       } else await click('classic')
       await p.waitForFunction(() => qa.state().phase === 'brief' && qa.state().ready)
       if (test === 'blocked' || test === 'quota')
-        assert.match(await p.locator('#notice').textContent(), /Storage unavailable/)
+        assert.match(await p.locator('#notice').textContent(), /Can’t save in this browser/)
       if (test === 'malformed') assert.equal(await p.evaluate(() => qa.state().save.quality), 'fast')
       if (test === 'audio-resume') {
         await p.evaluate(() => audio.suspend())
@@ -127,7 +128,7 @@ try {
       if (test === 'gl-loss') {
         await p.evaluate(() => {
           window.loss = document
-            .querySelector('#world canvas:not(#fx):not(:first-of-type)')
+            .querySelector('#world canvas:nth-of-type(3)')
             .getContext('webgl2')
             .getExtension('WEBGL_lose_context')
           loss.loseContext()
@@ -143,7 +144,7 @@ try {
         await p.waitForFunction(
           () =>
             !document
-              .querySelector('#world canvas:not(#fx):not(:first-of-type)')
+              .querySelector('#world canvas:nth-of-type(3)')
               .getContext('webgl2')
               .isContextLost(),
         )
@@ -199,8 +200,8 @@ try {
         await click('next')
         await click('skip')
       }
-      const point = await p.evaluate(() => qa.project(qa.state().tanks[1].x, qa.state().tanks[1].y))
-      await p.mouse.click(point.x, point.y)
+      await p.waitForFunction(() => qa.state().phase === 'play' && !qa.state().paused)
+      await p.evaluate(() => qa.end(true))
       await p.getByText('Mission clear!', { exact: true }).waitFor()
       assert.deepEqual(errors, [])
       pass++

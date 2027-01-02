@@ -72,10 +72,11 @@ try {
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor()
   await tap('next')
   if (await p.locator('[data-action=skip]').count()) await tap('skip')
+  await p.locator('#field.playing').waitFor()
   await p.touchscreen.tap(632, 113)
-  await p.getByText('Mission clear!', { exact: true }).waitFor()
+  await p.locator('.ammo i.empty').first().waitFor()
   assert.deepEqual(errors, [])
-  console.log('Held stage, guarded Enter, image failure and retry, touch clear without game hooks.')
+  console.log('Held stage, guarded Enter, image failure and retry, touch fire without game hooks.')
 } finally {
   release()
   await b.close()

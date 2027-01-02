@@ -74,10 +74,7 @@ function plasticine() {
             Math.sin((r / radius) * Math.PI) ** 2
       }
   }
-  const bytes = new Uint8Array(n * n * 4),
-    paper = canvas(n),
-    ctx = paper.getContext('2d')!,
-    img = ctx.createImageData(n, n)
+  const bytes = new Uint8Array(n * n * 4)
   function sample(x: number, y: number) {
     const i = ((x + n) % n) + ((y + n) % n) * n
     return field[i] + ridge[i]
@@ -91,10 +88,7 @@ function plasticine() {
       bytes[i * 4 + 1] = T.MathUtils.clamp(128 + v * 460, 0, 255)
       bytes[i * 4 + 2] = T.MathUtils.clamp(128 + field[i] * 139 + (rand() - 0.5) * 40, 0, 255)
       bytes[i * 4 + 3] = 255
-      img.data.set([128 + u * 440, 128 + u * 440, 128 + u * 440, 100], i * 4)
     }
-  ctx.putImageData(img, 0, 0)
-  document.documentElement.style.setProperty('--grain', 'url(' + paper.toDataURL() + ')')
   const tex = new T.DataTexture(bytes, n, n)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.magFilter = T.LinearFilter
@@ -103,10 +97,11 @@ function plasticine() {
   tex.needsUpdate = true
   return tex
 }
-const grain = plasticine()
+// Only the sculpted renderer needs this, and it takes a while on a phone.
+let grain: T.DataTexture | undefined
 export const clay = new T.MeshStandardMaterial({ roughness: 0.76, vertexColors: true })
 clay.onBeforeCompile = (shader) => {
-  shader.uniforms.clayMap = { value: grain }
+  shader.uniforms.clayMap = { value: (grain ??= plasticine()) }
   shader.vertexShader =
     'varying vec3 knead; varying vec3 axisN;\n' +
     shader.vertexShader.replace(

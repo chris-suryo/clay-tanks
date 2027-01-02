@@ -98,7 +98,7 @@ button:before,
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--grain);
+  background: url(/plates/grain.webp);
   background-size: 26cqw;
   mix-blend-mode: overlay;
   border-radius: inherit;

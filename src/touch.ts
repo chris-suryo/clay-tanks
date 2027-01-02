@@ -10,6 +10,7 @@ export class TouchControls {
     private playing: () => boolean,
     private fire: () => void,
     private cancel: () => void,
+    private twin: () => boolean,
   ) {
     window.addEventListener(
       'pointerdown',
@@ -28,7 +29,10 @@ export class TouchControls {
             Math.max(48, rect.width / 2 + 12)
             ? 'left'
             : 'right'
-        if (this[axis] || this.match(e)) return
+        if (this.match(e)) return
+        // Two fingers tapping in turn overlap. The newest tap takes the shot.
+        if (axis === 'right' && this.right && !this.twin()) this.release(this.right)
+        if (this[axis]) return
         const node = document.getElementById(axis === 'left' ? 'stick' : 'sight')!
         const stick = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, dy: 0, active: false, node }
         this[axis] = stick
@@ -90,11 +94,11 @@ export class TouchControls {
     if (stick === this.right) this.right = undefined
     if (stick === this.left) this.left = undefined
   }
+  private release(stick: Stick) {
+    this.drop(stick)
+    if (this.field.hasPointerCapture(stick.id)) this.field.releasePointerCapture(stick.id)
+  }
   reset() {
-    for (const s of [this.left, this.right])
-      if (s) {
-        this.drop(s)
-        if (this.field.hasPointerCapture(s.id)) this.field.releasePointerCapture(s.id)
-      }
+    for (const s of [this.left, this.right]) if (s) this.release(s)
   }
 }

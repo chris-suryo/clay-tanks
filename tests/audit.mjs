@@ -63,7 +63,7 @@ try {
   await ready()
   await p.evaluate(() =>
     localStorage.setItem(
-      'clay-tanks.local.v1',
+      'clay-tanks.five.v1',
       JSON.stringify({ quality: 'fast', hat: 1, paint: 2, unlocked: 20 }),
     ),
   )

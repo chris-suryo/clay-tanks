@@ -1,8 +1,10 @@
-import { hatPiece } from './save'
+import { hatPiece, type Save } from './save'
+import { levels } from './levels'
 import { railway } from './railway'
 import { ruler } from './ruler'
 const itemIndex = { heart: 10, shield: 11, fire: 12, bank: 13 }
 import { filters } from './ui'
+import { tint } from './paint'
 import { columns, sheetSize, pivot, units, blockSlot, colors } from './atlas'
 import * as T from 'three'
 import { ball, batch, disposeTree, group, lights, random, shadow, torus, bar } from './clay'
@@ -14,7 +16,7 @@ const randomFX = random(11209)
 type Effect = FX & { time: number; life: number }
 type Particle = {
   frame: number
-  obj: T.Group
+  obj: T.Object3D
   vx: number
   vy: number
   vz: number
@@ -23,6 +25,7 @@ type Particle = {
   size: number
   smoke: boolean
 }
+const splatColor = (f: FX) => (f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538')
 // Shared barrel clearance and recoil, regardless of rendering mode.
 function barrelScale(t: Tank, game: Game) {
   return (barrelReach(t, game.tanks, game.walls) / 1.41) * (1 - t.recoil * 0.23)
@@ -36,6 +39,7 @@ export class View {
   fast = false
   sheets = new Map<string, HTMLImageElement>()
   splats: FX[] = []
+  private settled = 0
   software() {
     if (!this.renderer) return true
     const gl = this.renderer.getContext(),
@@ -44,27 +48,47 @@ export class View {
       !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
     )
   }
+  private names(stage: number, save: Save) {
+    const level = levels[stage]
+    return [
+      ...new Set([
+        'extras',
+        ...(stage === 24 ? ['piece15'] : []),
+        'cover' + stage,
+        ...(save.hat ? ['piece' + hatPiece(save.hat)] : []),
+        ...(level.pickup ? ['piece' + itemIndex[level.pickup[0]]] : []),
+        'blue',
+        ...level.foes.map((f) => f[0]),
+      ]),
+    ]
+  }
+  private sheet(name: string) {
+    let img = this.sheets.get(name)
+    if (!img) {
+      img = new Image()
+      img.src = './plates/' + name + '.webp'
+      this.sheets.set(name, img)
+    }
+    return img
+  }
+  warm(stage: number, save: Save) {
+    if (!levels[stage]) return
+    new Image().src = './plates/' + stage + '.webp'
+    for (const name of this.names(stage, save)) {
+      const img = this.sheet(name)
+      // Forget a failed early fetch so opening the mission asks again.
+      img.addEventListener('error', () => {
+        if (this.sheets.get(name) === img) this.sheets.delete(name)
+      })
+    }
+  }
   async prepare(game: Game) {
     // Stage-specific silhouettes are full-size. Only keep the current one.
     for (const name of this.sheets.keys())
       if (name.startsWith('cover') && name !== 'cover' + game.stage) this.sheets.delete(name)
     await Promise.all(
-      [
-        ...new Set([
-          'extras',
-          ...(game.stage === 24 ? ['piece15'] : []),
-          'cover' + game.stage,
-          ...(game.save.hat ? ['piece' + hatPiece(game.save.hat)] : []),
-          ...(game.level.pickup ? ['piece' + itemIndex[game.level.pickup[0]]] : []),
-          ...game.tanks.map((t) => t.kind),
-        ]),
-      ].map(async (name) => {
-        if (!this.sheets.has(name)) {
-          const img = new Image()
-          img.src = './plates/' + name + '.webp'
-          this.sheets.set(name, img)
-        }
-        const sheet = this.sheets.get(name)!
+      this.names(game.stage, game.save).map(async (name) => {
+        const sheet = this.sheet(name)
         try {
           await sheet.decode()
         } catch (error) {
@@ -73,8 +97,18 @@ export class View {
         }
       }),
     )
+    this.coat(game.save.paint)
   }
-  panels: { g: T.Group; w: Wall; fall: number }[] = []
+  // Painted once per color. Filtering every frame is slow, and Safari's canvas
+  // has no filter at all.
+  private painted?: { paint: number; sheet: HTMLCanvasElement }
+  private coat(paint: number) {
+    const blue = this.sheets.get('blue')
+    if (!paint || !blue?.naturalWidth) return blue
+    if (this.painted?.paint !== paint) this.painted = { paint, sheet: tint(blue, filters[paint]) }
+    return this.painted.sheet
+  }
+  panels: { g?: T.Group; w: Wall; fall: number }[] = []
   tanks: ReturnType<typeof model>[] = []
   shots = new Map<Shot, T.Group>()
   mines = new Map<Mine, T.Group>()
@@ -151,6 +185,7 @@ export class View {
     this.tracks.width = this.tracks.width
     this.tanks = []
     this.splats = []
+    this.settled = 0
     this.effects = []
     this.particles = []
     this.panels = []
@@ -164,44 +199,43 @@ export class View {
       this.renderer?.clear()
       return
     }
-    const base = group(this.dynamic, -15, 0, -8.5)
     this.panels = game.walls
       .filter((w) => w.soft && !w.gone)
-      .map((w) => ({ w, g: brick(base, w, game.level.biome), fall: 0 }))
+      .map((w) => ({ w, fall: 0 }))
     lights(this.dynamic, false)
   }
-  remove(obj: T.Group) {
+  remove(obj: T.Object3D) {
     obj.removeFromParent()
     disposeTree(obj)
   }
-  burst(f: FX, fast: boolean) {
+  private splat(f: FX) {
+    const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
+    for (let i = 0; i < 6; i++)
+      ball(
+        splat,
+        splatColor(f),
+        (randomFX() - 0.5) * 1.11,
+        0,
+        (randomFX() - 0.5) * 0.86,
+        0.21 + randomFX() * 0.23,
+        0.044 + randomFX() * 0.05,
+        0.25,
+        8,
+      )
+    shadow(splat, 0, 0, 1.99, 1.66, 0.35)
+    batch(splat)
+  }
+  burst(f: FX) {
     const big = f.type === 'boom' || f.type === 'blast' || f.type === 'crack'
     if (f.type === 'place' || f.type === 'beep') return
     const fire = f.type === 'fire'
     this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
     this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
-    const paint = f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538'
+    const paint = splatColor(f)
     if (big && f.type !== 'blast') {
       this.splats.push(f)
     }
-    if (big && f.type !== 'blast' && !this.onRailway) {
-      const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
-      for (let i = 0; i < 6; i++)
-        ball(
-          splat,
-          paint,
-          (randomFX() - 0.5) * 1.11,
-          0,
-          (randomFX() - 0.5) * 0.86,
-          0.21 + randomFX() * 0.23,
-          0.044 + randomFX() * 0.05,
-          0.25,
-          8,
-        )
-      shadow(splat, 0, 0, 1.99, 1.66, 0.35)
-      batch(splat)
-    }
-    const count = big ? (fast ? 12 : 19) : fire ? 3 : 2
+    const count = big ? (this.fast ? 12 : 19) : fire ? 3 : 2
     for (let i = 0; i < count; i++) {
       const smoke = i % 3 === 0 || fire
       const obj = group(this.dynamic, f.x - 15, fire ? 1 : 0.58, f.y - 8.5)
@@ -209,8 +243,11 @@ export class View {
         v = smoke ? randomFX() * 1.85 + 0.5 : 1.56 + randomFX() * 3
       const size =
         (smoke ? 0.174 : 0.093) * (randomFX() + 0.57) * (f.type === 'boom' ? 2.7 : big ? 1.9 : 1)
-      if (smoke) ball(obj, i % 2 ? '#ffeed3' : '#e8c9a7', 0, 0, 0, 0.98, 0.98, 1.02, 12, 0.052)
-      else bar(obj, big ? paint : '#ffb72f', 0, 0, 0, 1.71, 1.48, 1.56, 0.52, 0.076, 2)
+      // Performance stamps these from a sheet and needs only the position.
+      if (!this.fast) {
+        if (smoke) ball(obj, i % 2 ? '#ffeed3' : '#e8c9a7', 0, 0, 0, 0.98, 0.98, 1.02, 12, 0.052)
+        else bar(obj, big ? paint : '#ffb72f', 0, 0, 0, 1.71, 1.48, 1.56, 0.52, 0.076, 2)
+      }
       const life = (big ? 0.54 : 0.16) * (randomFX() * 0.55 + 0.79)
       this.particles.push({
         frame: smoke
@@ -344,13 +381,10 @@ export class View {
   render(game: Game, dt: number) {
     this.pressTracks(game)
     this.clock += dt
-    for (const f of game.events) this.burst(f, game.save.quality === 'fast')
+    for (const f of game.events) this.burst(f)
     for (const panel of this.panels)
-      if (panel.w.gone && panel.g.visible) {
+      if (panel.w.gone && panel.fall < 1) {
         panel.fall = Math.min(1, panel.fall + dt * 4.7)
-        const k = 1 - panel.fall
-        panel.g.scale.set(k ** 0.28, k ** 1.6, k ** 0.28)
-        panel.g.visible = !!k
       }
     // Fast draws the turntable sheets. Allocate the detailed sculptures only
     // when the player first renders this room in Fine, including mid-run.
@@ -377,6 +411,19 @@ export class View {
           t.id ? undefined : ['#126ee8', '#e84990', '#13b7be', '#a276eb', '#d9a02c'][game.save.paint],
         ),
       )
+    for (const panel of this.panels) {
+      const k = 1 - panel.fall
+      if (k && !panel.g) {
+        panel.g = brick(this.dynamic, panel.w, game.level.biome)
+        panel.g.position.x -= 15
+        panel.g.position.z -= 8.5
+      }
+      if (!panel.g) continue
+      panel.g.visible = !!k
+      if (k) panel.g.scale.set(k ** 0.28, k ** 1.6, k ** 0.28)
+    }
+    for (; this.settled < this.splats.length; this.settled++)
+      if (!this.onRailway) this.splat(this.splats[this.settled])
     for (const t of game.tanks) {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
@@ -396,9 +443,10 @@ export class View {
   // path quantizes angles. Simulation and mouse coordinates stay continuous.
   drawSheets(c: CanvasRenderingContext2D, game: Game) {
     const p = this.px
+    const player = this.coat(game.save.paint)
     function stamp(name: string, frame: number, x: number, y: number, w = 1, h = w) {
-      const img = sheets.get(name)
-      if (!img?.naturalWidth || w <= 0 || h <= 0) return
+      const img = name === 'blue' ? player : sheets.get(name)
+      if (!img || ('naturalWidth' in img && !img.naturalWidth) || w <= 0 || h <= 0) return
       const sx = (frame % columns) * sheetSize,
         sy = Math.floor(frame / columns) * sheetSize
       if (name === 'king') {
@@ -423,7 +471,6 @@ export class View {
     for (const t of game.active.sort((a, b) => a.y - b.y)) {
       const a = this.screen(t, Math.sin(t.distance * 16) * 0.013)
       const retract = 1 - barrelScale(t, game)
-      if (!t.id) c.filter = filters[game.save.paint]
       stamp(t.kind, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
       c.save()
       c.translate(a.x, a.y - 1.06 * p * cos)
@@ -444,7 +491,6 @@ export class View {
         1 - 0.24 * retract,
       )
       c.restore()
-      c.filter = 'none'
     }
     for (const s of game.shots) {
       const base = this.screen(s, 0),

@@ -24,8 +24,11 @@ function say(s: string) {
   clearTimeout(notice)
   notice = window.setTimeout(() => (el('notice').textContent = ''), 3400)
 }
+let unsaved = false
 function save() {
-  if (!persist(settings)) say('Can’t save in this browser. Progress lasts until you close the tab.')
+  const failed = !persist(settings)
+  if (failed && !unsaved) say('Can’t save in this browser. Progress lasts until you close the tab.')
+  unsaved = failed
 }
 function setup() {
   try {
@@ -80,6 +83,7 @@ const touch = new TouchControls(
     sound.wake()
   },
   () => blur(),
+  () => settings.twin,
 )
 function resetInput() {
   touch.reset()
@@ -129,7 +133,8 @@ async function plate(id: number, serial: number) {
   updateStart()
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
-  if (id >= 0 && id + 1 < levels.length) new Image().src = './plates/' + (id + 1) + '.webp'
+  // Fetch the likely next mission while this screen is up.
+  view.warm(id < 0 ? (settings.run?.stage ?? 0) : id + 1, settings)
 }
 let selected = 0
 async function checkAccess() {
@@ -785,7 +790,9 @@ function frame(now: number) {
     view.stickAim = !!stick || !!(pad.active && !pointer && !touchAim)
     if (controller.fire) presses.push({})
     acc += dt
-    while (acc >= STEP && playing()) {
+    // Round to the nearest step. Browsers round frame times, and an exact
+    // comparison turns that into uneven motion and shots one frame late.
+    while (acc >= STEP / 2 && playing()) {
       if (stick) {
         input.aim = { x: game.player.x + stick.dx, y: game.player.y + stick.dy / sin }
       }
