@@ -72,6 +72,9 @@ const note = (s: string) => '<p>' + s + '</p>'
 const tip = (s: string) => '<p class="tip">' + s + '</p>'
 const count = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's')
 const back = btn('back', 'Back')
+const found = (g: Game) =>
+  (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
+  (g.toppers.length ? '<p class="discovery" role="status">New topper · ' + hats[g.toppers.at(-1)!] + '</p>' : '')
 export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys') {
   const classic = g.mode === 'classic',
     save = g.save
@@ -412,11 +415,11 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
             (classic ? ' · ' + (g.lives === 1 ? 'last life' : g.lives + ' lives') : ''),
         ) +
         (g.stage === 0 && !(g.save.learned & 1)
-          ? tip('Squash every tank. Shots bounce once. Mines go off on their own, so drive clear.') +
+          ? tip('Squash every tank. Your own shots can bounce back and hit you.') +
             '<hr>' +
             controls(save.twin, device)
           : '') +
-        (g.stage === 2 && !(save.learned & 4) ? tip('Mines break cracked clay.') : '') +
+        (g.stage === 2 && !(save.learned & 4) ? tip('Mines break cracked clay. Drop one and get clear.') : '') +
         (g.stage === 18 && !(save.learned & (1 << 18)) ? tip(g.level.hint) : '') +
         row(btn(classic ? 'menu' : 'choose', classic ? 'Main menu' : 'Missions'), hot('next', 'Start')),
     )
@@ -432,7 +435,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
     return card(
       stage +
         title('Mission clear!') +
-        (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
+        found(g) +
         (classic ? totals : '') +
         (g.bonus
           ? '<div class="life-award" role="status">' +
@@ -458,7 +461,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
   if (g.phase === 'victory')
     return card(
       title('All clear!') +
-        (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
+        found(g) +
         totals +
         note('You cleared all 25 missions!') +
         (g.runStats?.history && g.runStats.complete && g.runStats.checkpoints === 0 ? note('Checkpoint-free · Gold paint earned!') : '') +

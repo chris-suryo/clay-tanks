@@ -414,6 +414,8 @@ test('orange burst, enemy mines and persistent tally on retry', () => {
   t.trap = 0
   g.ai(t)
   assert.ok(g.mines[0].enemy)
+  // One enemy outlives the player, so the squashed one stays down.
+  g.tanks.push({ ...t, id: 2, x: 25 })
   g.kill(t)
   g.kill(g.player)
   g.step(idle())
@@ -612,4 +614,31 @@ test('curved clay reflects off the local surface normal', () => {
   assert.equal(pellet.bounces, 0)
   assert.ok(pellet.vx < 0 && pellet.vy < 0)
   assert.ok(Math.abs(Math.hypot(pellet.vx, pellet.vy) - 8) < 1e-8)
+})
+test('dying with the last enemy does not count its tanks twice', () => {
+  const g = new Game({ ...initial }, () => {})
+  g.start('classic')
+  g.next()
+  for (const t of g.tanks) g.kill(t)
+  g.step(idle())
+  assert.equal(g.phase, 'hit')
+  assert.deepEqual(g.tally, {})
+  g.next()
+  assert.equal(g.active.length, g.tanks.length)
+})
+test('a clear names the topper it unlocks, once', () => {
+  const g = new Game({ ...initial }, () => {})
+  const clear = () => {
+    g.next()
+    for (const t of g.tanks) if (t.id) g.kill(t)
+    g.step(idle())
+    assert.equal(g.phase, 'clear')
+    return g.toppers
+  }
+  g.start('classic')
+  assert.deepEqual(clear(), [1])
+  g.start('practice', 0)
+  assert.deepEqual(clear(), [])
+  g.start('classic')
+  assert.deepEqual(clear(), [])
 })

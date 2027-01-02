@@ -227,11 +227,73 @@ try {
     await tap('next')
     await p.waitForFunction(() => qa.state().ready)
     await p.waitForTimeout(2600)
-    assert.equal(await p.locator('.tip').innerText(), 'Mines break cracked clay.')
+    assert.equal(await p.locator('.tip').innerText(), 'Mines break cracked clay. Drop one and get clear.')
     assert.equal(await p.evaluate(() => qa.state().phase), 'brief')
     assert.equal(await p.locator('.count').count(), 0)
     console.log('PASS touch', width, height, 'playtest scroll, chapter tabs, tip waits')
     await p.close()
+  }
+  {
+    const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true })
+    const open = async () => {
+      const p = await ctx.newPage()
+      p.setDefaultTimeout(9000)
+      await p.goto(url)
+      await p.waitForFunction(() => window.qa?.state().ready)
+      return p
+    }
+    const p = await open()
+    const start = async (stage) => {
+      await p.evaluate((s) => qa.stage(s), stage)
+      await p.waitForFunction(() => qa.state().ready)
+      await p.locator('[data-action=next]').tap()
+      await p.locator('[data-action=skip]').tap()
+      await p.waitForFunction(() => qa.state().phase === 'play')
+    }
+    // A double tap opens the question and stops there.
+    for (const gap of [60, 150, 300]) {
+      await start(7)
+      await p.locator('#hud [data-action=pause]').tap()
+      await p.waitForTimeout(300)
+      const r = await p.locator('[data-action=restart]').boundingBox()
+      const at = [r.x + r.width * 0.8, r.y + r.height / 2]
+      await p.touchscreen.tap(...at)
+      await p.waitForTimeout(gap)
+      await p.touchscreen.tap(...at)
+      await p.waitForTimeout(150)
+      assert.equal(await p.evaluate(() => qa.state().stage), 7)
+      assert.ok(await p.evaluate(() => qa.state().paused))
+    }
+    // Holding Enter presses one button, not a chain of them.
+    await p.waitForTimeout(450)
+    if (await p.locator('.card [data-action=back]').count()) await p.locator('[data-action=back]').tap()
+    await p.locator('[data-action=leave]').focus()
+    for (let i = 0; i < 12; i++) await p.keyboard.down('Enter')
+    await p.keyboard.up('Enter')
+    assert.equal(await p.locator('h1').first().innerText(), 'Leave Classic?')
+    await p.waitForTimeout(450)
+    await p.locator('[data-action=menu]').tap()
+    // A tab left on the menu picks up progress made in another one.
+    const q = await open()
+    await p.evaluate(() => {
+      qa.state().save.unlocked = 19
+      document.querySelector('[data-action=garage]').click()
+      document.querySelector('[data-action=paint]').click()
+    })
+    await q.waitForFunction(() => qa.state().save.unlocked === 19)
+    await q.close()
+    // Keys finish the chapter slide before they start the mission under it.
+    await p.bringToFront()
+    await start(4)
+    await p.evaluate(() => qa.end(true))
+    await p.waitForFunction(() => qa.state().phase === 'clear' && !qa.state().delay)
+    await p.keyboard.press('Enter')
+    await p.locator('.crossing').waitFor()
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator('.crossing').count(), 0)
+    assert.equal(await p.locator('.count').count(), 0)
+    console.log('PASS double tap, held Enter, second tab, chapter slide')
+    await ctx.close()
   }
 } finally {
   await b.close()

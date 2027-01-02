@@ -518,6 +518,25 @@ export class View {
   }
   private drawFloorProps(c: CanvasRenderingContext2D, game: Game) {
     const p = this.px
+    // A mine about to go off shows how far it reaches, walls included.
+    for (const m of game.mines)
+      if (m.ttl < 1.23) {
+        const a = this.screen(m, 0),
+          near = this.screen({ x: 0, y: 0 }, 0),
+          far = this.screen({ x: 30, y: 17 }, 0)
+        c.save()
+        c.beginPath()
+        c.rect(near.x, near.y, far.x - near.x, far.y - near.y)
+        c.clip()
+        c.beginPath()
+        c.ellipse(a.x, a.y, MINE_BLAST * p, MINE_BLAST * p * sin, 0, 0, Math.PI * 2)
+        c.fillStyle = 'rgba(255,97,11,.1)'
+        c.fill()
+        c.strokeStyle = Math.cos(m.ttl * 30) > 0 ? 'rgba(255,243,152,.6)' : 'rgba(255,97,11,.5)'
+        c.lineWidth = 0.07 * p
+        c.stroke()
+        c.restore()
+      }
     if (this.fast || game.freight) {
       for (const f of this.splats) {
         const a = this.screen(f, 0)

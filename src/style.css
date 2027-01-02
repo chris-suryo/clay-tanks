@@ -1701,7 +1701,7 @@ body {
 .guide-list strong { font-size: 1.25cqw; }
 .guide-list p { font-size: 1cqw; margin: 0; line-height: 1.15; }
 .guide-list .locked { opacity: .65; }
-.discovery { font-size: 1.2cqw; margin: .3cqw; }
+.discovery { font-size: max(1.35cqw, 12px); margin: .3cqw; }
 #home:has([data-action=guide]) { gap: .3cqw; }
 #home:has([data-action=guide]) button { height: 4.25cqw; font-size: 2cqw; }
 .card:has(.guide-list) { width: min(72cqw, 900px); }

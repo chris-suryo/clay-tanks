@@ -157,4 +157,12 @@ Validation, all simulated: build, 73 automated tests, private API mock, full 25-
 - Wording uses one term for each thing: New run, Erase, Playtest log, bounce, fast, stays put, roams. Records, Customize and Leave Classic now describe what the game really does.
 - `tests/faults.mjs`, `tests/audit.mjs` and `tests/loading.mjs` used an old save key or a one-shot first mission. Faults and loading now run against this build.
 
+## v1.4.16 lost progress and clearer warnings
+
+- The second half of a double tap no longer confirms a new run or an erase. A held Enter presses one button. A tab left on the menu takes over progress saved by another tab. Two tabs playing at once can still overwrite each other.
+- Enter, Space or Escape finish the chapter slide before anything else. A on a mission that is still loading waits. `?practice=15` and `?practice=16` keep later progress. Dying with the last enemy no longer counts its tanks twice.
+- A mine about to go off shows its reach on the table. The blast still passes through walls, as before.
+- A clear names a new topper. Mission 01 warns that your own shots can hit you. A plain clear waits 3 seconds, or 4.5 with a reward.
+- Mission 21 still opens with a shell after 1.2 seconds. Holding enemy fire for 1.5 seconds or more changes the recorded runs of missions 21 to 25, so it waits for a decision.
+
 Controller, touch, Safari and display results above are simulated in Chromium. No physical device was used. Production stays at v1.4.11, `581f4792`, which is also the rollback.

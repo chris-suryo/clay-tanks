@@ -7,7 +7,7 @@ import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { available, load, persist, initial } from './save'
+import { available, load, persist, initial, key as saveKey } from './save'
 import { controls, filters, overlay, hud, type Device, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
@@ -53,6 +53,7 @@ let pointer: { x: number; y: number } | undefined
 let tab = 'audio'
 let device: Device = coarse.matches ? 'touch' : 'keys',
   screen = '',
+  shown = 0,
   opened = '',
   origin: Panel = 'main'
 // One entry per deliberate press. A tap also keeps its own target.
@@ -145,6 +146,15 @@ async function checkAccess() {
   if (panel === 'choose') refresh()
 }
 window.addEventListener('storage', (e) => {
+  // Another tab saved. Take its progress instead of overwriting it later.
+  if ((!e.key || e.key === saveKey) && game.phase === 'menu') {
+    delete settings.trackOverride
+    Object.assign(settings, load())
+    if (!view.renderer) settings.quality = 'fast'
+    resize()
+    sound.mix()
+    refresh()
+  }
   if (!e.key || e.key.startsWith('clay.private.optin')) void checkAccess()
 })
 void checkAccess()
@@ -168,6 +178,7 @@ function focusDefault() {
 }
 function refresh() {
   resetInput()
+  field.querySelector('.crossing')?.remove()
   const focused = ui.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined
   const menu = game.phase === 'menu',
     id = menu ? -1 : game.serial
@@ -193,7 +204,10 @@ function refresh() {
   // Redrawing a screen must not lose the player's place on it.
   const now = [game.phase, game.paused, panel, game.serial].join()
   const same = now === screen && focused?.dataset.action
-  if (now !== screen) menuStick.reset(true)
+  if (now !== screen) {
+    menuStick.reset(true)
+    shown = performance.now()
+  }
   screen = now
   if (same) ui.querySelector<HTMLElement>('[data-action="' + same + '"]')?.focus({ preventScroll: true })
   if ((focused || device === 'pad') && !ui.contains(document.activeElement)) focusDefault()
@@ -477,7 +491,16 @@ function action(a: string) {
 }
 field.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button')
-  if (b && b.dataset.action && !b.disabled) action(b.dataset.action)
+  const a = b?.dataset.action
+  if (!a || b.disabled) return
+  // The second half of a double tap must not answer the question it opened.
+  if (
+    performance.now() - shown < 400 &&
+    (/^(again|fresh|confirmReset|erase)$/.test(a) || (a === 'menu' && panel === 'leave')) &&
+    panel !== 'main'
+  )
+    return
+  action(a)
 })
 ui.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement
@@ -587,7 +610,18 @@ ui.addEventListener('change', (e) => {
 window.addEventListener('pointerdown', (e) => using(e.pointerType === 'touch' ? 'touch' : 'keys'), true)
 window.addEventListener('keydown', (e) => {
   if (e.isTrusted) using('keys')
-  if (e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.altKey || e.metaKey || e.ctrlKey || field.inert) return
+  // A held Enter would press one button after another.
+  if (e.code === 'Enter' && e.repeat) {
+    e.preventDefault()
+    return
+  }
+  const crossing = field.querySelector<HTMLElement>('.crossing')
+  if (crossing && /^(Enter|Escape|Space)$/.test(e.code)) {
+    e.preventDefault()
+    crossing.click()
+    return
+  }
   if (e.code === 'Escape' && !e.repeat) {
     e.preventDefault()
     if (count) {
@@ -676,7 +710,7 @@ field.addEventListener('pointerdown', (e) => {
 field.addEventListener('contextmenu', (e) => e.preventDefault())
 const pressed = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
 function padMenu(button: boolean[]) {
-  if (delay) return
+  if (delay || field.inert) return
   const crossing = field.querySelector<HTMLElement>('.crossing')
   if (crossing) {
     if (button[0]) crossing.click()
@@ -702,6 +736,8 @@ function padMenu(button: boolean[]) {
           0,
           items.findIndex((e) => e.matches('.hot,.tile[aria-pressed=true]')),
         )
+  // Start is still loading. Do not fall through to Main menu.
+  if (button[0] && current < 0 && panel === 'main' && game.phase === 'brief' && !ready) return
   const item = items[index]
   if (panel === 'choose' && item.matches('.tile')) {
     if (button[15] || (button[0] && item.matches('[aria-pressed=true]'))) {
@@ -869,8 +905,9 @@ function frame(now: number) {
       // A failed save matters more than a failed log entry.
       log(game, (s) => unsaved || say(s))
       // Arm once on victory so blur during the impact can cancel advancement.
-      // The 4.5 seconds only start counting once the results are visible.
-      if (game.phase === 'clear' && game.mode === 'classic') auto = 4.5
+      // The wait only starts once the results are visible. Rewards get longer.
+      if (game.phase === 'clear' && game.mode === 'classic')
+        auto = game.bonus || game.toppers.length || game.discovered.length ? 4.5 : 3
       delay = 0.78
       resetInput()
       field.classList.remove('playing')
@@ -895,10 +932,10 @@ if (devMode) {
   selected = 20
   panel = 'choose'
 } else if (new URLSearchParams(location.search).get('practice') === '16') {
-  settings.unlocked = 16
+  settings.unlocked = Math.max(settings.unlocked, 16)
   game.start('practice', 15)
 } else if (new URLSearchParams(location.search).get('practice') === '15') {
-  settings.unlocked = 15
+  settings.unlocked = Math.max(settings.unlocked, 15)
   game.start('practice', 14)
 } else if (
   new URLSearchParams(location.search).get('chapter') === '3' &&

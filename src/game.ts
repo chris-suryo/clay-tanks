@@ -19,7 +19,7 @@ import {
   type Point,
   type Wall,
 } from './physics'
-import { type Save, initial } from './save'
+import { type Save, initial, available } from './save'
 export const STEP = 1 / 120
 export const MINE_BLAST = 3.1
 // Seconds between shots in sustained twin-stick fire.
@@ -194,6 +194,7 @@ export class Game {
   ) {}
   runStats: RunStats | null = null
   discovered: Enemy[] = []
+  toppers: number[] = []
   discoveryStage = -1
   paired = false
   get practiceLimit() {
@@ -271,6 +272,7 @@ export class Game {
     if (this.discoveryStage !== this.stage) {
       this.discoveryStage = this.stage
       this.discovered = []
+      this.toppers = []
     }
     this.detail = { phases: [0, 0, 0], inCover: 0, near: 0, boss: 0, byType: {} }
     this.health = 3
@@ -818,7 +820,8 @@ export class Game {
       if (p.alive) return
     }
     if (!p.alive) {
-      if (this.level.waves) {
+      // These tanks all come back, so squashing them again must not count twice.
+      if (this.level.waves || this.active.length === 0) {
         for (const t of this.tanks)
           if (t.id <= this.waveEnd && t.id && !t.alive && this.tally[t.kind]) {
             if (!--this.tally[t.kind]!) delete this.tally[t.kind]
@@ -839,6 +842,7 @@ export class Game {
       this.phase = this.lives ? 'hit' : 'over'
     } else if (this.active.length === 1) {
       this.phase = 'clear'
+      const owned = available(this.save)
       if (this.mode === 'classic') {
         if (this.runStats) {
           this.runStats.active = false
@@ -861,6 +865,7 @@ export class Game {
             this.bonus = true
           }
         }
+        this.toppers = available(this.save).filter((i) => !owned.includes(i))
         if (this.phase === 'clear') this.record(this.stage + 1)
         this.write()
       }
