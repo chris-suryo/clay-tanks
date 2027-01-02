@@ -83,7 +83,7 @@ try {
         counts.push(await fired())
       }
       assert.deepEqual(counts, [1, 2, 3, 4, 5, 5, 5], name)
-      assert.ok(await p.locator('#hud.slots-full').count(), name + ' cap feedback')
+      assert.ok(await p.locator('.ammo.spent').count(), name + ' cap feedback')
       // Presses at the cap are dropped. They must not fire later by themselves.
       for (let n = 0; n < 60 && (await p.evaluate(() => qa.state().shots.length)); n++) await step(10)
       assert.equal(await p.evaluate(() => qa.state().phase), 'play', name)

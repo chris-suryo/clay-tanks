@@ -229,3 +229,5 @@ export function persist(save: Save, storage?: Pick<Storage, 'setItem'>) {
     return false
   }
 }
+// Player two takes a finish player one is not using.
+export const finish = (save: Pick<Save, 'paint'>, seat = 0) => (seat ? (save.paint === 1 ? 0 : 1) : save.paint)

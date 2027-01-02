@@ -1,13 +1,15 @@
 import { cleanName, checkpointFree } from './records'
 import { devMode } from './save'
 import { sin } from './lens'
-import { Pad, MenuStick, unsupportedPad } from './pad'
+import { Pad, Joiner, MenuStick, unsupportedPad } from './pad'
+import { Seat } from './seats'
+import { loadCoop, saveCoop, coopKey } from './coop'
 import { clearLog, share, download, log, pairing, approvedPractice } from './lab'
 import './style.css'
 import { TouchControls, coarse } from './touch'
 import { Game, STEP, idle } from './game'
 import { levels } from './levels'
-import { available, load, persist, initial, key as saveKey } from './save'
+import { available, load, persist, initial, finish, key as saveKey } from './save'
 import { controls, art, overlay, hud, type Device, type Panel } from './ui'
 import { View } from './view'
 import { Foley } from './sound'
@@ -26,7 +28,7 @@ function say(s: string) {
 }
 let unsaved = false
 function save() {
-  const failed = !persist(settings)
+  const failed = !persist(settings) || (game.mode === 'coop' && !saveCoop(game.coop))
   if (failed && !unsaved) say('Can’t save in this browser. Progress lasts until you close the tab.')
   unsaved = failed
 }
@@ -47,6 +49,10 @@ const settings = load(),
   sound = new Foley(settings, say)
 if (!view.renderer) settings.quality = 'fast'
 const game = new Game(settings, save)
+game.coop = loadCoop()
+// Empty when one person plays. They can use every device at once, as before.
+let seats: Seat[] = []
+const joiner = new Joiner()
 const input = idle(),
   keys = new Set<string>()
 let pointer: { x: number; y: number } | undefined
@@ -96,6 +102,7 @@ function resetInput() {
   presses.length = 0
   input.fire = input.mine = input.detonate = false
   pad.blocked = true
+  for (const seat of seats) seat.reset()
   acc = 0
 }
 function resize() {
@@ -137,7 +144,7 @@ async function plate(id: number, serial: number) {
   field.classList.remove('awaiting')
   if (id >= 0) view.render(game, 0)
   // Fetch the likely next mission while this screen is up.
-  view.warm(id < 0 ? (settings.run?.stage ?? 0) : id + 1, settings)
+  view.warm(id < 0 ? (settings.run?.stage ?? 0) : id + 1, settings, id < 0 ? 1 : game.crew)
 }
 let selected = 0
 async function checkAccess() {
@@ -148,9 +155,10 @@ async function checkAccess() {
 }
 window.addEventListener('storage', (e) => {
   // Another tab saved. Take its progress instead of overwriting it later.
-  if ((!e.key || e.key === saveKey) && game.phase === 'menu') {
+  if ((!e.key || e.key === saveKey || e.key === coopKey) && game.phase === 'menu') {
     delete settings.trackOverride
     Object.assign(settings, load())
+    game.coop = loadCoop()
     if (!view.renderer) settings.quality = 'fast'
     resize()
     sound.mix()
@@ -164,7 +172,7 @@ function using(next: Device) {
   if (device === next) return
   device = next
   field.classList.toggle('pad', next === 'pad')
-  const list = ui.querySelector('.controls')
+  const list = panel === 'lobby' ? null : ui.querySelector('.controls')
   if (list) list.outerHTML = controls(settings.twin, device)
   if (next === 'pad' && !playing() && !ui.contains(document.activeElement)) focusDefault()
 }
@@ -178,6 +186,7 @@ function focusDefault() {
   target?.focus({ preventScroll: true })
 }
 function refresh() {
+  if (game.phase === 'menu' && !/^(lobby|coop-fresh)$/.test(panel)) seats = []
   resetInput()
   field.querySelector('.crossing')?.remove()
   const focused = ui.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined
@@ -189,16 +198,17 @@ function refresh() {
     view.scene(game)
     pointer = undefined
     if (!menu)
-      input.aim = {
-        x: game.player.x + Math.cos(game.player.aim) * 7,
-        y: game.player.y + Math.sin(game.player.aim) * 7,
-      }
+      for (const t of game.players)
+        (seats[t.seat ?? 0]?.input ?? input).aim = {
+          x: t.x + Math.cos(t.aim) * 7,
+          y: t.y + Math.sin(t.aim) * 7,
+        }
   }
   lastPhase = game.phase
   field.classList.toggle('workshop', menu)
   field.classList.toggle('playing', playing())
   field.classList.toggle('twin', settings.twin)
-  ui.innerHTML = overlay(game, panel, selected, tab, device)
+  ui.innerHTML = overlay(game, panel, selected, tab, device, seats.map((s) => s.device(coarse.matches ? 'touch' : 'keys')))
   if (panel === 'lab') pairing()
   ui.querySelector<HTMLElement>('.tile[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   updateStart()
@@ -223,20 +233,28 @@ function updateHUD() {
     game.level.pickup?.[0] === 'heart'
   )
     status.innerHTML = hud(game)
+  // Mine buttons belong to the player using this screen.
+  const here = game.players[Math.max(0, seats.findIndex((t) => !t.pad))]
+  const own = (m: { enemy?: boolean; owner?: number }) => !m.enemy && (m.owner ?? 0) === here.id
   const remote = document.getElementById('remote')
-  if (remote) remote.hidden = !game.mines.some((m) => !m.enemy && m.ttl <= 3.35)
-  const n = 5 - game.shots.filter((s) => !s.owner).length
-  status.classList.toggle('slots-full', n === 0)
-  const mines = 2 - game.mines.filter((m) => !m.enemy).length
-  const left = n + (n === 1 ? ' shot, ' : ' shots, ') + mines + (mines === 1 ? ' mine left' : ' mines left')
-  const ammo = status.querySelector('.ammo')
-  if (ammo && ammo.ariaLabel !== left) ammo.ariaLabel = left
-  if (coarse.matches) status.classList.toggle('recharging', settings.twin && game.player.cool > 0)
-  status
-    .querySelectorAll('i')
-    .forEach((e, i) =>
-      e.classList.toggle('empty', i < 5 ? i >= n : i >= 5 + mines),
-    )
+  if (remote) remote.hidden = !here.alive || !game.mines.some((m) => own(m) && m.ttl <= 3.35)
+  if (coarse.matches) status.classList.toggle('recharging', settings.twin && here.cool > 0)
+  const counters = status.querySelectorAll<HTMLElement>('.ammo')
+  game.players.forEach((t, seat) => {
+    const ammo = counters[seat]
+    if (!ammo) return
+    const n = 5 - game.shots.filter((s) => s.owner === t.id).length
+    const mines = 2 - game.mines.filter((m) => !m.enemy && (m.owner ?? 0) === t.id).length
+    const left =
+      (seats.length ? 'Player ' + (seat + 1) + ': ' : '') +
+      n + (n === 1 ? ' shot, ' : ' shots, ') + mines + (mines === 1 ? ' mine left' : ' mines left')
+    if (ammo.ariaLabel !== left) ammo.ariaLabel = left
+    ammo.classList.toggle('spent', n === 0)
+    ammo.classList.toggle('down', !t.alive)
+    ammo
+      .querySelectorAll('i')
+      .forEach((e, i) => e.classList.toggle('empty', i < 5 ? i >= n : i >= 5 + mines))
+  })
   const power = el('power')
   const text =
     (game.shield ? 'Shield  ' : '') +
@@ -246,6 +264,7 @@ function updateHUD() {
   const learned = ['fire', 'bounce', 'crack', 'place'][game.stage]
   if (
     game.level.hint &&
+    game.mode !== 'coop' &&
     !(settings.learned & (1 << game.stage)) &&
     (game.phase === 'clear' ||
       game.events.some((e) => e.type === learned && (learned !== 'fire' || e.kind === 'blue')))
@@ -323,6 +342,32 @@ function action(a: string) {
     case 'mine':
       if (playing()) input.mine = true
       return
+    case 'lobby':
+      // Whoever opened this is player one, on the device they used.
+      panel = 'lobby'
+      seats = [device === 'pad' && pad.index !== undefined ? Seat.controller(pad.index) : new Seat(input)]
+      break
+    case 'lobby-back':
+      panel = 'lobby'
+      break
+    case 'join':
+      if (panel !== 'lobby' || seats.length > 1 || seats.some((s) => !s.pad)) return
+      seats.push(new Seat(input))
+      break
+    case 'coop-fresh':
+      panel = a
+      break
+    case 'coop':
+    case 'coop-new':
+      if (seats.length < 2) return
+      panel = 'main'
+      // The cursor stays on screen while anyone plays with the mouse.
+      using(seats.every((s) => s.pad) ? 'pad' : coarse.matches ? 'touch' : 'keys')
+      game.startCoop(a === 'coop')
+      break
+    case 'checkpoint':
+      game.startCoop(true)
+      break
     case 'continue':
       game.resume()
       break
@@ -367,7 +412,7 @@ function action(a: string) {
         if (loadFailed) void plate(game.stage, scene)
         return
       }
-      if (game.phase === 'clear' && game.mode === 'classic') {
+      if (game.phase === 'clear' && game.mode !== 'practice') {
         const crossing =
           (game.stage === 4 || game.stage === 9 || game.stage === 14 || game.stage === 19) &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -377,7 +422,7 @@ function action(a: string) {
         if (crossing) {
           const slide = document.createElement('div')
           slide.className = 'crossing'
-          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i><b><img src="${art('bluebody', game.save.paint)}" alt=""><img src="${art('bluehead', game.save.paint)}" alt=""></b></div><img src="./plates/spawn${game.stage}.webp" alt="">`
+          slide.innerHTML = `<img src="${old}" alt=""><div class="bridge"><i></i>${game.players.map((t) => `<b><img src="${art('bluebody', finish(game.save, t.seat))}" alt=""><img src="${art('bluehead', finish(game.save, t.seat))}" alt=""></b>`).join('')}</div><img src="./plates/spawn${game.stage}.webp" alt="">`
           field.append(slide)
           slide.onclick = () => {
             slide.remove()
@@ -460,6 +505,8 @@ function action(a: string) {
       game.paired = false
       delete settings.trackOverride
       Object.assign(settings, initial)
+      game.coop = null
+      saveCoop(null)
       if (devMode) settings.unlocked = levels.length
       sound.select()
       save()
@@ -546,7 +593,7 @@ function press(b?: HTMLButtonElement | null) {
   // The second half of a double tap must not answer the question it opened.
   if (
     performance.now() - shown < 400 &&
-    (/^(again|fresh|confirmReset|erase)$/.test(a) || (a === 'menu' && panel === 'leave')) &&
+    (/^(again|fresh|coop-new|confirmReset|erase)$/.test(a) || (a === 'menu' && panel === 'leave')) &&
     panel !== 'main'
   )
     return
@@ -680,7 +727,7 @@ window.addEventListener('keydown', (e) => {
       refresh()
       return
     }
-    if (panel !== 'main') action(panel === 'wipe' ? 'lab' : /reset|records|lab/.test(panel) ? 'settings' : 'back')
+    if (panel !== 'main') action(panel === 'wipe' ? 'lab' : panel === 'coop-fresh' ? 'lobby-back' : /reset|records|lab/.test(panel) ? 'settings' : 'back')
     else if (/brief|hit|clear|over|victory/.test(game.phase)) {
       if (!delay) action(game.mode === 'practice' ? 'choose' : 'menu')
     } else pause()
@@ -710,7 +757,7 @@ window.addEventListener('keydown', (e) => {
         action('skip')
         return
       }
-      action(game.paused ? 'pause' : game.phase === 'over' ? 'continue' : 'next')
+      action(game.paused ? 'pause' : game.phase !== 'over' ? 'next' : game.mode === 'coop' ? 'checkpoint' : 'continue')
     }
     return
   }
@@ -767,7 +814,7 @@ function padMenu(button: boolean[]) {
     if (button[0]) crossing.click()
     return
   }
-  if (button[1] || (button[9] && (panel !== 'main' || game.paused))) {
+  if (button[1] || (button[9] && panel !== 'lobby' && (panel !== 'main' || game.paused))) {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
     return
   }
@@ -775,7 +822,7 @@ function padMenu(button: boolean[]) {
     ui.querySelector<HTMLElement>('.hot:enabled, [data-action=skip]')?.click()
     return
   }
-  const items = Array.from(ui.querySelectorAll<HTMLElement>('button:enabled,input[type=range]')).filter(
+  const items = Array.from(ui.querySelectorAll<HTMLElement>('button:enabled:not([data-action=join]),input[type=range]')).filter(
     (e) => e.offsetWidth,
   )
   if (!items.length) return
@@ -840,24 +887,64 @@ function padMenu(button: boolean[]) {
   if (beside) (beside as HTMLElement).focus()
   else items[(index + dir + items.length) % items.length].focus()
 }
+// Seats and controllers outside play: joining, leaving and coming back.
+function join(fresh: number[], pressed: boolean[]) {
+  const taken = (i: number) => seats.some((s) => s.id === i)
+  if (panel === 'lobby' && game.phase === 'menu') {
+    // One controller can show up twice. Its copy presses at the same moment.
+    const left = seats.findIndex((s) => s.state?.lost)
+    if (left >= 0) {
+      seats.splice(left, 1)
+      refresh()
+      return
+    }
+    const id = fresh.some(taken) ? undefined : fresh[0]
+    if (id !== undefined && seats.length < 2) {
+      seats.push(Seat.controller(id))
+      sound.resume()
+      sound.play('press')
+      refresh()
+      pressed.fill(false)
+    } else if (pressed[1] && seats[1] && seats[1].id === pad.index) {
+      seats.pop()
+      refresh()
+      pressed.fill(false)
+    }
+    return
+  }
+  const gone = seats.find((s) => s.away),
+    id = fresh.find((i) => !taken(i))
+  if (!gone || id === undefined) return
+  gone.adopt(id)
+  say('Player ' + (seats.indexOf(gone) + 1) + ' is back.')
+  pressed.fill(false)
+}
 function frame(now: number) {
-  const controller = pad.read()
+  const controller = pad.read(),
+    fresh = joiner.read()
+  for (const seat of seats) {
+    const state = seat.read()
+    if (state) seat.away = seat.away ? !state.used : state.lost
+  }
   if (!document.hidden && document.hasFocus()) {
-    if (controller.used) using('pad')
+    const shared = seats.length > 0
+    if (shared) join(fresh, controller.pressed)
+    if (controller.used && !(shared && playing())) using('pad')
     else if (!refused && unsupportedPad()) {
       refused = true
       say('This browser doesn’t support that controller.')
     }
-    if (controller.lost) {
-      using(coarse.matches ? 'touch' : 'keys')
-      say('Controller disconnected.')
+    const lost = shared ? seats.findIndex((s) => s.state?.lost) : controller.lost ? 0 : -1
+    if (lost >= 0) {
+      if (!shared) using(coarse.matches ? 'touch' : 'keys')
+      say(shared ? 'Player ' + (lost + 1) + '’s controller disconnected.' : 'Controller disconnected.')
     }
-    if (controller.lost && (playing() || count || auto)) blur()
+    if (lost >= 0 && (playing() || count || auto)) blur()
     else {
       if (playing()) {
         menuStick.reset()
-        if (controller.pressed[9]) pause()
-        else {
+        if (shared ? seats.some((s) => s.state?.pressed[9]) : controller.pressed[9]) pause()
+        else if (!shared) {
           if (controller.pressed[4]) input.mine = true
           if (controller.pressed[5]) input.detonate = true
         }
@@ -895,24 +982,29 @@ function frame(now: number) {
     }
   }
   if (!document.hidden && playing() && ready) {
+    // Alone, a controller, keys, mouse and touch all drive the same tank.
+    const own = seats.length ? undefined : controller,
+      here = Math.max(0, seats.findIndex((t) => !t.pad)),
+      hero = game.players[here],
+      inputs = seats.length ? seats.map((t) => t.input) : [input]
     input.x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft')
     input.y = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
     input.moveScale = 1
-    if (controller.move) {
-      input.x = controller.move.x
-      input.y = controller.move.y
+    if (own?.move) {
+      input.x = own.move.x
+      input.y = own.move.y
       input.moveScale = Math.min(1, Math.hypot(input.x, input.y))
     }
-    if (controller.aim) {
+    if (own?.aim) {
       pointer = undefined
       input.aim = {
-        x: game.player.x + controller.aim.x * 7,
-        y: game.player.y + controller.aim.y * 7,
+        x: hero.x + own.aim.x * 7,
+        y: hero.y + own.aim.y * 7,
       }
-    } else if (pad.active && !pointer)
+    } else if (own && pad.active && !pointer)
       input.aim = {
-        x: game.player.x + Math.cos(game.player.aim) * 7,
-        y: game.player.y + Math.sin(game.player.aim) * 7,
+        x: hero.x + Math.cos(hero.aim) * 7,
+        y: hero.y + Math.sin(hero.aim) * 7,
       }
     if (touch.left?.active) {
       input.x = touch.left.dx
@@ -922,19 +1014,24 @@ function frame(now: number) {
     const stick = settings.twin && touch.right?.active ? touch.right : undefined
     const touchAim = settings.twin
       ? stick
-        ? { x: game.player.x + stick.dx, y: game.player.y + stick.dy / sin }
+        ? { x: hero.x + stick.dx, y: hero.y + stick.dy / sin }
         : undefined
       : touch.aim((x, y) => view.world(x, y))
     if (touchAim) input.aim = touchAim
     else if (pointer) input.aim = view.world(pointer.x, pointer.y)
-    view.stickAim = !!stick || !!(pad.active && !pointer && !touchAim)
-    if (controller.fire) presses.push({})
+    const sight = !!stick || !!(own && pad.active && !pointer && !touchAim)
+    if (own?.fire) presses.push({})
+    view.sights = [sight]
+    seats.forEach((seat, i) => {
+      view.sights[i] = seat.pad ? true : sight
+      seat.steer(game.players[i])
+    })
     acc += dt
     // Round to the nearest step. Browsers round frame times, and an exact
     // comparison turns that into uneven motion and shots one frame late.
     while (acc >= STEP / 2 && playing()) {
       if (stick) {
-        input.aim = { x: game.player.x + stick.dx, y: game.player.y + stick.dy / sin }
+        input.aim = { x: hero.x + stick.dx, y: hero.y + stick.dy / sin }
       }
       const press = presses.shift()
       input.fire = !!(press || stick)
@@ -943,21 +1040,26 @@ function frame(now: number) {
       if (input.fire || input.x || input.y || input.mine)
         game.device = press?.aim || touch.left || touchAim ? 'touch' : pad.active ? 'pad' : 'keys'
       const wave = game.wave
-      game.step(input)
+      for (const seat of seats)
+        if (seat.pad) {
+          seat.input.hold = false
+          seat.input.fire = seat.shots > 0
+          if (seat.shots) seat.shots--
+        }
+      game.step(...inputs)
       if (game.wave !== wave) sound.play('go')
       acc -= STEP
-      input.fire = false
-      input.mine = input.detonate = false
+      for (const i of inputs) i.fire = i.mine = i.detonate = false
     }
     updateHUD()
-    sound.tread(game.player.distance, game.serial)
+    sound.tread(game.players.reduce((n, t) => n + t.distance, 0), game.serial)
     for (const e of game.events) sound.play(e.type, e.kind === 'blue')
     if (game.phase !== lastPhase) {
       // A failed save matters more than a failed log entry.
-      log(game, (s) => unsaved || say(s))
+      if (game.mode !== 'coop') log(game, (s) => unsaved || say(s))
       // Arm once on victory so blur during the impact can cancel advancement.
       // The wait only starts once the results are visible. Rewards get longer.
-      if (game.phase === 'clear' && game.mode === 'classic')
+      if (game.phase === 'clear' && game.mode !== 'practice')
         auto = game.bonus || game.toppers.length || game.discovered.length ? 4.5 : 3
       delay = 0.78
       resetInput()
@@ -1012,6 +1114,9 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
         elapsed: game.elapsed,
         frames,
         tanks: game.tanks,
+        crew: game.crew,
+        coop: game.coop,
+        seats: seats.map((t) => ({ id: t.id, away: t.away })),
         walls: game.walls,
         wheels: game.wheels,
         fired: game.stats.shots,
@@ -1029,18 +1134,19 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && location.search ==
           y: b.top + (v.y * b.width) / view.fxWidth,
         }
       },
-      stage: (stage: number) => {
+      stage: (stage: number, coop = false) => {
         if (!levels[stage]) return
         delay = 0
         panel = 'main'
-        game.start('classic')
+        if (coop) game.startCoop()
+        else game.start('classic')
         game.stage = stage
         game.load()
         refresh()
       },
       end: (won: boolean) => {
         if (!playing()) return
-        for (const t of game.tanks) if (t.alive && (won ? t.id !== 0 : t.id === 0)) game.kill(t)
+        for (const t of game.tanks) if (t.alive && (won ? t.kind !== 'blue' : t.kind === 'blue')) game.kill(t)
         // Test outcomes enter the same update and transition code as real impacts.
       },
     },

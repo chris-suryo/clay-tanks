@@ -1696,7 +1696,7 @@ body {
 .bridge:after {
   opacity: 0.8;
 }
-#hud.slots-full .ammo {
+.ammo.spent {
   outline: 2px solid #dd6d34;
   outline-offset: 1px;
   background: #f9c29a;
@@ -1764,3 +1764,83 @@ body {
   #hud button[data-action='pause']:after { inset: -.4cqw -1cqw -.5cqw; }
   #bench #home { gap: .85cqw; }
 }
+
+/* Two players */
+.seats {
+  display: flex;
+  gap: 1.6cqw;
+}
+.seat,
+.card button.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5cqw;
+  width: 29cqw;
+  min-height: 27cqw;
+  padding: 1.1cqw 1.4cqw 1.3cqw;
+  border: 0.28cqw solid var(--ink);
+  border-radius: 1.6cqw;
+  background: #ffe7bc;
+  box-shadow: inset 0 -0.3cqw 0.6cqw #c58c4a55;
+  color: var(--ink);
+  font-family: Outfit;
+}
+.card .seat.open {
+  border-style: dashed;
+  background: #ffe7bc66;
+}
+.seat h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  margin: 0;
+  color: var(--ink);
+  font: 400 1.9cqw Block;
+}
+.seat p {
+  margin: auto 0;
+  font-size: 1.75cqw;
+}
+.seat .controls {
+  margin: auto 0;
+  width: 100%;
+}
+.ride {
+  position: relative;
+  width: 11cqw;
+  height: 8.6cqw;
+}
+.ride img {
+  position: absolute;
+  left: 0;
+  bottom: -1.6cqw;
+  width: 100%;
+}
+.open .ride {
+  opacity: 0.35;
+}
+.seat em,
+.ammo em {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 0.16cqw solid #fff3d6;
+  outline: 0.16cqw solid var(--ink);
+  border-radius: 0.45cqw;
+  color: #fff;
+  font: 800 1.45cqw/1 Outfit;
+  text-shadow: 0 0 0.3cqw #0009;
+}
+.ammo em {
+  margin-right: 0.45cqw;
+}
+.ammo.down {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.bridge b:has(+ b) {
+  animation-delay: -0.48s;
+}
+

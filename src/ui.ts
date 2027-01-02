@@ -1,6 +1,8 @@
 import { ranking, checkpointFree } from './records'
 import { guide } from './guide'
-import { hatPiece, devMode } from './save'
+import { hatPiece, devMode, finish } from './save'
+import { coats } from './models'
+import { foe } from './tactics'
 import { table, sharing, privateLab, hosted } from './lab'
 import { type Game } from './game'
 import { available, milestones } from './save'
@@ -9,14 +11,14 @@ declare const __VERSION__: string
 declare const __BUILD_ID__: string
 export const num = (n: number) => String(n).padStart(2, '0')
 export type Panel =
-  'records' | 'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave' | 'wipe'
+  'lobby' | 'coop-fresh' | 'records' | 'guide' | 'lab' | 'fresh' | 'garage' | 'main' | 'choose' | 'settings' | 'reset' | 'restart' | 'leave' | 'wipe'
 const heart =
   '<svg class="heart" viewBox="0 0 32 30" aria-hidden="true"><defs><radialGradient id="red" cx="36%" cy="23%" r="72%"><stop stop-color="#ff9671"/><stop offset=".51" stop-color="#fa5131"/><stop offset="1" stop-color="#c83315"/></radialGradient></defs><path fill="url(#red)" d="M16 6C11 -2 1 1 1 10C1 16 10 24 14 27Q16 29 18 27C24 22 31 16 31 10C31 1 21 -2 16 6"/><path fill="none" stroke="#ffc8a1" stroke-linecap="round" stroke-width="2" d="M5 10Q5 7 8 6"/></svg>'
 const lock =
   '<svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="#ffe4be" stroke-width="3" fill="none"/><rect x="3" y="10" width="18" height="12" rx="3" fill="#ffe4be"/><circle cx="12" cy="16" r="2.4" fill="#573122"/></svg>'
 export type Device = 'keys' | 'pad' | 'touch'
 const kbd = (s: string) => '<kbd>' + s + '</kbd>'
-export const controls = (twin: boolean, device: Device) => {
+export const controls = (twin: boolean, device: Device, pause = true) => {
   const rows =
     device === 'pad'
       ? [
@@ -41,7 +43,7 @@ export const controls = (twin: boolean, device: Device) => {
             ['Pause', kbd('Esc')],
           ]
   return (
-    '<div class="controls">' + rows.flat().map((text) => '<span>' + text + '</span>').join('') + '</div>'
+    '<div class="controls">' + rows.filter(([name]) => pause || name !== 'Pause').flat().map((text) => '<span>' + text + '</span>').join('') + '</div>'
   )
 }
 export const hats = [
@@ -76,11 +78,17 @@ const back = btn('back', 'Back')
 const found = (g: Game) =>
   (g.discovered.length ? '<p class="discovery" role="status">New Field Guide entries · ' + g.discovered.length + '</p>' : '') +
   (g.toppers.length ? '<p class="discovery" role="status">New topper · ' + hats[g.toppers.at(-1)!] + '</p>' : '')
+// The mission a saved co-op run goes on from.
+const coopStage = (g: Game) =>
+  !g.coop ? 0 : g.coop.over ? Math.floor(g.coop.stage / 5) * 5 : g.coop.stage
+const badge = (g: Game, seat: number) =>
+  '<em style="background:' + coats[finish(g.save, seat)] + '">' + (seat + 1) + '</em>'
 // Only worth saying when it was the player's own doing.
 const blame = (g: Game) =>
   g.stats.cause === 'own-shot' ? note('Hit by your own shot') : g.stats.cause === 'own-mine' ? note('Caught by your own mine') : ''
-export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys') {
-  const classic = g.mode === 'classic',
+export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', device: Device = 'keys', seats: Device[] = []) {
+  const classic = g.mode !== 'practice',
+    coop = g.mode === 'coop',
     save = g.save
   const stage =
     '<h2>' +
@@ -294,6 +302,37 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         ) +
         row(hot('settings', 'Back'), btn('confirmReset', 'Erase data')),
     )
+  if (panel === 'lobby') {
+    const stage = coopStage(g),
+      here = seats.some((s) => s !== 'pad')
+    const places = [0, 1].map((i) => {
+      const paint = finish(save, i)
+      const tank = '<div class="ride"><img src="' + art('bluebody', paint) + '" alt=""><img src="' + art('bluehead', paint) + '" alt=""></div>'
+      const name = '<h2>' + badge(g, i) + 'Player ' + (i + 1) + '</h2>'
+      if (seats[i]) return '<div class="seat">' + name + tank + controls(save.twin, seats[i], false) + '</div>'
+      return here
+        ? '<div class="seat open">' + name + tank + '<p>Press A on a controller</p></div>'
+        : '<button class="seat open" data-action="join">' + name + tank + '<p>Press A or click here</p></button>'
+    })
+    return card(
+      title('Co-op') +
+        '<div class="seats">' + places.join('') + '</div>' +
+        row(
+          btn('back', 'Back'),
+          stage ? btn('coop-fresh', 'New run') : '',
+          hot('coop', stage ? (g.coop?.over ? 'Checkpoint · ' : 'Mission ') + num(stage + 1) : 'Start').replace(
+            '<button',
+            seats.length < 2 ? '<button disabled' : '<button',
+          ),
+        ),
+    )
+  }
+  if (panel === 'coop-fresh')
+    return card(
+      title('Start a new run?') +
+        note('This replaces your co-op run.') +
+        row(hot('lobby-back', 'Back'), btn('coop-new', 'New run')),
+    )
   if (panel === 'fresh')
     return card(
       title('Start a new run?') +
@@ -302,7 +341,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
     )
   if (panel === 'leave' || panel === 'restart')
     return card(
-      title(panel === 'leave' ? 'Leave Classic?' : 'Start a new run?') +
+      title(panel === 'leave' ? (coop ? 'Leave co-op?' : 'Leave Classic?') : 'Start a new run?') +
         note(
           panel === 'leave'
             ? 'You’ll come back to the start of this mission.' +
@@ -384,6 +423,7 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         ? hot('continue', save.run.lives ? 'Continue' : 'Checkpoint · ' + num(Math.floor(save.run.stage / 5) * 5 + 1))
         : hot('classic', 'Classic')) +
       btn('choose', 'Missions') +
+      btn('lobby', 'Co-op') +
       btn('settings', 'Settings') +
       btn('guide', 'Field Guide') +
       '</nav>' +
@@ -402,21 +442,18 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         btn(classic ? 'leave' : 'choose', classic ? 'Main menu' : 'Missions') +
         '</div>',
     )
+  const enemies = g.active.filter(foe).length + g.tanks.length - g.crew - g.waveEnd
   if (g.phase === 'brief')
     return card(
       stage +
         title(g.level.name) +
         note(
-          g.active.length -
-            1 +
-            g.tanks.length -
-            1 -
-            g.waveEnd +
+          enemies +
             ' ' +
-            (g.active.length === 2 && g.waveEnd === g.tanks.length - 1 ? 'enemy' : 'enemies') +
-            (classic ? ' · ' + (g.lives === 1 ? 'last life' : g.lives + ' lives') : ''),
+            (enemies === 1 ? 'enemy' : 'enemies') +
+            (classic && !coop ? ' · ' + (g.lives === 1 ? 'last life' : g.lives + ' lives') : ''),
         ) +
-        (g.stage === 0 && !(g.save.learned & 1)
+        (g.stage === 0 && !coop && !(g.save.learned & 1)
           ? tip('Squash every tank. Your own shots can bounce back and hit you.') +
             '<hr>' +
             controls(save.twin, device)
@@ -457,8 +494,8 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
         totals +
         row(
           btn('menu', 'Main menu'),
-          btn('classic', 'New run'),
-          hot('continue', 'Checkpoint · ' + num(Math.floor(g.stage / 5) * 5 + 1)),
+          btn(coop ? 'again' : 'classic', 'New run'),
+          hot(coop ? 'checkpoint' : 'continue', 'Checkpoint · ' + num(Math.floor(g.stage / 5) * 5 + 1)),
         ),
     )
   if (g.phase === 'victory')
@@ -473,8 +510,13 @@ export function overlay(g: Game, panel: Panel, selected = 0, tab = 'audio', devi
   return ''
 }
 export function hud(g: Game) {
-  const classic = g.mode === 'classic'
-  const lives = classic
+  const classic = g.mode !== 'practice',
+    shared = g.crew > 1
+  const ammo = (seat: number) =>
+    '<span class="clay ammo" role="img" title="Shots and mines left">' +
+    (seat < 0 ? '' : badge(g, seat)) +
+    '<i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span>'
+  const lives = classic && !shared
     ? '<span class="clay" role="img" aria-label="' +
       (g.lives === 1 ? '1 life' : g.lives + ' lives') +
       '">' +
@@ -487,7 +529,10 @@ export function hud(g: Game) {
     num(g.stage + 1) +
     '</span>' +
     lives +
-    '</div><div class="right"><span class="clay ammo" role="img" title="Shots and mines left"><i></i><i></i><i></i><i></i><i></i><b></b><i class="mine"></i><i class="mine"></i></span><button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
+    (shared ? ammo(0) : '') +
+    '</div><div class="right">' +
+    (shared ? ammo(1) : ammo(-1)) +
+    '<button aria-label="Pause" data-action="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke="#55280c" stroke-width="5" stroke-linecap="round"/></svg></button></div>' +
     '<span id="power"></span>' +
     '<button id="drop" data-action="mine">Mine</button><button hidden id="remote" data-action="detonate">Pop</button>'
   )

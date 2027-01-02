@@ -4,10 +4,12 @@ export class Pad {
   connected = false
   active = false
   blocked = false
-  private index?: number
+  index?: number
   private busy: number[] = []
+  // A seat in co-op belongs to one controller and never changes hands.
+  constructor(private seat?: number) {}
   read() {
-    const pads = standardPads()
+    const pads = standardPads().filter((p) => this.seat === undefined || p.index === this.seat)
     const down = (q: Gamepad) => q.buttons.some((b) => b.pressed)
     const held = this.connected ? pads.find((q) => q.index === this.index) : undefined
     const lost = this.connected && !held && this.active
@@ -50,6 +52,18 @@ export class Pad {
   }
 }
 
+// Finds controllers whose A button has just gone down.
+export class Joiner {
+  private down: number[] = []
+  read() {
+    const now = standardPads()
+      .filter((p) => p.buttons[0]?.pressed)
+      .map((p) => p.index)
+    const fresh = now.filter((i) => !this.down.includes(i))
+    this.down = now
+    return fresh
+  }
+}
 // A deliberate stick deflection produces one navigation edge, then repeats in time.
 export class MenuStick {
   private direction = -1

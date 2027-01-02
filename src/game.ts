@@ -67,6 +67,7 @@ export type FX = Point & {
   type: 'pickup' | 'fire' | 'bounce' | 'pop' | 'boom' | 'place' | 'crack' | 'blast' | 'beep'
   kind?: Kind
   dir?: number
+  seat?: number
 }
 export type Input = {
   moveScale?: number
@@ -467,7 +468,7 @@ export class Game {
     this.events = []
   }
   emit(type: FX['type'], p: Point, kind?: Kind, dir?: number) {
-    this.events.push({ type, x: p.x, y: p.y, kind, dir })
+    this.events.push({ type, x: p.x, y: p.y, kind, dir, seat: (p as Tank).seat })
   }
   shoot(t: Tank) {
     const k = t.kind,

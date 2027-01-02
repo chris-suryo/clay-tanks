@@ -1,4 +1,4 @@
-import { hatPiece, type Save } from './save'
+import { hatPiece, finish, type Save } from './save'
 import { levels } from './levels'
 import { railway } from './railway'
 import { ruler } from './ruler'
@@ -25,7 +25,16 @@ type Particle = {
 }
 // The player's sheet for each finish: blue, blue1 to blue4.
 const coat = (paint: number) => 'blue' + (paint || '')
-const splatColor = (f: FX) => (f.type === 'crack' ? '#c9673c' : f.kind ? paints[f.kind] : '#ffb538')
+// Chips that fly off a tank reuse the closest enemy color.
+const chips = ['blue', 'red', 'plum', 'mint', 'gold']
+const splatColor = (f: FX, save: Save) =>
+  f.type === 'crack'
+    ? '#c9673c'
+    : f.kind === 'blue'
+      ? coats[finish(save, f.seat)]
+      : f.kind
+        ? paints[f.kind]
+        : '#ffb538'
 // Shared barrel clearance and recoil, regardless of rendering mode.
 function barrelScale(t: Tank, game: Game) {
   return (barrelReach(t, game.tanks, game.walls) / 1.41) * (1 - t.recoil * 0.23)
@@ -48,7 +57,7 @@ export class View {
       !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
     )
   }
-  private names(stage: number, save: Save) {
+  private names(stage: number, save: Save, crew = 1) {
     const level = levels[stage]
     return [
       ...new Set([
@@ -58,6 +67,7 @@ export class View {
         ...(save.hat ? ['piece' + hatPiece(save.hat)] : []),
         ...(level.pickup ? ['piece' + itemIndex[level.pickup[0]]] : []),
         coat(save.paint),
+        ...(crew > 1 ? [coat(finish(save, 1))] : []),
         ...level.foes.map((f) => f[0]),
       ]),
     ]
@@ -71,10 +81,10 @@ export class View {
     }
     return img
   }
-  warm(stage: number, save: Save) {
+  warm(stage: number, save: Save, crew = 1) {
     if (!levels[stage]) return
     new Image().src = './plates/' + stage + '.webp'
-    for (const name of this.names(stage, save)) {
+    for (const name of this.names(stage, save, crew)) {
       const img = this.sheet(name)
       // Forget a failed early fetch so opening the mission asks again.
       img.addEventListener('error', () => {
@@ -84,14 +94,15 @@ export class View {
   }
   async prepare(game: Game) {
     // Stage-specific silhouettes and player finishes are large. Only keep the current ones.
+    const wanted = this.names(game.stage, game.save, game.crew)
     for (const name of this.sheets.keys())
       if (
         (name.startsWith('cover') && name !== 'cover' + game.stage) ||
-        (name.startsWith('blue') && name !== coat(game.save.paint))
+        (name.startsWith('blue') && !wanted.includes(name))
       )
         this.sheets.delete(name)
     await Promise.all(
-      this.names(game.stage, game.save).map(async (name) => {
+      wanted.map(async (name) => {
         const sheet = this.sheet(name)
         try {
           await sheet.decode()
@@ -114,7 +125,8 @@ export class View {
   tracks = document.createElement('canvas')
   trackDistance: { x: number; y: number; angle: number }[] = []
   trackTick = 0
-  stickAim = false
+  // Which players aim with a stick and need a sight line.
+  sights: boolean[] = []
   shake = 0
   clock = 0
   px = 1
@@ -202,12 +214,12 @@ export class View {
     obj.removeFromParent()
     disposeTree(obj)
   }
-  private splat(f: FX) {
+  private splat(f: FX, save: Save) {
     const splat = group(this.dynamic, f.x - 15, 0.015, f.y - 8.5)
     for (let i = 0; i < 6; i++)
       ball(
         splat,
-        splatColor(f),
+        splatColor(f, save),
         (randomFX() - 0.5) * 1.11,
         0,
         (randomFX() - 0.5) * 0.86,
@@ -219,13 +231,13 @@ export class View {
     shadow(splat, 0, 0, 1.99, 1.66, 0.35)
     batch(splat)
   }
-  burst(f: FX) {
+  burst(f: FX, save: Save) {
     const big = f.type === 'boom' || f.type === 'blast' || f.type === 'crack'
     if (f.type === 'place' || f.type === 'beep') return
     const fire = f.type === 'fire'
     this.shake = Math.max(this.shake, big ? 0.226 : fire ? (f.kind === 'blue' ? 0.086 : 0.038) : 0.055)
     this.effects.push({ ...f, time: 0, life: big ? 0.44 : 0.153 })
-    const paint = splatColor(f)
+    const paint = splatColor(f, save)
     if (big && f.type !== 'blast') {
       this.splats.push(f)
     }
@@ -250,7 +262,7 @@ export class View {
             ? f.type === 'crack'
               ? 5
               : f.kind
-                ? Math.max(0, (colors as readonly string[]).indexOf(f.kind))
+                ? Math.max(0, (colors as readonly string[]).indexOf(f.kind === 'blue' ? chips[finish(save, f.seat)] : f.kind))
                 : 7
             : 7,
         obj,
@@ -309,7 +321,7 @@ export class View {
       let g = this.shots.get(s)
       if (!g) {
         g = group(this.dynamic)
-        pellet(g, !!s.owner, 0.78)
+        pellet(g, !game.byPlayer(s.owner), 0.78)
         shadow(g, 0.028, 0, 0.79, 0.396, 0.64)
         this.shots.set(s, g)
       }
@@ -376,7 +388,7 @@ export class View {
   render(game: Game, dt: number) {
     this.pressTracks(game)
     this.clock += dt
-    for (const f of game.events) this.burst(f)
+    for (const f of game.events) this.burst(f, game.save)
     for (const panel of this.panels)
       if (panel.w.gone && panel.fall < 1) {
         panel.fall = Math.min(1, panel.fall + dt * 4.7)
@@ -403,7 +415,7 @@ export class View {
         model(
           this.dynamic,
           t.kind,
-          t.id ? undefined : coats[game.save.paint],
+          t.kind === 'blue' ? coats[finish(game.save, t.seat)] : undefined,
         ),
       )
     for (const panel of this.panels) {
@@ -418,7 +430,7 @@ export class View {
       if (k) panel.g.scale.set(k ** 0.28, k ** 1.6, k ** 0.28)
     }
     for (; this.settled < this.splats.length; this.settled++)
-      if (!this.onRailway) this.splat(this.splats[this.settled])
+      if (!this.onRailway) this.splat(this.splats[this.settled], game.save)
     for (const t of game.tanks) {
       const m = this.tanks[t.id]
       m.whole.visible = t.alive
@@ -438,9 +450,8 @@ export class View {
   // path quantizes angles. Simulation and mouse coordinates stay continuous.
   drawSheets(c: CanvasRenderingContext2D, game: Game) {
     const p = this.px
-    const player = coat(game.save.paint)
     function stamp(name: string, frame: number, x: number, y: number, w = 1, h = w) {
-      const img = sheets.get(name === 'blue' ? player : name)
+      const img = sheets.get(name)
       if (!img?.naturalWidth || w <= 0 || h <= 0) return
       const sx = (frame % columns) * sheetSize,
         sy = Math.floor(frame / columns) * sheetSize
@@ -467,7 +478,8 @@ export class View {
     for (const t of game.active.sort((a, b) => a.y - b.y)) {
       const a = this.screen(t, Math.sin(t.distance * 16) * 0.013)
       const retract = 1 - barrelScale(t, game)
-      stamp(t.kind, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
+      const sheet = t.kind === 'blue' ? coat(finish(game.save, t.seat)) : t.kind
+      stamp(sheet, turn(t.body, 32), a.x, a.y, 1, 1 - 0.047 * t.recoil)
       c.save()
       c.translate(a.x, a.y - 1.06 * p * cos)
       c.scale(1, sin)
@@ -479,7 +491,7 @@ export class View {
       c.scale(1, 1 / sin)
       c.translate(-a.x, -a.y + 1.06 * p * cos)
       stamp(
-        t.kind,
+        sheet,
         32 + turn(t.aim, 96),
         a.x - retract * p * 0.49 * Math.cos(t.aim),
         a.y - retract * sin * p * 0.49 * Math.sin(t.aim),
@@ -499,7 +511,7 @@ export class View {
       c.fill()
       c.translate(a.x, a.y)
       c.rotate(rotation)
-      stamp('extras', s.owner ? 10 : 9, 0, 0, Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy), 1)
+      stamp('extras', game.byPlayer(s.owner) ? 9 : 10, 0, 0, Math.hypot(s.vx, s.vy * sin) / Math.hypot(s.vx, s.vy), 1)
       c.restore()
     }
     for (const q of this.particles) {
@@ -536,7 +548,7 @@ export class View {
     if (this.fast || game.freight) {
       for (const f of this.splats) {
         const a = this.screen(f, 0)
-        c.fillStyle = f.kind ? paints[f.kind] : f.type === 'crack' ? '#b95b32' : '#cf8540'
+        c.fillStyle = f.kind ? splatColor(f, game.save) : f.type === 'crack' ? '#b95b32' : '#cf8540'
         for (let i = 0; i < 5; i++) {
           c.beginPath()
           c.ellipse(
@@ -768,10 +780,10 @@ export class View {
             units * p,
           )
       }
-    const item = game.level.pickup
+    const item = game.item
     if (item && !game.taken) {
       const a = this.screen({ x: item[1], y: item[2] }, 0.38 + Math.sin(this.clock * 4) * 0.07)
-      const img = this.sheets.get('piece' + itemIndex[item[0]])
+      const img = this.sheets.get('piece' + itemIndex[item[0] as keyof typeof itemIndex])
       c.save()
       c.shadowColor = '#43190588'
       c.shadowBlur = p * 0.09
@@ -779,10 +791,11 @@ export class View {
       if (img?.naturalWidth) c.drawImage(img, a.x - 0.71 * p, a.y - 0.71 * p, p * 1.42, p * 1.42)
       c.restore()
     }
-    if (game.shield) {
-      const a = this.screen(game.player)
-      ring(a.x, a.y, p * 1.29, '#95f3ff', 0.06 * p, 0.86)
-    }
+    for (const t of game.players)
+      if (game.pockets[t.seat ?? 0]?.shield) {
+        const a = this.screen(t)
+        ring(a.x, a.y, p * 1.29, '#95f3ff', 0.06 * p, 0.86)
+      }
     if (game.player.alive && game.save.hat) {
       const a = this.screen(game.player, 1.75)
       const hat = this.sheets.get('piece' + hatPiece(game.save.hat))
@@ -815,9 +828,9 @@ export class View {
             : '#ff5016'
           : s.bounces === 2
             ? '#bc89ff'
-            : s.owner
-              ? '#ffdd8b'
-              : '#fff5d7'
+            : game.byPlayer(s.owner)
+              ? '#fff5d7'
+              : '#ffdd8b'
         c.lineWidth = (s.hot ? 0.17 - 0.028 * j : 0.092 - 0.018 * j) * p
         c.beginPath()
         for (const off of [0.34, 0.485]) {
@@ -828,10 +841,11 @@ export class View {
       }
     }
     c.globalAlpha = 1
-    if (game.player.alive) {
-      if (this.stickAim && game.phase === 'play') {
-        const t = game.player,
-          dx = Math.cos(t.aim),
+    for (const t of game.players) {
+      if (!t.alive) continue
+      const seat = t.seat ?? 0
+      if (this.sights[seat] && game.phase === 'play') {
+        const dx = Math.cos(t.aim),
           dy = Math.sin(t.aim),
           limit = trace(t, dx, dy, game.walls, 0.16, 6).t
         for (let j = 1.75; j < limit; j += 0.55) {
@@ -845,17 +859,40 @@ export class View {
           c.fill()
         }
       }
-      const a = this.screen(game.player, 0)
+      const a = this.screen(t, 0)
       c.save()
       c.translate(
         a.x,
         Math.max(
           0.65 * p,
-          a.y - p * ((game.save.hat ? 2.15 : 1.57) + Math.sin(this.clock * 4) * 0.038),
+          a.y - p * ((game.save.hat && !seat ? 2.15 : 1.57) + Math.sin(this.clock * 4) * 0.038),
         ),
       )
       c.scale(p, p)
       c.lineJoin = 'round'
+      // Two players also get a number, so color is never the only clue.
+      if (game.crew > 1) {
+        c.beginPath()
+        c.roundRect(-0.34, -0.62, 0.68, 0.66, 0.16)
+        c.moveTo(-0.16, 0.03)
+        c.lineTo(0.16, 0.03)
+        c.lineTo(0, 0.25)
+        c.closePath()
+        c.fillStyle = coats[finish(game.save, seat)]
+        c.strokeStyle = '#fff3d6'
+        c.lineWidth = 0.13
+        c.stroke()
+        c.fill()
+        c.fillStyle = '#fff'
+        c.strokeStyle = '#2b1c16'
+        c.lineWidth = 0.1
+        c.font = '800 0.58px Outfit, sans-serif'
+        c.textAlign = 'center'
+        c.strokeText(String(seat + 1), 0, -0.085)
+        c.fillText(String(seat + 1), 0, -0.085)
+        c.restore()
+        continue
+      }
       c.lineWidth = 0.095
       c.strokeStyle = '#493120'
       c.beginPath()
