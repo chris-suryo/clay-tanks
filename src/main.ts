@@ -617,6 +617,7 @@ function follow(v: NonNullable<typeof visit>, news: any) {
     }
     if (m.phase === 'play' && game.phase === 'brief') sound.play('go')
     if (back || (game.paused && !m.paused) || m.phase !== game.phase) panel = 'main'
+    const starting = game.phase !== 'play'
     game.phase = m.phase
     game.paused = m.paused
     if (ended) {
@@ -630,7 +631,9 @@ function follow(v: NonNullable<typeof visit>, news: any) {
     loaded()
     // Someone else came or went. This player is still driving.
     if (delay > 0 || live) return
-    if (playing() && (document.hidden || field.inert)) request('pause', true)
+    // A mission that starts while this player is away waits for them. The host
+    // can still resume without them.
+    if (starting && playing() && (document.hidden || field.inert)) request('pause', true)
     if (m.count > 0) {
       endFlight(false)
       if (scene !== game.serial) held(refresh)
@@ -1290,9 +1293,9 @@ function padMenu(button: boolean[]) {
   if (!dir) return
   auto = 0
   // Letters sit in two rows of nine.
-  const below = item.dataset.letter && (button[12] || button[13]) ? items[index + dir * 9] : undefined
-  if (below?.dataset.letter) {
-    below.focus()
+  if (item.dataset.letter && (button[12] || button[13])) {
+    const next = items[index + dir * 9]
+    ;(next?.dataset.letter ? next : items.find((e) => (dir > 0 ? e.dataset.action === 'back' : e.id === 'code')))?.focus()
     return
   }
   const list = ui.querySelector('.guide-list')
