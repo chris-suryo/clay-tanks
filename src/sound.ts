@@ -25,6 +25,7 @@ export class Foley {
   private serial = -1
   private quietUntil = 0
   private failed = ''
+  private told = false
   private scoreCache = new Map<string, Promise<AudioBuffer>>()
   private read(name: string) {
     const ctx = this.ctx!
@@ -86,7 +87,9 @@ export class Foley {
         if (this.current === name) {
           this.current = ''
           this.failed = name
-          this.notify('Music unavailable. Try switching tracks.')
+          // Each resume tries again, but one message is enough.
+          if (!this.told) this.notify('Music unavailable. Try switching tracks.')
+          this.told = true
         }
       })
   }
@@ -104,6 +107,7 @@ export class Foley {
   }
   select() {
     this.failed = ''
+    this.told = false
     if (this.local) {
       this.local.pause()
       URL.revokeObjectURL(this.local.src)
@@ -202,7 +206,7 @@ export class Foley {
     if (!a || !out || this.settings.muted || !this.settings.sfx) return
     // A call or a system prompt can stop the audio clock. Queued voices would
     // all sound at once later, so restart the clock and drop this one.
-    if (a.state !== 'running' && a.currentTime > 0 && event !== 'press' && event !== 'go') {
+    if (a.state !== 'running' && a.currentTime > 0 && !/^(press|go|beep)$/.test(event)) {
       this.wake()
       return
     }

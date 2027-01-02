@@ -39,7 +39,8 @@ await p.route('**/plates/blue.webp', async (route) => {
 })
 try {
   await mkdir('captures', { recursive: true })
-  await p.goto(server.resolvedUrls.local[0])
+  // The title fetches the first arena early, so the load event waits for the gate.
+  await p.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
   await tap('classic')
   await next.waitFor()
   await p.keyboard.press('Enter')

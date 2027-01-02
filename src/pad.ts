@@ -5,13 +5,19 @@ export class Pad {
   active = false
   blocked = false
   private index?: number
+  private busy: number[] = []
   read() {
     const pads = standardPads()
     const down = (q: Gamepad) => q.buttons.some((b) => b.pressed)
     const held = this.connected ? pads.find((q) => q.index === this.index) : undefined
     const lost = this.connected && !held && this.active
-    // Whichever controller is pressed takes over once the other is idle.
-    const other = held && !down(held) ? pads.find((q) => q !== held && down(q)) : undefined
+    // A fresh press on an idle player's other controller takes over. One left
+    // resting on its trigger, or a second copy of the same pad, does not.
+    const other =
+      held && !down(held)
+        ? pads.find((q) => q !== held && down(q) && !this.busy.includes(q.index))
+        : undefined
+    this.busy = pads.filter(down).map((q) => q.index)
     const p = other ?? held ?? pads[0]
     if (other) this.previous = []
     // Buttons already down on a replacement are not new presses.

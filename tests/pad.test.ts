@@ -91,3 +91,36 @@ test('the controller being pressed takes over, and losing it is reported', () =>
   assert.equal(after.pressed[0], false)
   assert.equal(pad.read().lost, false)
 })
+
+test('a second controller at rest or a duplicate of the first adds no presses', () => {
+  const make = (index: number) => ({
+    index,
+    connected: true,
+    mapping: 'standard',
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  })
+  const pads = [make(0), make(1)]
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { getGamepads: () => pads },
+    configurable: true,
+  })
+  const resting = new Pad()
+  pads[1].buttons[7].pressed = true
+  pads[0].axes[0] = 1
+  for (let i = 0; i < 5; i++) {
+    const r = resting.read()
+    assert.equal(r.fire, false)
+    assert.ok(r.move)
+  }
+  pads[1].buttons[7].pressed = false
+  // Both copies press together, and the second lets go one poll late.
+  const copy = new Pad()
+  copy.read()
+  pads[0].buttons[0].pressed = pads[1].buttons[0].pressed = true
+  assert.equal(copy.read().pressed[0], true)
+  pads[0].buttons[0].pressed = false
+  assert.ok(!copy.read().pressed[0])
+  pads[1].buttons[0].pressed = false
+  assert.ok(!copy.read().pressed[0])
+})

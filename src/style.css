@@ -1750,7 +1750,5 @@ body {
   .sample + button + button { font-size: max(12px, 1.6cqw); }
   #missions .chapters button { min-height: max(40px, 5cqw); font: 800 max(12px, 1.7cqw) Outfit; letter-spacing: -.03em; }
   #missions .chapters { gap: 3px; }
-}
-@media (pointer: coarse) and (orientation: landscape) {
   #bench #home { gap: .85cqw; }
 }
